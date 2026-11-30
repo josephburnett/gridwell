@@ -204,53 +204,69 @@ func (a *App) closeURLStream(paneID string, freeze bool) {
 	}
 	v := pl.urlView
 	pl.urlView = nil
-	tileID := v.tileID
-	// The freeze-frame cache keys by ContentID: a link and its target share
-	// one preview.
-	previewKey := tileID
-	if ct := a.cachedTileByID(tileID); ct != nil {
-		previewKey = rpc.ContentID(ct)
-	}
-	anchor := v.anchor
-	path := slices.Clone(v.path)
-	a.emit(traceevent.URLClose(paneID, tileID, freeze))
-	urlConsole("close pane=%s tile=%s", paneID, tileID)
+	a.emit(traceevent.URLClose(paneID, v.tileID, freeze))
+	urlConsole("close pane=%s tile=%s", paneID, v.tileID)
 	// The row's delete, when the close ends an ephemeral visit, follows the
 	// writes the bridge's reply posts (see deleteEphemeralTile).
 	release := a.persist.contentSaves.Hold(v.tileID)
 	a.bridgeRemove(paneID, func(jpeg []byte, url, title, history string) {
 		defer release()
-		if freeze {
-			a.noteLandedAddress(v, url)
-			a.flushTileContent(v.tileID)
-		}
-		if c, ok := urlview.Writeback(freeze, v.owns,
-			urlview.Capture{JPEG: jpeg, Title: title, History: history}); ok {
-			gid := a.gridIDForPathFrom(anchor, path)
-			// No claim and no version bump, so a racing foreign writer cannot
-			// refuse it.
-			req := &gridwellv1.SetTileRequest{TileId: tileID,
-				Tile: &gridwellv1.Tile{Kind: rpc.KindURL,
-					AltText: c.Title, UrlHistory: c.History},
-				Preview: c.JPEG}
-			a.post(write{
-				label: "SetURLState", gid: gid, id: tileID, chain: tileID,
-				source: "urlfreeze", failText: "page preview save failed",
-				call: func(ctx context.Context) error {
-					_, err := a.cl.SetTile(ctx, req)
-					if err != nil {
-						urlLog("SetURLState tile=%s err=%v", tileID, err)
-					}
-					return err
-				},
-				beacon: jsonBeacon(func() (string, []byte) { return rpc.SetTileBeacon(req) }),
-			})
-		}
-		if len(jpeg) > 0 {
-			a.views.urlPreview.PutWildcard(previewKey, jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
-		}
-		a.draw()
+		a.keepURLState(v, freeze, jpeg, url, title, history)
 	})
+}
+
+// snapshotURLView writes the page v shows as its row's, the view kept live,
+// and releases the hold on the row's chain once those writes are on it: a
+// copy of the row waits for them (postCopy).
+func (a *App) snapshotURLView(v *urlView) {
+	release := a.persist.contentSaves.Hold(v.tileID)
+	a.bridgeSnapshot(v.paneID, func(jpeg []byte, url, title, history string) {
+		defer release()
+		a.keepURLState(v, true, jpeg, url, title, history)
+	})
+}
+
+// keepURLState is what a view's page tells its row, on its chain: when keep
+// is true, the landed address as content and the frame, title and trail as
+// captures (urlview.Writeback); the frame is shown either way.
+func (a *App) keepURLState(v *urlView, keep bool, jpeg []byte, url, title, history string) {
+	tileID := v.tileID
+	if keep {
+		a.noteLandedAddress(v, url)
+		a.flushTileContent(tileID)
+	}
+	if c, ok := urlview.Writeback(keep, v.owns,
+		urlview.Capture{JPEG: jpeg, Title: title, History: history}); ok {
+		gid := a.gridIDForPathFrom(v.anchor, v.path)
+		// No claim and no version bump, so a racing foreign writer cannot
+		// refuse it.
+		req := &gridwellv1.SetTileRequest{TileId: tileID,
+			Tile: &gridwellv1.Tile{Kind: rpc.KindURL,
+				AltText: c.Title, UrlHistory: c.History},
+			Preview: c.JPEG}
+		a.post(write{
+			label: "SetURLState", gid: gid, id: tileID, chain: tileID,
+			source: "urlfreeze", failText: "page preview save failed",
+			call: func(ctx context.Context) error {
+				_, err := a.cl.SetTile(ctx, req)
+				if err != nil {
+					urlLog("SetURLState tile=%s err=%v", tileID, err)
+				}
+				return err
+			},
+			beacon: jsonBeacon(func() (string, []byte) { return rpc.SetTileBeacon(req) }),
+		})
+	}
+	if len(jpeg) > 0 {
+		// The freeze-frame cache keys by ContentID: a link and its target
+		// share one preview.
+		previewKey := tileID
+		if ct := a.cachedTileByID(tileID); ct != nil {
+			previewKey = rpc.ContentID(ct)
+		}
+		a.views.urlPreview.PutWildcard(previewKey, jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
+	}
+	a.draw()
 }
 
 // freezeURLPaneByIntent runs the circle menu's "Freeze Page". The intent lands

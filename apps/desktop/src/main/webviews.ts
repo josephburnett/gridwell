@@ -463,16 +463,9 @@ export class WebviewRegistry {
       // The durable cookies and storage flush on quit regardless.
     }
 
-    let jpegBase64 = '';
-    let url = '';
-    let title = '';
-    let history = '';
+    let freeze: FreezeResult = { jpegBase64: '', url: '', title: '', history: '' };
     try {
-      url = e.view.webContents.getURL();
-      title = e.view.webContents.getTitle();
-      const nav = e.view.webContents.navigationHistory;
-      history = serializeHistory(nav.getAllEntries(), nav.getActiveIndex());
-      jpegBase64 = await captureJpegBase64(e.view);
+      freeze = await this.stateOf(e);
     } catch {
       // bridgeRemove in client/wasm/url_stream_client.go drops an empty freeze
       // rather than writing back, so a good preview survives. The crash still
@@ -488,9 +481,35 @@ export class WebviewRegistry {
         this.reportErr('failed to detach live view — ascend may leave a blank overlay: ' + String(err));
       }
     }
-    this.trace(viewDestroyed(paneId, e.tileId, url, jpegBase64));
+    this.trace(viewDestroyed(paneId, e.tileId, freeze.url, freeze.jpegBase64));
     this.applyKeyboard('remove');
-    return { jpegBase64, url, title, history };
+    return freeze;
+  }
+
+  // What remove() answers, of a view that stays live: a copy of its tile is
+  // of the page as it is now. Empty when the pane holds no view or it crashed.
+  async snapshot(paneId: string): Promise<FreezeResult> {
+    const e = this.entries.get(paneId);
+    if (e) {
+      try {
+        return await this.stateOf(e);
+      } catch {
+        this.reportErr(`pane ${paneId}: view crashed while it was copied — the copy keeps the tile's old preview`);
+      }
+    }
+    return { jpegBase64: '', url: '', title: '', history: '' };
+  }
+
+  // Throws when the view is gone.
+  private async stateOf(e: Entry): Promise<FreezeResult> {
+    const wc = e.view.webContents;
+    const nav = wc.navigationHistory;
+    return {
+      url: wc.getURL(),
+      title: wc.getTitle(),
+      history: serializeHistory(nav.getAllEntries(), nav.getActiveIndex()),
+      jpegBase64: await captureJpegBase64(e.view),
+    };
   }
 
   // A frame for mirroring, or '' when there is no live view or the attempt

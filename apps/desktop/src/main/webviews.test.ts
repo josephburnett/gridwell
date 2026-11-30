@@ -648,6 +648,19 @@ test('a gone record says why the view ended', async () => {
 
 // A tile whose preview did not update after an ascent is read from whether the
 // close took a frame.
+test('a snapshot answers what a remove would and leaves the view live', async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/7', 'https://x.test/', BOUNDS);
+  r.views[0].webContents!.frame = Buffer.from('jpegbytes');
+  const snap = await r.reg.snapshot('p1');
+  assert.deepEqual(snap, { url: 'https://x.test/', title: 'title', history: '', jpegBase64: Buffer.from('jpegbytes').toString('base64') });
+  assert.equal(r.views[0].webContents!.closed, 0, 'the view was closed');
+  assert.ok(r.children.has(r.views[0]), 'the view was detached');
+  assert.deepEqual(kinds(r, 'destroy'), []);
+  assert.deepEqual(await r.reg.snapshot('p2'), { jpegBase64: '', url: '', title: '', history: '' });
+  assert.deepEqual(await r.reg.remove('p1'), snap);
+});
+
 test('a destroy record says how big a preview the close took', async () => {
   const r = rig();
   await r.reg.place('p1', 'u1/7', 'https://x.test/', BOUNDS);

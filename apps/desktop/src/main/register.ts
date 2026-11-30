@@ -124,6 +124,10 @@ export function registerWebviewIpc(
     return registry.remove(a.paneId);
   });
 
+  handle(CH.snapshot, async (a: PaneRef): Promise<FreezeResult> => {
+    return registry.snapshot(a.paneId);
+  });
+
   handle(CH.goBack, (a: PaneRef): void => {
     registry.goBack(a.paneId);
   });

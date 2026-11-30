@@ -56,6 +56,8 @@ const VERBS = {
   // The gesture an onRightForward armed is over; see ForwardArgs.
   rightForwardEnded: CH.rightForwardEnded,
   removeWebview: CH.remove,
+  // What removeWebview answers, the view kept live; a copy's source state.
+  snapshotWebview: CH.snapshot,
   goBack: CH.goBack,
   reload: CH.reload,
   // The bar circle's right-click over a live url, with no in-page context.

@@ -16,6 +16,7 @@ export const CH = {
   setHidden: 'gw:setHidden', // SetHiddenArgs → void
   setZoom: 'gw:setZoom', // SetZoomArgs → void (user content zoom)
   remove: 'gw:remove',     // PaneRef → FreezeResult
+  snapshot: 'gw:snapshot', // PaneRef → FreezeResult, the view kept live
   goBack: 'gw:goBack',     // PaneRef → void
   reload: 'gw:reload',     // ReloadArgs → void
   showMenu: 'gw:showMenu', // PaneRef → void. The bar circle's right-click

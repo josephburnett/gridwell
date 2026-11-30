@@ -223,6 +223,21 @@ func (a *App) bridgeRemove(paneID string, onFreeze func(jpeg []byte, url, title,
 	}
 }
 
+// bridgeSnapshot is bridgeRemove's answer with the view kept live. got runs
+// once, with nothing when main has no view or refuses.
+func (a *App) bridgeSnapshot(paneID string, got func(jpeg []byte, url, title, history string)) {
+	ok := a.bridgeVerb("snapshotWebview", map[string]any{"paneId": paneID}, func(res js.Value) {
+		jpeg, ok := decodeBase64(res.Get("jpegBase64"))
+		if !ok {
+			a.reportErr(errsurface.Error, "electron:webview", "the capture of "+paneID+" for its copy was unreadable — the copy keeps the tile's old preview")
+		}
+		got(jpeg, jsString(res.Get("url")), jsString(res.Get("title")), jsString(res.Get("history")))
+	}, func() { got(nil, "", "", "") })
+	if !ok {
+		got(nil, "", "", "")
+	}
+}
+
 // bridgeSetMirrored replaces the set of live panes main's mirror pump
 // captures; empty stops it.
 func (a *App) bridgeSetMirrored(paneIDs []string) {
