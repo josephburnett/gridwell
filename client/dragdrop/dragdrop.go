@@ -366,6 +366,15 @@ func CarryCopiesAsLink(rows []*gridwellv1.Tile, dest string, accepts, known bool
 	return true
 }
 
+// CopyReadsBytes is whether a copy of row onto dest reads row's content from
+// the node, a leaf's or a file's, so the content this client still owes row
+// has to land before the copy is sent. accepts and known are
+// CarryCopiesAsLink's.
+func CopyReadsBytes(row *gridwellv1.Tile, dest string, accepts, known bool) bool {
+	as, _ := rpc.CopyOf(row, dest, rpc.SameNode(row.GetId(), dest), func() bool { return accepts || !known })
+	return as == rpc.CopyLeaf || as == rpc.CopyFile
+}
+
 // CopyDrawn is the row a copy of row onto dest at (x, y) is drawn as until
 // the node answers, what rpc.CopyOf makes of it as the ghost promised: a link
 // to what it names, dashed, or row's kind, name and size, without the bytes,

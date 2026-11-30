@@ -54,6 +54,34 @@ func TestACopyIsDrawnAsWhatTheNodeWillMakeOfIt(t *testing.T) {
 	}
 }
 
+// A copy that reads its source's bytes, a leaf's or a file's on disk, waits
+// for what the client owes the source; a link, a door and a shell read none.
+func TestACopyThatReadsBytesWaitsForTheSource(t *testing.T) {
+	const node, far = "nhome01", "nhome01/far/nfar001"
+	file := rpc.QualifyID(node, rpc.KeyTileID("/tmp/d/a.md"))
+	dir := rpc.QualifyID(node, rpc.KeyTileID("/tmp/d"))
+	cases := []struct {
+		name string
+		row  *gridwellv1.Tile
+		dest string
+		want bool
+	}{
+		{"a text", &gridwellv1.Tile{Id: node + "/3", Kind: rpc.KindText}, node + "/1", true},
+		{"a url onto a far node", &gridwellv1.Tile{Id: node + "/3", Kind: rpc.KindURL}, far + "/2", true},
+		{"a workspace tile", &gridwellv1.Tile{Id: node + "/3", Kind: rpc.KindWorkspace}, node + "/1", true},
+		{"a file within the files", &gridwellv1.Tile{Id: file, Kind: rpc.KindText}, dir, true},
+		{"a file onto home, a link", &gridwellv1.Tile{Id: file, Kind: rpc.KindText}, node + "/1", false},
+		{"a link", &gridwellv1.Tile{Id: node + "/6", Kind: rpc.KindURL, LinkTargetId: node + "/3", Link: true}, node + "/1", false},
+		{"a door", &gridwellv1.Tile{Id: node + "/4", Kind: rpc.KindDoor, ChildGridId: node + "/8"}, node + "/1", false},
+		{"a shell", &gridwellv1.Tile{Id: node + "/5", Kind: rpc.KindShell}, node + "/1", false},
+	}
+	for _, tc := range cases {
+		if got := CopyReadsBytes(tc.row, tc.dest, true, true); got != tc.want {
+			t.Errorf("%s: CopyReadsBytes = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // A create is drawn as the row it asks for on its grid, dashed when it names
 // a target, a link's rpc.LinkOf row among them; a name made on disk is the
 // files' to draw.
