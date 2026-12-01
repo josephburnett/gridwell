@@ -721,6 +721,7 @@ func (a *App) attemptDescentOrAscent(p *pane.Pane, r pane.Rect, sx, sy float64, 
 		return false
 	}
 	acceptsTiles, _ := a.gridAcceptsTiles(hit.GridId)
+	href, onLink := a.renderedLinkAt(p, hit, sx, sy)
 	switch gesture.DecideTileClick(gesture.ClickInput{
 		Door:           rpc.IsDoorKind(hit.Kind),
 		ContentDescent: rpc.IsContentDescentKind(hit.Kind),
@@ -732,6 +733,7 @@ func (a *App) attemptDescentOrAscent(p *pane.Pane, r pane.Rect, sx, sy float64, 
 		LeafLink:       rpc.LeafLink(hit),
 		DeadLink:       a.deadLink(hit),
 		SplitNav:       inNewPane,
+		RenderedLink:   onLink,
 	}) {
 	case gesture.ClickConfigureURL:
 		a.openConfigureURL(p, hit)
@@ -741,6 +743,9 @@ func (a *App) attemptDescentOrAscent(p *pane.Pane, r pane.Rect, sx, sy float64, 
 	case gesture.ClickDescendSplit:
 		target, _ := a.splitBelowForOpen(p)
 		a.descend(target, hit)
+		return true
+	case gesture.ClickOpenRenderedLink:
+		a.openLinkBelow(p.ID, href)
 		return true
 	}
 	a.descend(p, hit)

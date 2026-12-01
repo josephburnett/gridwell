@@ -9,6 +9,7 @@ import (
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/errsurface"
 	"github.com/josephburnett/gridwell/client/markdown"
+	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/preview"
 	"github.com/josephburnett/gridwell/client/rasterprev"
 	"github.com/josephburnett/gridwell/client/textedit"
@@ -34,23 +35,76 @@ type svgRasterizer struct{}
 // Rasterize loads svg through preview.LoadImage.
 func (svgRasterizer) Rasterize(svg string, onReady func(rasterprev.Raster), onError func()) {
 	blob := js.Global().Get("Blob").New(js.ValueOf([]any{svg}), js.ValueOf(map[string]any{"type": "image/svg+xml"}))
-	preview.LoadImage(blob, func(img *preview.JSImage) { onReady(&svgRaster{img, svg}) }, onError)
+	preview.LoadImage(blob, func(img *preview.JSImage) { onReady(&svgRaster{JSImage: img, svg: svg}) }, onError)
 }
 
 // svgRaster is a loaded SVG image and the svg it was made of, for
-// paintedText.
+// paintedText and its links.
 type svgRaster struct {
 	*preview.JSImage
-	svg string
+	svg   string
+	links []markdown.RenderedLink // nil until measured
+}
+
+// renderedLinks are the line boxes of the raster's links, in its px: the svg
+// laid out once more, inline and hidden, by the engine that rasterized it,
+// on the first press that asks, since an image tells nothing of its layout.
+func (r *svgRaster) renderedLinks(doc js.Value) []markdown.RenderedLink {
+	if r.links != nil {
+		return r.links
+	}
+	r.links = []markdown.RenderedLink{}
+	host := doc.Call("createElement", "div")
+	host.Call("setAttribute", "style", "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden")
+	host.Set("innerHTML", r.svg)
+	doc.Get("body").Call("appendChild", host)
+	defer host.Call("remove")
+	origin := host.Get("firstElementChild").Call("getBoundingClientRect")
+	ox, oy := origin.Get("left").Float(), origin.Get("top").Float()
+	anchors := host.Call("querySelectorAll", "a")
+	for i := 0; i < anchors.Length(); i++ {
+		el := anchors.Index(i)
+		href := el.Get("href").String()
+		boxes := el.Call("getClientRects")
+		for j := 0; j < boxes.Length(); j++ {
+			b := boxes.Index(j)
+			r.links = append(r.links, markdown.RenderedLink{
+				X: b.Get("left").Float() - ox, Y: b.Get("top").Float() - oy,
+				W: b.Get("width").Float(), H: b.Get("height").Float(), Href: href,
+			})
+		}
+	}
+	return r.links
+}
+
+// previewDraw is what a paint drew of a text's rendered preview on a pane's
+// grid: the raster and its crop, which a press on the tile reads for the
+// link under it.
+type previewDraw struct {
+	raster *svgRaster
+	draw   markdown.RasterDraw
+}
+
+// previewDrawKey keys a.views.previewDraws: a tile on a pane's grid.
+func previewDrawKey(paneID, tileID string) string { return paneID + "\x00" + tileID }
+
+// renderedLinkAt is the address of the link the last paint drew under (sx,
+// sy) in tile n's preview on pane p's grid; false on none.
+func (a *App) renderedLinkAt(p *pane.Pane, n *gridwellv1.Tile, sx, sy float64) (string, bool) {
+	pd, ok := a.views.previewDraws[previewDrawKey(p.ID, n.Id)]
+	if !ok {
+		return "", false
+	}
+	return markdown.RenderedLinkAt(pd.draw, pd.raster.renderedLinks(a.doc), sx, sy)
 }
 
 // drawRenderedPreview crops tile n's raster into the box (see
 // markdown.PreviewRasterDraw), kicking an async rasterization on a miss. The
 // raster is made in the device px the frame draws it in. While it runs,
-// rasterprev.Cache answers with a neighbouring width's raster; false means it
+// rasterprev.Cache answers with a neighbouring width's raster; nil means it
 // has none, and the caller paints raw source.
 func (a *App) drawRenderedPreview(n *gridwellv1.Tile, frame markdown.PreviewFrame,
-	x, y, w, h, topInset float64) bool {
+	x, y, w, h, topInset float64) *previewDraw {
 	bucket := rasterprev.Bucket(frame.ContentW)
 	k := rasterprev.Key{
 		TileID: n.Id,
@@ -74,16 +128,16 @@ func (a *App) drawRenderedPreview(n *gridwellv1.Tile, frame markdown.PreviewFram
 	}, func() { a.scheduleDraw(traceevent.WhyRaster) })
 	sr, ok := r.(*svgRaster)
 	if !ok {
-		return false
+		return nil
 	}
 	a.e2e.lastRasterSVG = sr.svg
 	d, ok := markdown.PreviewRasterDraw(frame, made.Bucket, renderedPreviewMaxH, made.Scale, x, y, w, h, topInset)
 	if !ok {
-		return false
+		return nil
 	}
 	a.cctx.Call("drawImage", sr.Val(), d.SX, d.SY, d.SW, d.SH, d.DX, d.DY, d.DW, d.DH)
 	a.noteTextPreview(n.Id, &d, made.Bucket)
-	return true
+	return &previewDraw{sr, d}
 }
 
 // textPreview is e2e attribution, read by the textPreviews testhook: the last preview

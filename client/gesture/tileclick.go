@@ -1,6 +1,6 @@
 package gesture
 
-// ClickVerdict names what a bare left-click on a tile does. The four arms are
+// ClickVerdict names what a bare left-click on a tile does. The five arms are
 // mutually exclusive and DecideTileClick's order is the decision.
 type ClickVerdict int
 
@@ -15,6 +15,10 @@ const (
 	ClickDescendSplit
 	// ClickDescend descends in place.
 	ClickDescend
+	// ClickOpenRenderedLink opens the link the press is on, drawn in a text's
+	// rendered preview, below, as a link out of a live tile opens, and the
+	// pane stays where it is.
+	ClickOpenRenderedLink
 )
 
 // ClickInput is the tile's facts at left-click, every one resolved by the
@@ -43,6 +47,9 @@ type ClickInput struct {
 	DeadLink bool
 	// SplitNav is the press's SplitNav verdict; see dragdrop.DropInput.SplitNav.
 	SplitNav bool
+	// RenderedLink is that the press is on a link the tile's rendered
+	// preview draws, one a click opens (markdown.RenderedLinkAt).
+	RenderedLink bool
 }
 
 // DecideTileClick reads the address-less arm before the kind partition,
@@ -59,6 +66,8 @@ func DecideTileClick(in ClickInput) ClickVerdict {
 		return ClickNone
 	case in.SplitNav && !in.DeadLink:
 		return ClickDescendSplit
+	case in.RenderedLink:
+		return ClickOpenRenderedLink
 	}
 	return ClickDescend
 }

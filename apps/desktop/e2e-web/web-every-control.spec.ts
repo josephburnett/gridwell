@@ -316,6 +316,27 @@ const cases: Record<string, Case> = {
     },
   },
 
+  'preview link': {
+    async run(c) {
+      const t = await rendered(c, '[away](https://example.com/)');
+      await c.gw.ascendViaCrumb();
+      const grid = await c.gw.focused();
+      expect(grid.textFocus).toBe('');
+      const links = (): Promise<{ x: number; y: number; w: number; h: number }[]> =>
+        c.window.evaluate(
+          ([p, id]) => (window as any).__gridwellTest.renderedLinks(p, id) ?? [],
+          [grid.id, t.id] as [string, string],
+        );
+      await expect.poll(async () => (await links()).length, { timeout: 15_000 }).toBeGreaterThan(0);
+      const l = (await links())[0];
+      await c.press({ x: l.x + l.w / 2, y: l.y + l.h / 2 });
+      await expect.poll(async () => (await c.gw.panes()).length, { timeout: 10_000 }).toBe(2);
+      const upper = (await c.gw.panes()).find((p) => p.id === grid.id)!;
+      expect(upper.textFocus, 'the grid pane did not descend').toBe('');
+      expect(upper.gridID).toBe(grid.gridID);
+    },
+  },
+
   terminal: {
     async run(c) {
       const { gw, window } = c;

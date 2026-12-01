@@ -248,7 +248,9 @@ func deviceSurfaces() []surface {
 			}, gesture.WheelInput{}), "", false},
 		{"door tile", "input.go", tileDrag(inGrid(gesture.Input{InGridView: true, OverTile: true, InTileCenter: true},
 			func() (string, bool) {
-				return fmt.Sprint("click ", gesture.DecideTileClick(gesture.ClickInput{Door: true})), true
+				// A text's click on a link its rendered preview draws opens it below.
+				return fmt.Sprint("click ", gesture.DecideTileClick(gesture.ClickInput{Door: true}), " ",
+					gesture.DecideTileClick(gesture.ClickInput{ContentDescent: true, RenderedLink: true})), true
 			}, door)), `"on touch a long-press lifted in place toggles" (2026-10-15)`, true},
 		{"grid background", "input.go", inGrid(gesture.Input{InGridView: true}, nil, gesture.WheelInput{}), "", false},
 		// Any press lands its focus alone while a transition animates; touch's

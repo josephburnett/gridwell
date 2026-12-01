@@ -86,7 +86,7 @@ func (a *App) drawMarkdownInPane(p *pane.Pane, n *gridwellv1.Tile, x, y, w, h fl
 					ScrollY:  p.TextScrollY,
 					ContentW: a.renderedContentWidth(p),
 				}
-				if a.drawRenderedPreview(n, frame, x, y, w, h, 0) {
+				if a.drawRenderedPreview(n, frame, x, y, w, h, 0) != nil {
 					a.e2e.renderedPanePaints[n.Id]++
 					a.e2e.paintedText["pane:"+p.ID] = "raster:" + a.e2e.lastRasterSVG
 					return
@@ -108,8 +108,9 @@ func (a *App) drawMarkdownInPane(p *pane.Pane, n *gridwellv1.Tile, x, y, w, h fl
 // scale, so the type size never follows grid zoom, the doc wraps to the
 // tile's width, and the stored TextX/TextY are its scroll. The preview
 // follows the tile's stored text_mode, and raw source covers the async gap
-// before its first raster.
-func (a *App) drawMarkdownNode(n *gridwellv1.Tile, x, y, w, h float64, selected bool, fam theme.Family, dashed bool) {
+// before its first raster. It answers the raster it drew, nil for none.
+func (a *App) drawMarkdownNode(n *gridwellv1.Tile, x, y, w, h float64, selected bool, fam theme.Family, dashed bool) *previewDraw {
+	var drawn *previewDraw
 	frame := markdown.PreviewFrameOf(w, textFixedScale, contentzoom.Of(n.GetContentZoom()), n.TextX, n.TextY)
 	scale, scrollX, scrollY := frame.Scale, frame.ScrollX, frame.ScrollY
 
@@ -130,14 +131,13 @@ func (a *App) drawMarkdownNode(n *gridwellv1.Tile, x, y, w, h float64, selected 
 			a.e2e.paintedText[n.Id] = strings.Join(a.drawMarkdownText(a.cctx, fileinfo.Preview(row), x, y+topInset,
 				frame.ContentW, h-topInset, scale, 0, markdown.WrapRawText), "\n")
 		} else if markdown.PreviewContentVisible(h-topInset, scale) {
-			drawn := false
 			if n.TextMode == rpc.TextModeRendered {
 				drawn = a.drawRenderedPreview(n, frame, x, y, w, h, topInset)
-				if drawn {
+				if drawn != nil {
 					a.e2e.paintedText[n.Id] = "raster:" + a.e2e.lastRasterSVG
 				}
 			}
-			if !drawn {
+			if drawn == nil {
 				if body, ok := a.tileBody(n); ok {
 					lines := a.drawMarkdownText(a.cctx, string(body),
 						x-scrollX*scale, y+topInset-scrollY*scale,
@@ -150,6 +150,7 @@ func (a *App) drawMarkdownNode(n *gridwellv1.Tile, x, y, w, h float64, selected 
 	})
 
 	a.strokeTileFrame(a.cctx, x, y, w, h, a.pal.Family(fam).Line, dashed, selected)
+	return drawn
 }
 
 // filePreview is a file's name over its preview (fileinfo.Preview).

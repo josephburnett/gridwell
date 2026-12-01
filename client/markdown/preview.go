@@ -4,7 +4,10 @@ package markdown
 // raw-text mode. It is outside the canvas painter so go test executes it, and
 // so preview, descent and the editing <textarea> place lines identically.
 
-import "math"
+import (
+	"math"
+	"strings"
+)
 
 // PreviewFrame is a markdown preview's scale and scroll offset.
 type PreviewFrame struct {
@@ -62,6 +65,41 @@ func PreviewRasterDraw(frame PreviewFrame, rasterW, rasterH, rasterScale, x, y, 
 		SX: sx * rasterScale, SY: sy * rasterScale, SW: sw * rasterScale, SH: sh * rasterScale,
 		DX: x, DY: y + topInset, DW: sw * s, DH: sh * s,
 	}, true
+}
+
+// ToScreen is where the raster px (rx, ry) lands on screen under d.
+func (d RasterDraw) ToScreen(rx, ry float64) (float64, float64) {
+	return d.DX + (rx-d.SX)*d.DW/d.SW, d.DY + (ry-d.SY)*d.DH/d.SH
+}
+
+// RenderedLink is one line box of a link in a rendered document's raster, in
+// the raster's px, and the address it names.
+type RenderedLink struct {
+	X, Y, W, H float64
+	Href       string
+}
+
+// RenderedLinkAt is the address a press at the screen point (px, py) opens,
+// on a link in what d drew: false outside the crop, beside every link, or on
+// one no click opens.
+func RenderedLinkAt(d RasterDraw, links []RenderedLink, px, py float64) (string, bool) {
+	if d.DW <= 0 || d.DH <= 0 || px < d.DX || py < d.DY || px >= d.DX+d.DW || py >= d.DY+d.DH {
+		return "", false
+	}
+	rx, ry := d.SX+(px-d.DX)*d.SW/d.DW, d.SY+(py-d.DY)*d.SH/d.DH
+	for _, l := range links {
+		if rx >= l.X && rx < l.X+l.W && ry >= l.Y && ry < l.Y+l.H && OpensBelow(l.Href) {
+			return l.Href, true
+		}
+	}
+	return "", false
+}
+
+// OpensBelow is whether a click on a rendered link opens its address below:
+// an http or https one does, and every other is inert, since the app page is
+// never navigated.
+func OpensBelow(href string) bool {
+	return strings.HasPrefix(href, "http://") || strings.HasPrefix(href, "https://")
 }
 
 // bannerMaxFontPx is the largest a name's banner letters; the band is 4 px

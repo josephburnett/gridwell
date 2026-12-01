@@ -401,6 +401,7 @@ func (a *App) draw() {
 	a.e2e.ghostPainted = a.e2e.ghostPainted[:0]
 
 	a.adoptPendingViews()
+	clear(a.views.previewDraws)
 	rects := a.layoutPanes()
 	for paneID, r := range rects {
 		p := a.tree.FindPane(paneID)
@@ -741,7 +742,9 @@ func (a *App) drawNodeWithPreview(n *gridwellv1.Tile, x, y, w, h, parentCellSize
 	k := rpc.KindOf(n.Kind)
 	switch {
 	case k.Content == rpc.ContentBody:
-		a.drawMarkdownNode(n, x, y, w, h, selected, fam, dashed)
+		if d := a.drawMarkdownNode(n, x, y, w, h, selected, fam, dashed); d != nil && paintPaneID != "" {
+			a.views.previewDraws[previewDrawKey(paintPaneID, n.Id)] = *d
+		}
 		a.drawTileBannerLabel(n, x, y, w, h, fam)
 		return
 	case k.Live == rpc.DescentURL:

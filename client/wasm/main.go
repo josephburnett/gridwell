@@ -264,6 +264,10 @@ type viewCaches struct {
 	// renderedPrev caches rasterized rendered-mode previews by version and width.
 	renderedPrev *rasterprev.Cache
 
+	// previewDraws is what the last paint drew of each rendered preview on a
+	// pane's grid, by previewDrawKey.
+	previewDraws map[string]previewDraw
+
 	// paneLayouts memoizes the decode, keyed by cache.BodyGen.
 	paneLayouts *panepreview.Layouts
 
@@ -276,6 +280,7 @@ func newViewCaches(onPreviewDecodeErr, onRasterErr func(tileID string), onLayout
 		urlPreview:   preview.NewCache(preview.NewJSDecoder(), onPreviewDecodeErr),
 		wrapCache:    map[string][]string{},
 		renderedPrev: rasterprev.NewCache(svgRasterizer{}, onRasterErr),
+		previewDraws: map[string]previewDraw{},
 		paneLayouts:  panepreview.NewLayouts(onLayoutErr),
 		menuCtxs:     map[string]*menuContext{},
 	}

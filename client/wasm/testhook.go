@@ -284,6 +284,21 @@ func (a *App) installTestHook() {
 			}
 			return out
 		}),
+		// The links each rendered preview on a pane's grid last drew, in
+		// screen px, by pane id and tile id, through the rects a press reads.
+		"renderedLinks": js.FuncOf(func(_ js.Value, args []js.Value) any {
+			pd, ok := a.views.previewDraws[previewDrawKey(args[0].String(), args[1].String())]
+			if !ok {
+				return nil
+			}
+			out := []any{}
+			for _, l := range pd.raster.renderedLinks(a.doc) {
+				x0, y0 := pd.draw.ToScreen(l.X, l.Y)
+				x1, y1 := pd.draw.ToScreen(l.X+l.W, l.Y+l.H)
+				out = append(out, map[string]any{"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0, "href": l.Href})
+			}
+			return out
+		}),
 		// What each text preview last painted; see e2e.paintedText.
 		"paintedText": js.FuncOf(func(js.Value, []js.Value) any {
 			out := map[string]any{}

@@ -4,7 +4,6 @@ package main
 
 import (
 	"strconv"
-	"strings"
 	"syscall/js"
 
 	"github.com/josephburnett/gridwell/api/rpc"
@@ -44,9 +43,10 @@ func (a *App) ensureRenderedView() {
 		"willChange": "transform"})
 	s := div.Get("style")
 
-	// Links never navigate the app page: an http(s) link opens as an
-	// ephemeral visit below, the one live-link vocabulary, and everything
-	// else is inert. Task-list checkboxes are the one interactive control.
+	// Links never navigate the app page: one markdown.OpensBelow takes opens
+	// below, as one in a text's grid preview does, and everything else is
+	// inert. Task-list checkboxes are the one interactive
+	// control.
 	clickCb := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if len(args) == 0 {
 			return nil
@@ -64,8 +64,7 @@ func (a *App) ensureRenderedView() {
 			return nil
 		}
 		ev.Call("preventDefault")
-		href := t.Get("href").String()
-		if strings.HasPrefix(href, "http://") || strings.HasPrefix(href, "https://") {
+		if href := t.Get("href").String(); markdown.OpensBelow(href) {
 			a.openLinkBelow(a.tree.Focus, href)
 		}
 		return nil

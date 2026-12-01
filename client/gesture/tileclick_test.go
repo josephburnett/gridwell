@@ -84,6 +84,16 @@ func TestDecideTileClick(t *testing.T) {
 			want: ClickDescend,
 		},
 		{
+			name: "a press on a rendered link in a text's preview opens it below",
+			in:   ClickInput{ContentDescent: true, RenderedLink: true},
+			want: ClickOpenRenderedLink,
+		},
+		{
+			name: "ctrl on a rendered link is still the split descent",
+			in:   ClickInput{ContentDescent: true, RenderedLink: true, SplitNav: true},
+			want: ClickDescendSplit,
+		},
+		{
 			name: "a dead link without ctrl still descends in place",
 			in:   ClickInput{Door: true, DeadLink: true},
 			want: ClickDescend,
