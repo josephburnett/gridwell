@@ -3,7 +3,9 @@
 package main
 
 import (
+	"math"
 	"slices"
+	"strconv"
 	"syscall/js"
 
 	"github.com/josephburnett/gridwell/client/shellconn"
@@ -45,12 +47,13 @@ func (t localEchoTerm) row() (int, bool) {
 	return m.Get("line").Int(), true
 }
 
-// openLocalEcho gives a terminal its overlay, inside xterm's screen so it
-// scrolls and hides with it, and never in its canvas, which a capture reads.
+// openLocalEcho gives a terminal its overlay, a canvas inside xterm's screen
+// so it scrolls and hides with it, and never xterm's own canvas, which a
+// capture reads.
 func (a *App) openLocalEcho(conn *shellStreamConn) {
 	conn.echo = shellconn.NewLocalEcho()
-	conn.echoNode = a.element("div", "", map[string]string{"position": "absolute", "display": "none",
-		"pointerEvents": "none", "zIndex": "6", "whiteSpace": "pre"})
+	conn.echoNode = a.element("canvas", "", map[string]string{"position": "absolute", "left": "0", "top": "0",
+		"display": "none", "pointerEvents": "none", "zIndex": "6"})
 	conn.echoNode.Set("className", "gw-local-echo")
 	if screen := conn.container.Call("querySelector", ".xterm-screen"); screen.Truthy() {
 		screen.Call("appendChild", conn.echoNode)
@@ -105,65 +108,77 @@ func (a *App) drawLocalEcho(conn *shellStreamConn) {
 		return
 	}
 	conn.echoShown = ov
-	conn.echoNode.Call("replaceChildren")
-	if len(ov.Cells) == 0 {
-		conn.echoNode.Get("style").Set("display", "none")
-		return
+	if len(ov.Cells) > 0 {
+		a.e2e.localEchoDraws++
 	}
-	a.e2e.localEchoDraws++
-	first, last := min(ov.Cells[0].Col, ov.Cursor), ov.Cursor
-	text := map[int]shellconn.LocalEchoCell{}
-	for _, c := range ov.Cells {
-		text[c.Col] = c
-		first, last = min(first, c.Col), max(last, c.Col)
-	}
-	for col := first; col <= last; col++ {
-		style := map[string]string{"display": "inline-block", "height": "100%"}
-		c, ok := text[col]
-		switch {
-		case ok:
-			style["background"] = a.pal.Bg
-			if c.Underline {
-				style["textDecoration"] = "underline"
-			}
-		case col == ov.Cursor:
-			style["background"] = a.pal.ShellCursor
-		}
-		span := a.element("span", "", style)
-		span.Set("textContent", c.Text)
-		conn.echoNode.Call("appendChild", span)
-	}
-	conn.echoFirst = first
 	a.placeLocalEcho(conn)
 }
 
-// placeLocalEcho puts the overlay on its cells at xterm's own cell size,
-// which the screen element is cols by rows of.
+// placeLocalEcho paints the guesses as xterm's renderer paints a cell, on a
+// canvas of its canvas's device pixels: the cell's background, then the
+// character in the terminal's font at its device size, its ideographic
+// baseline on the cell's bottom edge. That edge is the glyph box's because
+// the terminal's lineHeight and letterSpacing are left at 1 and 0.
 func (a *App) placeLocalEcho(conn *shellStreamConn) {
-	if len(conn.echoShown.Cells) == 0 {
-		return
-	}
+	cv, ov := conn.echoNode, conn.echoShown
 	line, ok := localEchoTerm{conn}.row()
-	screen := conn.echoNode.Get("parentNode")
-	if !ok || !screen.Truthy() {
-		conn.echoNode.Get("style").Set("display", "none")
+	screen := cv.Get("parentNode")
+	style := cv.Get("style")
+	if len(ov.Cells) == 0 || !ok || !screen.Truthy() {
+		style.Set("display", "none")
 		return
 	}
-	cw := screen.Get("clientWidth").Float() / conn.term.Get("cols").Float()
-	ch := screen.Get("clientHeight").Float() / conn.term.Get("rows").Float()
-	row := line - conn.term.Get("buffer").Get("active").Get("viewportY").Int()
-	opts := conn.term.Get("options")
-	style := conn.echoNode.Get("style")
-	style.Set("display", "block")
-	style.Set("color", a.pal.TextFg)
-	style.Set("fontFamily", opts.Get("fontFamily"))
-	style.Set("fontSize", pxf(opts.Get("fontSize").Float()))
-	style.Set("lineHeight", pxf(ch))
-	setBoundsPx(style, float64(conn.echoFirst)*cw, float64(row)*ch,
-		cw*float64(conn.echoNode.Get("childElementCount").Int()), ch)
-	for i, kids := 0, conn.echoNode.Get("children"); i < kids.Length(); i++ {
-		kids.Index(i).Get("style").Set("width", pxf(cw))
+	dpr := js.Global().Get("devicePixelRatio").Float()
+	w, h := math.Round(screen.Get("clientWidth").Float()*dpr), math.Round(screen.Get("clientHeight").Float()*dpr)
+	cssW, cssH := pxf(w/dpr), pxf(h/dpr)
+	if term := screen.Call("querySelector", "canvas:not(.gw-local-echo)"); term.Truthy() {
+		w, h = term.Get("width").Float(), term.Get("height").Float()
+		cssW, cssH = term.Get("style").Get("width").String(), term.Get("style").Get("height").String()
 	}
+	if cv.Get("width").Float() != w || cv.Get("height").Float() != h {
+		cv.Set("width", w)
+		cv.Set("height", h)
+	}
+	style.Set("width", cssW)
+	style.Set("height", cssH)
+	cw, ch := w/conn.term.Get("cols").Float(), h/conn.term.Get("rows").Float()
+	y := float64(line-conn.term.Get("buffer").Get("active").Get("viewportY").Int()) * ch
+	opts := conn.term.Get("options")
+	size := opts.Get("fontSize").Float() * dpr
+	g := cv.Call("getContext", "2d")
+	g.Call("clearRect", 0, 0, w, h)
+	g.Set("font", opts.Get("fontWeight").String()+" "+strconv.FormatFloat(size, 'f', -1, 64)+"px "+opts.Get("fontFamily").String())
+	g.Set("textBaseline", "ideographic")
+	// The cells are cleared together and clipped, then inked: a glyph
+	// overhangs its cell, the terminal's left neighbour's into the first.
+	g.Call("save")
+	g.Call("beginPath")
+	first := ov.Cells[0].Col
+	for _, c := range ov.Cells {
+		g.Call("rect", float64(c.Col)*cw, y, cw, ch)
+		first = min(first, c.Col)
+	}
+	g.Set("fillStyle", a.pal.Bg)
+	g.Call("fill")
+	g.Call("clip")
+	g.Set("fillStyle", a.pal.TextFg)
+	if left, _ := (localEchoTerm{conn}).Cell(first - 1); first > 0 {
+		g.Call("fillText", left, float64(first-1)*cw, y+ch)
+	}
+	for _, c := range ov.Cells {
+		x := float64(c.Col) * cw
+		g.Call("fillText", c.Text, x, y+ch)
+		if c.Underline {
+			lw := max(1, math.Floor(size/15))
+			g.Call("fillRect", x, y+ch-lw, cw, lw)
+		}
+	}
+	g.Call("restore")
+	if !slices.ContainsFunc(ov.Cells, func(c shellconn.LocalEchoCell) bool { return c.Col == ov.Cursor }) {
+		g.Set("fillStyle", a.pal.ShellCursor)
+		g.Call("fillRect", float64(ov.Cursor)*cw, y, cw, ch)
+	}
+	style.Set("display", "block")
 }
 
 // closeLocalEcho traces the attachment's summary; the overlay goes with the

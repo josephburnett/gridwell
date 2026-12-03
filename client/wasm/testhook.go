@@ -168,6 +168,7 @@ func (a *App) installTestHook() {
 		"traces":        js.FuncOf(a.thTraces),
 		"shellRenderer": js.FuncOf(a.thShellRenderer),
 		"localEcho":     js.FuncOf(a.thLocalEcho),
+		"shellRow":      js.FuncOf(a.thShellRow),
 		"shellCapture":  js.FuncOf(a.thShellCapture),
 		// Mutate: holdShellOutput keeps every shell's output from its
 		// terminal, and releaseShellOutput writes what was held, in order.
@@ -392,6 +393,36 @@ func (a *App) thShellFeed(_ js.Value, args []js.Value) any {
 	return true
 }
 
+// thShellRow is buffer line n of the focused terminal as a frame shows it,
+// the local echo's drawn cells over the terminal's own, and which cells are
+// the overlay's, as a string of "g" (a guess) and "t" (the terminal).
+func (a *App) thShellRow(_ js.Value, args []js.Value) any {
+	conn := a.shellConnFor(a.tree.Focus)
+	if conn == nil || !conn.term.Truthy() || len(args) < 1 {
+		return nil
+	}
+	buf := conn.term.Get("buffer").Get("active")
+	line := buf.Call("getLine", args[0].Int())
+	if !line.Truthy() {
+		return nil
+	}
+	cells := []rune(line.Call("translateToString", false).String())
+	from := []rune(strings.Repeat("t", len(cells)))
+	if row, ok := (localEchoTerm{conn}).row(); ok && row == args[0].Int() &&
+		conn.echoNode.Get("style").Get("display").String() != "none" {
+		for _, c := range conn.echoShown.Cells {
+			if c.Col < len(cells) {
+				cells[c.Col], from[c.Col] = ' ', 'g'
+				if r := []rune(c.Text); len(r) == 1 {
+					cells[c.Col] = r[0]
+				}
+			}
+		}
+	}
+	return map[string]any{"text": string(cells), "from": string(from),
+		"cursorLine": buf.Get("baseY").Int() + buf.Get("cursorY").Int(), "cursorX": buf.Get("cursorX").Int()}
+}
+
 // thLocalEcho is the focused shell's local echo: its stats, the text its
 // overlay draws now, and the draws with a guess since boot. null for no live
 // shell.
@@ -403,7 +434,9 @@ func (a *App) thLocalEcho(js.Value, []js.Value) any {
 	s := conn.echo.Stats()
 	drawn := ""
 	if conn.echoNode.Get("style").Get("display").String() != "none" {
-		drawn = conn.echoNode.Get("textContent").String()
+		for _, c := range conn.echoShown.Cells {
+			drawn += c.Text
+		}
 	}
 	keys := map[string]any{}
 	for k, n := range s.Keys {

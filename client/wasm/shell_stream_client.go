@@ -73,13 +73,12 @@ type shellStreamConn struct {
 	lastCols, lastRows uint16
 
 	// echo is this attachment's local echo: echoRow the guesses' row's
-	// marker, echoNode the overlay drawing echoShown from column echoFirst,
-	// echoDue the deadline a timer is armed for.
+	// marker, echoNode the canvas drawing echoShown, echoDue the deadline a
+	// timer is armed for.
 	echo      *shellconn.LocalEcho
 	echoRow   js.Value
 	echoNode  js.Value
 	echoShown shellconn.LocalEchoOverlay
-	echoFirst int
 	echoDue   float64
 	onParsed  js.Func
 

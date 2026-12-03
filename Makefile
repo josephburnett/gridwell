@@ -194,10 +194,10 @@ check-e2e: build node-modules
 	cd $(DESKTOP) && npm run build && xvfb-run -a npm run test:e2e -- --grep-invert @far $(PW_FLAGS)
 	$(FLAKY_REPORT) $(DESKTOP)/playwright-report/e2e.json
 
-# check-far is the latency gate: the specs tagged @far (far-session.spec.ts),
-# a session of ordinary use on a far node's grids over a direct hop and over
-# one delayed 100 ms each way, timing every gesture to its first paint and
-# auditing the session's dump. check-e2e leaves them to it, so neither runs
+# check-far is the latency gate: the specs tagged @far, a session of ordinary
+# use on a far node's grids (far-session.spec.ts) and typing into a far shell
+# (far-shell-echo.spec.ts), over a direct hop and over delayed ones, timing
+# every gesture and key to its first paint and auditing the session's dump. check-e2e leaves them to it, so neither runs
 # them twice, and CI runs both.
 check-far: build node-modules
 	cd $(DESKTOP) && npm run build && xvfb-run -a npm run test:e2e -- --grep @far $(PW_FLAGS)

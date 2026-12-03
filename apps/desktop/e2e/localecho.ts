@@ -14,6 +14,10 @@ type Echo = {
   confirmed: number;
   wrong: number;
   pending: number;
+  // keys counts each key by what became of it (shellconn.LocalEchoKey), and
+  // untyped the epochs output nobody typed started.
+  keys: Record<string, number>;
+  untyped: number;
   drawn: string;
   draws: number;
   inScreen: string;
