@@ -249,6 +249,9 @@ const (
 	// DropTemplate copies the tile under the copy swatch's release into the
 	// templates grid.
 	DropTemplate
+	// DropReorder moves a template to the strip slot under the release,
+	// the templates between sliding over (menu.Reorder).
+	DropReorder
 )
 
 // DropInput is every world-read a drop decision needs, gathered once before
@@ -305,6 +308,9 @@ type DropInput struct {
 	// MenuRefusal is menu.DropOn's reason a + menu swatch's release is
 	// refused, "" when it lands or says nothing.
 	MenuRefusal string
+	// OverStrip is a template's left-drag over a slot of the open menu's
+	// templates, which reorders them (Joe, 2026-12-02).
+	OverStrip bool
 }
 
 // FingerNoFile is why a finger's drag of a file or a directory onto another
@@ -469,6 +475,8 @@ func decideDrop(in DropInput) (DropAction, string) {
 		return DropRejected, CrumbNoDelete
 	case in.OverDelete:
 		return DropDelete, ""
+	case in.OverStrip:
+		return DropReorder, ""
 	case !in.HasTarget && in.OverContent:
 		return DropRejected, TakesNoDrop
 	case !in.HasTarget:
@@ -538,6 +546,8 @@ func GhostPlanForDrop(action DropAction, in DropInput, srcCellSize, targetCellSi
 		return GhostPlan{TargetCellSize: targetCellSize, Outline: true}
 	case DropTemplate:
 		return GhostPlan{TargetCellSize: srcCellSize, Link: in.CopiesAsLink, Outline: true}
+	case DropReorder:
+		return GhostPlan{TargetCellSize: srcCellSize}
 	case DropRejected:
 		if forbidden {
 			return GhostPlan{TargetCellSize: srcCellSize,

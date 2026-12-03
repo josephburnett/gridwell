@@ -90,6 +90,10 @@ func (a *App) finishLeftDrag(sx, sy float64) bool {
 		a.commitTemplateCopy(d, t)
 		return true
 
+	case dragdrop.DropReorder:
+		a.commitReorder(d, sx, sy)
+		return true
+
 	case dragdrop.DropFromMenu:
 		// The target and the cell are the verdict's own, gathered above, so
 		// the create cannot land somewhere the verdict did not allow.

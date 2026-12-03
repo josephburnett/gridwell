@@ -735,7 +735,13 @@ These were decided deliberately. Do not reverse one without a new decision.
   empty. The slots are drawn as a grid pane's cells, its ground and lines,
   an empty slot an empty cell; the copy swatch sits left of the bottom
   row, outside them, and the swatches and the primitives look as they
-  did. Left-drag, right-drag and ctrl + right-drag of one move,
+  did. A left-drag of a template over the slots, a finger's included,
+  shows the templates from the slot under it towards its old slot, up to
+  the first empty one, sliding one slot over, and the release writes each
+  move as its own MoveTile with its own claim, ordered so each lands on a
+  slot already left, the dragged one first stepping aside to the lowest
+  empty slot when the slide is a rotation (`menu.Reorder`); a drop on an
+  empty slot moves it alone, and Esc puts everything back. Left-drag, right-drag and ctrl + right-drag of one move,
   copy and link it as of any tile, a right-drop on a shell or a raw text
   pastes its reference and the trashcan deletes it, so the strip behaves as a copy buffer. A click opens an ephemeral copy:
   the copy is made on the scratch grid first, deep as every copy is (a

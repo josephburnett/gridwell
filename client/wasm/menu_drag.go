@@ -102,6 +102,36 @@ func (a *App) commitTemplateCopy(d *dragState, t *dropTarget) {
 	a.postCopy(t.tile, a.templates, a.templates, x, y, nil)
 }
 
+// commitReorder writes a template's reorder over the strip, each move its
+// own MoveTile claiming the placement the one before it left, in
+// menu.Reorder's order, since the node refuses a held cell; a refused one
+// re-reads the templates (reconcileGrid). The ghost lands in its slot.
+func (a *App) commitReorder(d *dragState, sx, sy float64) {
+	shifts := a.reorderAt(d, sx, sy)
+	mp, _, ok := a.menuPaneForPointer()
+	g, held := a.c.Grid(a.templates)
+	if len(shifts) == 0 || !ok || !held {
+		a.cancelDragSnapBack(d)
+		return
+	}
+	rows := map[string]*gridwellv1.Tile{}
+	for _, n := range g.Drawn() {
+		rows[n.Id] = proto.CloneOf(n)
+	}
+	ws := make([]write, 0, len(shifts))
+	for _, sh := range shifts {
+		row := rows[sh.ID]
+		x, y := rpc.TemplateCell(sh.Slot)
+		ws = append(ws, a.placementWrite(a.templates, &gridwellv1.MoveTileRequest{TileId: sh.ID, GridId: a.templates,
+			X: x, Y: y, W: 1, H: 1, Claim: rpc.PlacementOf(row)}, nil))
+		row.X, row.Y, row.W, row.H = x, y, 1, 1
+	}
+	r := a.menuLayoutFor(mp).SlotRect(shifts[len(shifts)-1].Slot)
+	a.landGhost(r.W, r.X, r.Y)
+	a.postInOrder(ws)
+	a.draw()
+}
+
 // menuItemGhostNode synthesizes the 1x1 tile the ghost renderer paints, so
 // an in-flight item takes the same draw path as a real tile. A source item
 // carries the source's uuid as its id, so the health tint and the

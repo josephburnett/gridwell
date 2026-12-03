@@ -140,6 +140,10 @@ func (a *App) dropInputAt(d *dragState, sx, sy float64, placement bool) (
 		in.CopiesAsLink = dragdrop.CarryCopiesAsLink([]*gridwellv1.Tile{t.tile}, a.templates, accepts, known)
 		return in, t, 0, 0
 	}
+	if _, ok := a.stripSlotAt(d, sx, sy); ok {
+		in.OverStrip = true
+		return in, nil, 0, 0
+	}
 	if t, why, ok := a.pasteTargetAt(sx, sy, d); ok {
 		in.HasTarget, in.PasteTarget, in.PasteRefusal = true, true, why
 		return in, t, 0, 0

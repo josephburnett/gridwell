@@ -61,8 +61,11 @@ export interface MenuItem {
   copySwatch?: boolean;
   template?: string; // a template's row id
   templateKind?: string;
-  // A template's slot on the templates grid (rpc.TemplateSlot).
+  // A template's slot on the templates grid (rpc.TemplateSlot), and while a
+  // drag hovers the strip the slot it is drawn in, where the release would
+  // leave it; its rect is then that slot's.
   slot?: number;
+  shownSlot?: number;
   kind: string; // a primitive's; a strip item has none
   connection?: boolean; // a door swatch's: the row is a connection
   label?: string;

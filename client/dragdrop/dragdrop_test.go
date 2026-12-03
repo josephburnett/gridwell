@@ -1079,3 +1079,24 @@ func TestEveryDenialSaysWhy(t *testing.T) {
 		}
 	}
 }
+
+// A template's left-drag released over a slot of the strip reorders, its
+// ghost keeping the strip's size; the trashcan still deletes, and a press
+// that never dragged is the click.
+func TestStripDropReorders(t *testing.T) {
+	over := DropInput{Started: true, TileID: "n/4", OverStrip: true}
+	if got := DecideDrop(over); got != DropReorder {
+		t.Errorf("over the strip = %v, want DropReorder", got)
+	}
+	trash := over
+	trash.OverDelete = true
+	if got := DecideDrop(trash); got != DropDelete {
+		t.Errorf("over the trashcan = %v, want DropDelete", got)
+	}
+	if got := DecideDrop(DropInput{TileID: "n/4", OverStrip: true}); got != DropNavigate {
+		t.Errorf("a bare press = %v, want the click's arm", got)
+	}
+	if p := GhostPlanForDrop(DropReorder, over, 56, 0); p.TargetCellSize != 56 || p.Forbidden {
+		t.Errorf("the reorder ghost = %+v, want the strip's size, no badge", p)
+	}
+}

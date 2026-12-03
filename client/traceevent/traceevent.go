@@ -550,6 +550,7 @@ var dropNames = map[dragdrop.DropAction]string{
 	dragdrop.DropLink:          "link",
 	dragdrop.DropPaste:         "paste",
 	dragdrop.DropTemplate:      "template",
+	dragdrop.DropReorder:       "reorder",
 }
 
 func dropName(v dragdrop.DropAction) string {

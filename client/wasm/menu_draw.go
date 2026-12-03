@@ -8,6 +8,7 @@ import (
 
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/door"
+	"github.com/josephburnett/gridwell/client/dragdrop"
 	"github.com/josephburnett/gridwell/client/menu"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/sourcehealth"
@@ -152,8 +153,13 @@ func (a *App) drawMenu(p *pane.Pane) {
 			drawGridLinesIn(a.cctx, a.pal.GridLineInterior, g.X, g.Y, g.W+1, g.H+1, g.W/rpc.TemplateCols, g.X, g.Y)
 		})
 	}
+	landed := a.reorderShown(p)
 	for i, item := range items {
 		tx, ty, tw, th := a.menuTileRect(p, i)
+		if s, ok := landed[item.template.GetId()]; ok && item.template != nil {
+			r := l.SlotRect(s)
+			tx, ty, tw, th = r.X, r.Y, r.W, r.H
+		}
 		hovered := a.menu.Hover() == i
 		// A strip item scrolled part way out is cut at the strip's edge.
 		clip := item.inStrip()
@@ -294,6 +300,43 @@ func (a *App) drawSourceHealthTint(n *gridwellv1.Tile, x, y, w, h float64) {
 		}
 		fillRectC(a.cctx, x, y, w, h, color)
 	}
+}
+
+// stripSlotAt is the slot of the open menu's templates a template's
+// left-drag is over at (sx, sy), false for any other drag or point.
+func (a *App) stripSlotAt(d *dragState, sx, sy float64) (int, bool) {
+	mp, _, ok := a.menuPaneForPointer()
+	if !ok || d.item.template == nil || d.intent != dragdrop.IntentMove || d.srcGridID != a.templates {
+		return 0, false
+	}
+	return a.menuLayoutFor(mp).SlotAt(sx, sy)
+}
+
+// reorderAt is the moves a release of d at (sx, sy) writes over the strip,
+// menu.Reorder over the templates as the cache holds them.
+func (a *App) reorderAt(d *dragState, sx, sy float64) []menu.Shift {
+	to, ok := a.stripSlotAt(d, sx, sy)
+	if !ok {
+		return nil
+	}
+	held := map[int]string{}
+	if g, ok := a.c.Grid(a.templates); ok {
+		for _, t := range menu.Templates(g.Drawn()) {
+			s, _ := rpc.TemplateSlot(t.X, t.Y)
+			held[s] = t.Id
+		}
+	}
+	return menu.Reorder(held, d.tileID, to)
+}
+
+// reorderShown is the slot each template is drawn in while a drag hovers
+// the strip of p's menu: where the release would leave it.
+func (a *App) reorderShown(p *pane.Pane) map[string]int {
+	d := a.dragging
+	if d == nil || !d.started || !a.menu.OpenOn(p.ID) {
+		return nil
+	}
+	return menu.Landed(a.reorderAt(d, d.curScreenX, d.curScreenY))
 }
 
 // menuTileIndexAt is the wasm-side adapter for menu.Layout.TileIndexAt.

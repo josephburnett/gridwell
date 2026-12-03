@@ -871,6 +871,7 @@ func (a *App) thMenu(js.Value, []js.Value) any {
 	px, py := a.plusButtonCenter()
 	l, show := a.menuLayoutAndShow(p)
 	items := a.menuItems(p)
+	shown := a.reorderShown(p)
 	entries := make([]any, 0, len(items))
 	for i, item := range items {
 		tx, ty, tw, th := a.menuTileRect(p, i)
@@ -890,6 +891,10 @@ func (a *App) thMenu(js.Value, []js.Value) any {
 			e["template"] = item.template.Id
 			e["templateKind"] = item.template.Kind
 			e["slot"], _ = rpc.TemplateSlot(item.template.X, item.template.Y)
+			if s, ok := shown[item.template.Id]; ok {
+				r := l.SlotRect(s)
+				e["shownSlot"], e["x"], e["y"], e["w"], e["h"] = s, r.X, r.Y, r.W, r.H
+			}
 		case item.isSwatch:
 			e["connection"] = rpc.IsConnectionRow(item.source)
 			e["label"] = item.source.Label

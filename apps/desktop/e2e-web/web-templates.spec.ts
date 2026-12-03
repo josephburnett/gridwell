@@ -121,3 +121,19 @@ test('touch: a drag between the strip items scrolls the strip', async ({ gw, win
   expect((await gw.menu()).open, 'and the menu stayed open').toBe(true);
 });
 
+// A finger's drag is a left-drag, so it reorders the templates as a mouse's
+// does (Joe, 2026-12-02).
+test('touch: a finger dragging a template over the strip reorders it', async ({ gw, window }) => {
+  const origin = new URL(window.url()).origin;
+  const tg = (await handshake(origin)).templatesGridId!;
+  const a = await createText(origin, tg, ...templateCell(0), 'a');
+  const b = await createText(origin, tg, ...templateCell(1), 'b');
+  await gw.sources();
+  await openStrip(gw, window);
+  const item = await stripItem(gw, (i) => i.template === b.id, 'b');
+  const s0 = (await gw.menu()).templates.slots.find((s: any) => s.slot === 0)!;
+  await fingerDrag(window, center(item), center(s0));
+  await gw.waitIdle();
+  const cells = async () => Object.fromEntries(((await gw.getGrid(tg)).tiles ?? []).map((t: any) => [t.id, [Number(t.x ?? 0), Number(t.y ?? 0)]]));
+  await expect.poll(cells, { message: 'b took slot 0 and a slid over' }).toEqual({ [b.id]: [4, 0], [a.id]: [3, 0] });
+});

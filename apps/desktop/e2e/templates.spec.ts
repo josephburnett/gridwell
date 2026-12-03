@@ -11,7 +11,8 @@ import { createText, getTile, getTileContent, handshake, templateCell, tileAt, t
 // tiles of home's templates grid above the swatches, drawn as a grid of five
 // slots a row, slot 0 the bottom row's rightmost, the copy swatch left of the
 // bottom row; the two sections never share a row, three rows show and the
-// rest scroll. A template stays in its slot until it is moved. The copy swatch dropped on a tile copies it in; a click on a
+// rest scroll. A template stays in its slot until it is moved, and a
+// left-drag over the slots reorders them. The copy swatch dropped on a tile copies it in; a click on a
 // template visits an ephemeral copy and leaves the template as it was; a
 // template drags out as its tile does: a left-drag moves it, a right-drag
 // copies it, the trashcan deletes it and a shell takes its reference.
@@ -125,6 +126,87 @@ test('the strip: templates in slots from the bottom right, then swatches, three 
   const lastNow = scrolled.items.find((i) => i.isSwatch && i.label === last.label)!;
   expect(inBand(lastNow, scrolled.strip), 'the last swatch row is shown').toBe(true);
   expect((await gw.focused()).gridID, 'the wheel over the menu zoomed nothing behind it').toBeTruthy();
+});
+
+// Joe, 2026-12-02: "once a tile is created it never moves", and a left-drag
+// hovering between the others slides them away.
+test('a template stays in its slot; a new one fills the lowest empty slot; a left-drag in the strip reorders them', async ({ gw, window }) => {
+  const origin = new URL(window.url()).origin;
+  const tg = await templatesGrid(window);
+  const a = await createText(origin, tg, ...templateCell(0), 'a');
+  const b = await createText(origin, tg, ...templateCell(1), 'b');
+  const c = await createText(origin, tg, ...templateCell(2), 'c');
+  await gw.enterSource('home');
+  const home = await gw.focused();
+  const cx = Math.round(home.cx);
+  const cy = Math.round(home.cy);
+  const note = await createText(origin, home.gridID, cx, cy, 'a note');
+  await gw.waitClientTileAt(home.id, cx, cy, note.id);
+  const cells = async () =>
+    Object.fromEntries(((await gw.getGrid(tg)).tiles ?? []).map((t) => [t.id, [Number(t.x ?? 0), Number(t.y ?? 0), Number(t.w ?? 0), Number(t.h ?? 0)]]));
+
+  // The trashcan takes b; a and c stay, and a copy fills b's slot.
+  await openStrip(gw);
+  let item = await stripItem(gw, (i) => i.template === b.id, 'b');
+  const m = await gw.menu();
+  await dragItem(window, item, m.plusX, m.plusY);
+  await gw.waitIdle();
+  await expect.poll(async () => Object.keys(await cells()).length, { message: 'b was deleted' }).toBe(2);
+  expect(await cells(), 'a and c stayed').toEqual({ [a.id]: [4, 0, 1, 1], [c.id]: [2, 0, 1, 1] });
+  await openStrip(gw);
+  const plus = await stripItem(gw, (i) => !!i.copySwatch, 'the copy swatch');
+  const at = await gw.cellCenter(home.id, cx, cy);
+  await dragItem(window, plus, at.x, at.y);
+  await gw.waitIdle();
+  await expect.poll(async () => Object.keys(await cells()).length, { message: 'the note was copied in' }).toBe(3);
+  const n = Object.keys(await cells()).find((id) => id !== a.id && id !== c.id)!;
+  expect((await cells())[n], 'the copy took the empty slot 1, one cell').toEqual([3, 0, 1, 1]);
+
+  // c hovered over slot 0: a and the copy slide over while the drag is in
+  // flight; Esc puts everything back.
+  await openStrip(gw);
+  item = await stripItem(gw, (i) => i.template === c.id, 'c');
+  const slot = async (s: number) => (await gw.menu()).templates.slots.find((x) => x.slot === s)!;
+  const s0 = await slot(0);
+  await window.mouse.move(item.x + item.w / 2, item.y + item.h / 2);
+  await window.mouse.down();
+  await window.mouse.move(item.x + item.w / 2 + 10, item.y + item.h / 2 + 10);
+  await window.mouse.move(s0.x + s0.w / 2, s0.y + s0.h / 2, { steps: 8 });
+  await expect
+    .poll(async () => Object.fromEntries((await gw.menu()).items.filter((i) => i.template).map((i) => [i.template, i.shownSlot])), {
+      message: 'the templates between slid over',
+    })
+    .toEqual({ [a.id]: 1, [n]: 2, [c.id]: 0 });
+  await window.keyboard.press('Escape');
+  await window.mouse.up();
+  await gw.waitIdle();
+  expect(await cells(), 'Esc moved nothing').toEqual({ [a.id]: [4, 0, 1, 1], [n]: [3, 0, 1, 1], [c.id]: [2, 0, 1, 1] });
+  expect((await gw.menu()).items.filter((i) => i.template).every((i) => i.shownSlot === undefined), 'and the strip shows no move').toBe(true);
+
+  // Released, the moves land, each its own claimed write.
+  await openStrip(gw);
+  item = await stripItem(gw, (i) => i.template === c.id, 'c');
+  await dragItem(window, item, s0.x + s0.w / 2, s0.y + s0.h / 2);
+  await gw.waitIdle();
+  await expect.poll(cells, { message: 'c took slot 0 and the others slid over' }).toEqual({
+    [c.id]: [4, 0, 1, 1],
+    [a.id]: [3, 0, 1, 1],
+    [n]: [2, 0, 1, 1],
+  });
+
+  // A drop on an empty slot takes it and moves nothing else.
+  item = await stripItem(gw, (i) => i.template === a.id, 'a');
+  const s4 = await slot(4);
+  await dragItem(window, item, s4.x + s4.w / 2, s4.y + s4.h / 2);
+  await gw.waitIdle();
+  await expect.poll(cells, { message: 'a took the empty slot 4 alone' }).toEqual({
+    [c.id]: [4, 0, 1, 1],
+    [a.id]: [0, 0, 1, 1],
+    [n]: [2, 0, 1, 1],
+  });
+  expect((await gw.menu()).open, 'the menu stayed open').toBe(true);
+  const e = await window.evaluate(() => (window as any).__gridwellTest.errors());
+  expect(e.notices, 'no notice from the reorder').toHaveLength(0);
 });
 
 test('the copy swatch on a text makes a template; a click visits an ephemeral copy, closed into the trash, and leaves it as it was', async ({ gw, window }) => {
