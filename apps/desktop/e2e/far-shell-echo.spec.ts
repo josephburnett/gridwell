@@ -214,7 +214,7 @@ function held(l: Line, delay: number, label: string): void {
   }
 }
 
-for (const delay of [0, 100, 15]) {
+for (const delay of [0, 100, 15, 8]) {
   test.describe(`@far typing in a far shell, ${delay} ms each way`, () => {
     test.use({ extraNodes: ['second'], farDelayMs: delay });
 
@@ -252,7 +252,14 @@ for (const delay of [0, 100, 15]) {
         const m1 = await hook(window, 'shellMirrors');
         held(ml, delay, 'mirrored');
         expect.soft(m1 - m0, 'the shell was mirrored while typed into').toBeGreaterThan(0);
-        console.log(`[far-shell-echo] mirrored ${m1 - m0} times, long tasks ${JSON.stringify(await window.evaluate(() => (window as any).__long))}`);
+        // What one mirror snapshot's encode costs the page, reported.
+        const encodeMs = await window.evaluate(() => {
+          const cv = document.querySelector('.xterm-screen canvas:not(.gw-local-echo)') as HTMLCanvasElement;
+          const t = performance.now();
+          cv.toDataURL('image/jpeg', 0.85);
+          return { ms: performance.now() - t, w: cv.width, h: cv.height };
+        });
+        console.log(`[far-shell-echo] mirrored ${m1 - m0} times, long tasks ${JSON.stringify(await window.evaluate(() => (window as any).__long))}, one encode ${JSON.stringify(encodeMs)}`);
         await window.waitForTimeout(400);
         await sameInk(window, 'scale 1');
         for (let i = 0; i < 3; i++) await window.keyboard.press('Control+=');
