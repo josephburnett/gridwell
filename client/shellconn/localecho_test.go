@@ -344,3 +344,23 @@ func TestLocalEchoSummaryIsOwedEveryHundreds(t *testing.T) {
 		t.Fatalf("%d summaries over %d guesses", n, 2*LocalEchoSummaryEvery)
 	}
 }
+
+// Every key is counted once, by what became of it.
+func TestLocalEchoCountsEveryKey(t *testing.T) {
+	r := newRig(t)
+	r.key("a") // fast: the link is not measured yet
+	r.node(100, "a")
+	r.key("b") // drawn
+	r.node(100, "b")
+	r.key("\r")     // other
+	r.key("c")      // blind
+	r.node(100, "") // output nobody typed
+	r.key("d")      // tentative
+	r.s.cells[15] = "z"
+	r.node(100, "d")
+	r.key("e") // insert
+	want := [KeyOutcomes]int{KeyFast: 1, KeyDrawn: 1, KeyOther: 1, KeyBlind: 1, KeyTentative: 1, KeyInsert: 1}
+	if s := r.e.Stats(); s.Keys != want || s.Untyped != 1 {
+		t.Fatalf("keys %v untyped %d, want %v and 1", s.Keys, s.Untyped, want)
+	}
+}

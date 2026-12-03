@@ -331,9 +331,11 @@ func TestStreamClosesSayWhichKind(t *testing.T) {
 		e.KV["pane"] != "w1:p1" || e.KV["from"] != "p1" || e.KV["tile"] != "t7abcde" {
 		t.Errorf("a shell move is %+v", e)
 	}
-	st := shellconn.LocalEchoStats{Made: 3, Confirmed: 2, Wrong: 1, DelayMs: 41.7, Showing: true}
+	st := shellconn.LocalEchoStats{Made: 3, Confirmed: 2, Wrong: 1, DelayMs: 41.7, Showing: true, Untyped: 4}
+	st.Keys[shellconn.KeyBlind] = 5
 	if e := LocalEcho("p1", "t7abcde", st, true); e.Msg != "local echo shows" || e.Kind != "local-echo" ||
-		e.KV["made"] != "3" || e.KV["wrong"] != "1" || e.KV["delay_ms"] != "41" {
+		e.KV["made"] != "3" || e.KV["wrong"] != "1" || e.KV["delay_ms"] != "41" ||
+		e.KV["keys_blind"] != "5" || e.KV["keys_drawn"] != "0" || e.KV["untyped"] != "4" {
 		t.Errorf("local echo flip: %+v", e)
 	}
 	if e := LocalEcho("p1", "t7abcde", st, false); e.Msg != "local echo summary" {

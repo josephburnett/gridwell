@@ -69,7 +69,34 @@ type LocalEchoStats struct {
 	Made, Confirmed, Wrong int
 	DelayMs                float64
 	Showing                bool
+	// Keys counts each key by what became of it; Untyped counts the epochs
+	// output nobody typed started.
+	Keys    [KeyOutcomes]int
+	Untyped int
 }
+
+// LocalEchoKey is what became of one key: drawn at once; guessed in an
+// epoch the node has not confirmed or while the link is fast; or not
+// guessed: after a key no guess explained (blind), off the guesses' row, an
+// erase left of the run, any other key (Enter, an arrow, a paste), in the
+// last column, or before text on the row (insert).
+type LocalEchoKey int
+
+const (
+	KeyDrawn LocalEchoKey = iota
+	KeyTentative
+	KeyFast
+	KeyBlind
+	KeyOffRow
+	KeyErase
+	KeyOther
+	KeyLastCol
+	KeyInsert
+	KeyOutcomes
+)
+
+// LocalEchoKeyNames spell the outcomes in a trace record.
+var LocalEchoKeyNames = [KeyOutcomes]string{"drawn", "tentative", "fast", "blind", "off_row", "erase", "other", "last_col", "insert"}
 
 // LocalEchoCell is one drawn cell; Text "" draws it blank.
 type LocalEchoCell struct {
@@ -103,32 +130,46 @@ func (e *LocalEcho) Key(data string, now float64, t LocalEchoTerm) {
 		pos = e.guesses[n-1].cursorAfter
 	}
 	g := guess{cursorBefore: pos, at: now, epoch: e.epoch}
+	r, erase, why := []rune(data), data == "\x7f" || data == "\b", KeyOutcomes
 	switch {
-	case e.blind || !onRow:
-		e.boundary()
-		return
-	case data == "\x7f" || data == "\b":
-		if e.runStart < 0 || pos <= e.runStart {
-			e.boundary()
-			return
-		}
+	case e.blind:
+		why = KeyBlind
+	case !onRow:
+		why = KeyOffRow
+	case erase && (e.runStart < 0 || pos <= e.runStart):
+		why = KeyErase
+	case erase:
 		g.col, g.cursorAfter = pos-1, pos-1
+	case len(r) != 1 || !oneCell(r[0]):
+		why = KeyOther
+	case pos+1 >= t.Cols():
+		why = KeyLastCol
+	case !e.blankFrom(pos, t):
+		why = KeyInsert
 	default:
-		r := []rune(data)
-		if len(r) != 1 || !oneCell(r[0]) || pos+1 >= t.Cols() || !e.blankFrom(pos, t) {
-			e.boundary()
-			return
-		}
 		if e.runStart < 0 {
 			e.runStart = pos
 		}
 		g.col, g.text, g.cursorAfter = pos, data, pos+1
+	}
+	if why != KeyOutcomes {
+		e.stats.Keys[why]++
+		e.boundary()
+		return
 	}
 	if _, ok := e.before[g.col]; !ok {
 		e.before[g.col], _ = t.Cell(g.col)
 	}
 	e.guesses = append(e.guesses, g)
 	e.stats.Made++
+	switch {
+	case !e.showing:
+		e.stats.Keys[KeyFast]++
+	case g.epoch > e.confirmedEpoch:
+		e.stats.Keys[KeyTentative]++
+	default:
+		e.stats.Keys[KeyDrawn]++
+	}
 }
 
 // oneCell is a character whose width is surely one cell; a wide or
@@ -169,6 +210,7 @@ func (e *LocalEcho) Output(now float64, t LocalEchoTerm) {
 		e.epoch++
 		e.runStart = -1
 		e.blind = false
+		e.stats.Untyped++
 		return
 	}
 	e.Tick(now)

@@ -20,6 +20,7 @@ import (
 	"github.com/josephburnett/gridwell/client/errsurface"
 	"github.com/josephburnett/gridwell/client/markdown"
 	"github.com/josephburnett/gridwell/client/pane"
+	"github.com/josephburnett/gridwell/client/shellconn"
 	"github.com/josephburnett/gridwell/client/sourcehealth"
 	"github.com/josephburnett/gridwell/client/wsbar"
 )
@@ -404,8 +405,13 @@ func (a *App) thLocalEcho(js.Value, []js.Value) any {
 	if conn.echoNode.Get("style").Get("display").String() != "none" {
 		drawn = conn.echoNode.Get("textContent").String()
 	}
+	keys := map[string]any{}
+	for k, n := range s.Keys {
+		keys[shellconn.LocalEchoKeyNames[k]] = n
+	}
 	return map[string]any{"showing": s.Showing, "delayMs": s.DelayMs, "made": s.Made,
 		"confirmed": s.Confirmed, "wrong": s.Wrong, "pending": conn.echo.Pending(),
+		"keys": keys, "untyped": s.Untyped,
 		"drawn": drawn, "draws": a.e2e.localEchoDraws,
 		"inScreen": conn.echoNode.Get("parentNode").Get("className").String()}
 }

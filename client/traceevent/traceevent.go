@@ -328,9 +328,13 @@ func LocalEcho(paneID, tileID string, s shellconn.LocalEchoStats, flip bool) Eve
 	if flip {
 		msg = map[bool]string{true: "local echo shows", false: "local echo stops showing"}[s.Showing]
 	}
-	return Event{Src: SrcShell, Kind: "local-echo", Msg: msg, KV: kv("pane", paneID, "tile", tileID,
+	m := kv("pane", paneID, "tile", tileID,
 		"made", strconv.Itoa(s.Made), "confirmed", strconv.Itoa(s.Confirmed), "wrong", strconv.Itoa(s.Wrong),
-		"delay_ms", strconv.Itoa(int(s.DelayMs)))}
+		"delay_ms", strconv.Itoa(int(s.DelayMs)), "untyped", strconv.Itoa(s.Untyped))
+	for k, n := range s.Keys {
+		m["keys_"+shellconn.LocalEchoKeyNames[k]] = strconv.Itoa(n)
+	}
+	return Event{Src: SrcShell, Kind: "local-echo", Msg: msg, KV: m}
 }
 
 // closeMsg: a frozen surface keeps its preview and its address, a closed one is
