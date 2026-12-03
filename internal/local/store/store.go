@@ -223,6 +223,20 @@ func (s *Store) TemplatesGridID(ctx context.Context) (string, error) {
 	return s.singletonID(ctx, systemKeyTemplatesGridID)
 }
 
+// templatePlacement is rpc.TemplatePlacement when grid is the templates
+// grid, refused with its reason; on any other grid (w, h) stand.
+func templatePlacement(ctx context.Context, q gridReader, grid int64, entering bool, x, y, w, h int64) (int64, int64, error) {
+	templates, err := singletonGrid(ctx, q, systemKeyTemplatesGridID)
+	if err != nil || grid != templates {
+		return w, h, err
+	}
+	pw, ph, why := rpc.TemplatePlacement(entering, x, y, w, h)
+	if why != "" {
+		return w, h, fmt.Errorf("%w: %s", ErrInvalidArgument, why)
+	}
+	return pw, ph, nil
+}
+
 // Ephemeral reports that gridID is the scratch grid, so a tile on it is an
 // ephemeral visit. An id that is not a home grid's is not.
 func (s *Store) Ephemeral(ctx context.Context, gridID string) (bool, error) {

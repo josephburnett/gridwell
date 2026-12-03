@@ -109,8 +109,12 @@ func (s *Store) createTile(
 		if err != nil {
 			return err
 		}
+		pw, ph, err := templatePlacement(ctx, tx, gid, true, x, y, w, h)
+		if err != nil {
+			return err
+		}
 
-		over, err := overlapsExisting(ctx, tx, gid, x, y, w, h)
+		over, err := overlapsExisting(ctx, tx, gid, x, y, pw, ph)
 		if err != nil {
 			return err
 		}
@@ -121,6 +125,11 @@ func (s *Store) createTile(
 		tileID, err := insert(tx, gid, s.now().Unix())
 		if err != nil {
 			return err
+		}
+		if pw != w || ph != h {
+			if _, err := tx.ExecContext(ctx, `UPDATE tiles SET w = ?, h = ? WHERE id = ?`, pw, ph, tileID); err != nil {
+				return err
+			}
 		}
 		if named {
 			if _, err := tx.ExecContext(ctx, `UPDATE tiles SET alt_user = 1 WHERE id = ?`, tileID); err != nil {

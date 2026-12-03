@@ -693,6 +693,20 @@ func TestMCPReadsTheTemplatesGrid(t *testing.T) {
 	if len(grid.Tiles) != 1 || grid.Tiles[0].Name != "plan" {
 		t.Fatalf("templates = %+v, want the one copy", grid.Tiles)
 	}
+
+	// A template lands one cell at the lowest empty slot, the bottom row
+	// filling from the right (rpc.TemplateCell), and a cell off the strip
+	// is refused with the reason.
+	if c := grid.Tiles[0]; c.X != 4 || c.Y != 0 || c.W != 1 || c.H != 1 {
+		t.Fatalf("the first template = %+v, want 1x1 at slot 0, (4,0)", c)
+	}
+	wide := landed(t, items(t, s, "create", map[string]any{"kind": "text", "grid": n.root, "body": "wide", "w": 3, "h": 2})[0])
+	if c := landed(t, items(t, s, "copy", map[string]any{"id": wide.ID, "grid": grid.Grid.ID})[0]); c.X != 3 || c.Y != 0 || c.W != 1 || c.H != 1 {
+		t.Fatalf("a 3x2 copied in = %+v, want 1x1 at slot 1, (3,0)", c)
+	}
+	if v := items(t, s, "copy", map[string]any{"id": wide.ID, "grid": grid.Grid.ID, "at": map[string]any{"x": 5, "y": 0}})[0]; !strings.Contains(v.Verdict, rpc.TemplateOffStrip) {
+		t.Fatalf("a copy off the strip = %+v, want refused with %q", v, rpc.TemplateOffStrip)
+	}
 }
 
 // A workspace tile the + menu made has no layout until it is first entered,

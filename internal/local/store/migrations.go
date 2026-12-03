@@ -25,7 +25,7 @@ const applicationID = 0x4757654C // "GWeL"
 // migrations plus one test fixture. TestSchemaEquivalence proves a fresh Open
 // equals tablesV1 plus the full chain, which is what makes the fresh-DB stamp
 // shortcut sound. The contract is CLAUDE.md in this directory.
-const schemaVersion = 23
+const schemaVersion = 24
 
 // SchemaVersion is the schema generation this binary reads and writes.
 func SchemaVersion() int { return schemaVersion }
@@ -148,6 +148,42 @@ var migrations = []migration{
 	// the name tiles.key already has for a path, so one name says "this row
 	// is a file's" in both tables. Every home row stays byte for byte.
 	{to: 23, run: migrateV23},
+	// v24: the templates grid is the + menu's strip, one-cell tiles in five
+	// columns (rpc.TemplateCell; Joe, 2026-12-02). A conversion, not a drop:
+	// every template stays, oldest first into slot 0 by id, made 1x1.
+	{to: 24, run: migrateV24},
+}
+
+// migrateV24 lays the templates out in their slots; see the chain entry. A
+// file whose templates grid Open has not minted yet holds no template.
+func migrateV24(ctx context.Context, tx *sql.Tx) error {
+	grid, ok, err := systemValue(ctx, tx, systemKeyTemplatesGridID)
+	if err != nil || !ok {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM tiles WHERE grid_id = ? ORDER BY id`, grid)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for slot, id := range ids {
+		x, y := rpc.TemplateCell(slot)
+		if _, err := tx.ExecContext(ctx, `UPDATE tiles SET x = ?, y = ?, w = 1, h = 1 WHERE id = ?`, x, y, id); err != nil {
+			return fmt.Errorf("v24 template %d into slot %d: %w", id, slot, err)
+		}
+	}
+	return nil
 }
 
 // respelledKinds maps a kind as a released binary stored it to the kind this

@@ -1503,6 +1503,50 @@ func init() {
 			}
 		},
 	})
+
+	// v24: the templates take their slots oldest first, one cell each, and
+	// a tile on any other grid keeps its placement.
+	migrationFixtures = append(migrationFixtures, migrationFixture{
+		version: 24,
+		seed: func(t *testing.T, db *sql.DB, rootID string) {
+			t.Helper()
+			res, err := db.Exec(`INSERT INTO grids (created_at, updated_at) VALUES (100, 100)`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			grid := strconv.FormatInt(mustID(t, res), 10)
+			for _, q := range []string{
+				`INSERT OR REPLACE INTO system (key, value) VALUES ('` + systemKeyTemplatesGridID + `', ` + grid + `)`,
+				`INSERT INTO tiles (grid_id, kind, x, y, w, h, alt_text, created_at, updated_at)
+					VALUES (` + grid + `, 'text', 0, 0, 1, 1, 'v23 oldest template', 100, 100)`,
+				`INSERT INTO tiles (grid_id, kind, x, y, w, h, alt_text, created_at, updated_at)
+					VALUES (` + grid + `, 'workspace', 0, -2, 3, 2, 'v23 wide template', 100, 100)`,
+				`INSERT INTO tiles (grid_id, kind, x, y, w, h, alt_text, created_at, updated_at)
+					VALUES (` + rootID + `, 'text', 95, 9, 2, 3, 'v23 home tile', 100, 100)`,
+			} {
+				if _, err := db.Exec(q); err != nil {
+					t.Fatalf("seed: %v", err)
+				}
+			}
+		},
+		verify: func(t *testing.T, db *sql.DB) {
+			t.Helper()
+			for name, want := range map[string][4]int64{
+				"v23 oldest template": {4, 0, 1, 1},
+				"v23 wide template":   {3, 0, 1, 1},
+				"v23 home tile":       {95, 9, 2, 3},
+			} {
+				var got [4]int64
+				if err := db.QueryRow(`SELECT x, y, w, h FROM tiles WHERE alt_text = ?`, name).
+					Scan(&got[0], &got[1], &got[2], &got[3]); err != nil {
+					t.Fatal(err)
+				}
+				if got != want {
+					t.Errorf("%s = %v, want %v", name, got, want)
+				}
+			}
+		},
+	})
 }
 
 // homeRows is every home tile and grid row as the columns both v22 and v23

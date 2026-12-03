@@ -109,6 +109,11 @@ The + menu's templates are the tiles of home's templates grid, an ordinary
 home grid no gesture navigates to. `read_grid` with the id `templates`
 reads it, and its answer names the grid's id: `copy` onto it makes a
 template, and `move`, `copy` and `delete` take a template like any tile.
+The grid is the menu's strip: five columns of one-cell tiles, slot 0 at x 4,
+y 0, the bottom row filling leftwards to x 0 and then the row above, y -1. A
+tile lands there one cell whatever its shape, at the cell `at` or `near`
+names, else at the lowest empty slot; a cell off the five columns or below
+row 0 is refused, and so is a resize there.
 
 ## Gridwell references
 

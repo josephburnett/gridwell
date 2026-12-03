@@ -50,7 +50,12 @@ const createDoc = `Creates text, url, door and workspace tiles as the + menu mak
 const templates = `The + menu's templates are the tiles of home's templates grid, an
 ordinary home grid no gesture navigates to. read_grid with the id templates
 reads it, and its answer names the grid's id: copy onto it makes a template,
-and move, copy and delete take a template like any tile.`
+and move, copy and delete take a template like any tile.
+The grid is the menu's strip: five columns of one-cell tiles, slot 0 at x 4,
+y 0, the bottom row filling leftwards to x 0 and then the row above, y -1. A
+tile lands there one cell whatever its shape, at the cell at or near names,
+else at the lowest empty slot; a cell off the five columns or below row 0
+is refused, and so is a resize there.`
 
 // references is the section docs/mcp.md says word for word under "Gridwell
 // references".
@@ -413,7 +418,7 @@ func (d *toolset) createTile(ctx context.Context, it createItem) (Verdict, error
 	}
 	if it.At != nil {
 		t.X, t.Y = it.At.X, it.At.Y
-	} else if t.X, t.Y, err = d.slot(ctx, it.Grid, it.Near.near(), t.W, t.H); err != nil {
+	} else if t.X, t.Y, err = d.slot(ctx, it.Grid, it.Near.near(), nil, t.W, t.H); err != nil {
 		return Verdict{}, err
 	}
 	return d.landed(d.rt.CreateTile(ctx, &pb.CreateTileRequest{GridId: it.Grid, Tile: t, Content: []byte(it.Body)}))
@@ -554,21 +559,35 @@ func (d *toolset) landing(ctx context.Context, in copyItem) (src *pb.Tile, grid 
 		return nil, "", 0, 0, err
 	}
 	grid = cmp.Or(in.Grid, src.GetGridId())
-	near := in.At.near()
-	if near == nil && grid == src.GetGridId() {
-		near = &[2]int64{src.GetX() + src.GetW(), src.GetY()}
+	var beside *[2]int64
+	if grid == src.GetGridId() {
+		beside = &[2]int64{src.GetX() + src.GetW(), src.GetY()}
 	}
-	x, y, err = d.slot(ctx, grid, near, src.GetW(), src.GetH())
+	x, y, err = d.slot(ctx, grid, in.At.near(), beside, src.GetW(), src.GetH())
 	return src, grid, x, y, err
 }
 
-// slot reads the grid and asks store.FreeSlot where a w×h tile lands in it.
-func (d *toolset) slot(ctx context.Context, grid string, near *[2]int64, w, h int64) (x, y int64, err error) {
+// slot reads the grid and asks where a w×h tile lands in it: on the
+// templates grid at near itself, which the node refuses off the strip or
+// taken, else the lowest empty slot (rpc.TemplateFreeSlot); on any other
+// store.FreeSlot at or below near, else beside.
+func (d *toolset) slot(ctx context.Context, grid string, near, beside *[2]int64, w, h int64) (x, y int64, err error) {
+	hs, err := d.rt.Handshake(ctx, &pb.HandshakeRequest{})
+	if err != nil {
+		return 0, 0, refusal(err)
+	}
 	g, err := d.rt.GetGrid(ctx, &pb.GetGridRequest{GridId: grid})
 	if err != nil {
 		return 0, 0, refusal(err)
 	}
-	x, y = store.FreeSlot(g.GetTiles(), near, w, h)
+	switch {
+	case grid == hs.GetTemplatesGridId() && near != nil:
+		return near[0], near[1], nil
+	case grid == hs.GetTemplatesGridId():
+		x, y = rpc.TemplateCell(rpc.TemplateFreeSlot(g.GetTiles()))
+		return x, y, nil
+	}
+	x, y = store.FreeSlot(g.GetTiles(), cmp.Or(near, beside), w, h)
 	return x, y, nil
 }
 

@@ -57,11 +57,15 @@ func (s *Store) MoveTile(ctx context.Context, req *gridwellv1.MoveTileRequest) (
 		}
 
 		crossGrid := destGridID != srcGrid
+		w, h, err := templatePlacement(ctx, tx, destGridID, crossGrid, req.X, req.Y, req.W, req.H)
+		if err != nil {
+			return err
+		}
 		var excludes []int64
 		if !crossGrid {
 			excludes = []int64{tileID}
 		}
-		over, err := overlapsExisting(ctx, tx, destGridID, req.X, req.Y, req.W, req.H, excludes...)
+		over, err := overlapsExisting(ctx, tx, destGridID, req.X, req.Y, w, h, excludes...)
 		if err != nil {
 			return err
 		}
@@ -71,7 +75,7 @@ func (s *Store) MoveTile(ctx context.Context, req *gridwellv1.MoveTileRequest) (
 
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE tiles SET grid_id = ?, `+placementSet+`, updated_at = ? WHERE id = ?`,
-			destGridID, req.X, req.Y, req.W, req.H, s.now().Unix(), tileID); err != nil {
+			destGridID, req.X, req.Y, w, h, s.now().Unix(), tileID); err != nil {
 			return err
 		}
 		if crossGrid {

@@ -36,6 +36,9 @@ func (s *Store) CopyTile(ctx context.Context, req *gridwellv1.CopyTileRequest) (
 		if err != nil {
 			return err
 		}
+		if n.W, n.H, err = templatePlacement(ctx, tx, dstGrid, true, req.X, req.Y, n.W, n.H); err != nil {
+			return err
+		}
 		over, err := overlapsExisting(ctx, tx, dstGrid, req.X, req.Y, n.W, n.H)
 		if err != nil {
 			return err
