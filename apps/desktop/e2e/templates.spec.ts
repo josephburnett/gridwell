@@ -5,12 +5,13 @@ import { test, expect } from './fixtures';
 import type { GridwellDriver, MenuItem } from './driver';
 import { spawnSync } from 'node:child_process';
 import { homeEnv, makeRunDir } from './homes';
-import { createText, getTile, getTileContent, handshake, tileAt, trashed } from './oracle';
+import { createText, getTile, getTileContent, handshake, templateCell, tileAt, trashed } from './oracle';
 
-// The templates (Joe, 2026-11-09): the + menu's strip holds the copy swatch
-// and the tiles of home's templates grid above the swatches, each section
-// wrapped at five per row and never sharing one, three rows shown and the
-// rest scrolled. The copy swatch dropped on a tile copies it in; a click on a
+// The templates (Joe, 2026-11-09, 2026-12-02): the + menu's strip holds the
+// tiles of home's templates grid above the swatches, drawn as a grid of five
+// slots a row, slot 0 the bottom row's rightmost, the copy swatch left of the
+// bottom row; the two sections never share a row, three rows show and the
+// rest scroll. A template stays in its slot until it is moved. The copy swatch dropped on a tile copies it in; a click on a
 // template visits an ephemeral copy and leaves the template as it was; a
 // template drags out as its tile does: a left-drag moves it, a right-drag
 // copies it, the trashcan deletes it and a shell takes its reference.
@@ -69,30 +70,41 @@ async function dragItem(window: Page, item: MenuItem, x: number, y: number, butt
   await m.up({ button });
 }
 
-test('the strip: templates then swatches, five to a row, three rows shown, the rest scrolled', async ({ gw, window }) => {
+test('the strip: templates in slots from the bottom right, then swatches, three rows shown, the rest scrolled', async ({ gw, window }) => {
   const origin = new URL(window.url()).origin;
   const tg = await templatesGrid(window);
-  for (let i = 0; i < 5; i++) await createText(origin, tg, 0, -i, `template ${i}`);
+  const made: string[] = [];
+  for (let i = 0; i < 7; i++) made.push((await createText(origin, tg, ...templateCell(i), `template ${i}`)).id);
   await gw.sources();
   await openStrip(gw);
-  await expect.poll(async () => (await gw.menu()).items.filter((i) => i.template).length).toBe(5);
+  await expect.poll(async () => (await gw.menu()).items.filter((i) => i.template).length).toBe(7);
   await expect.poll(async () => (await gw.menu()).items.filter((i) => i.isSwatch).map((i) => i.label), { message: 'every root is a swatch' }).toHaveLength(7);
 
   const menu = await gw.menu();
   const strip = menu.items.filter((i) => i.strip);
-  const templates = strip.filter((i) => i.copySwatch || i.template);
+  const templates = strip.filter((i) => i.template);
+  const plus = strip.find((i) => i.copySwatch)!;
   const swatches = strip.filter((i) => i.isSwatch);
-  expect(templates[0].copySwatch, 'the copy swatch comes first').toBe(true);
-  expect(templates.length, 'the copy swatch and five templates').toBe(6);
-  expect(swatches.length, 'home, its trash and five roots').toBe(7);
-  // Newest first: the last made is the first template.
-  expect((await getTile(origin, templates[1].template!)).altText).toBe('template 4');
+  const bySlot = (s: number) => templates.find((i) => i.slot === s)!;
+  expect(templates.map((i) => i.template), 'every template in the slot it was made in').toEqual(made);
+  const s0 = bySlot(0);
+  expect(bySlot(1).x, 'slot 1 is left of slot 0').toBeLessThan(s0.x);
+  expect(bySlot(1).y).toBe(s0.y);
+  expect(bySlot(5).x, 'slot 5 is above slot 0').toBe(s0.x);
+  expect(bySlot(5).y).toBeLessThan(s0.y);
+  expect(Math.max(...templates.map((i) => i.x)), 'slot 0 is the rightmost').toBe(s0.x);
+  expect(plus.x + plus.w, 'the copy swatch is left of the grid').toBeLessThanOrEqual(menu.templates.x);
+  expect(plus.y + plus.h / 2, 'on its bottom row').toBeCloseTo(s0.y + s0.h / 2, 0);
+  expect(menu.templates.slots, 'two rows of five slots').toHaveLength(10);
+  expect(menu.templates.x + menu.templates.w, 'the grid ends at slot 0').toBeCloseTo(s0.x + s0.w, 0);
 
-  const rows = (items: MenuItem[]) => [...new Set(items.map((i) => i.y))].sort((a, b) => a - b);
+  // A row is told by its centre: a slot's cell and the copy swatch share one.
+  const rows = (items: MenuItem[]) => [...new Set(items.map((i) => Math.round(i.y + i.h / 2)))].sort((a, b) => a - b);
   const all = rows(strip);
   for (const y of all) {
-    expect(strip.filter((i) => i.y === y).length, `row ${y} holds at most five`).toBeLessThanOrEqual(5);
-    const kinds = new Set(strip.filter((i) => i.y === y).map((i) => (i.isSwatch ? 'swatch' : 'template')));
+    const row = strip.filter((i) => Math.round(i.y + i.h / 2) === y);
+    expect(row.filter((i) => !i.copySwatch).length, `row ${y} holds at most five`).toBeLessThanOrEqual(5);
+    const kinds = new Set(row.map((i) => (i.isSwatch ? 'swatch' : 'template')));
     expect(kinds.size, `row ${y} holds one section`).toBe(1);
   }
   expect(all.length, 'two template rows and two swatch rows').toBe(4);
@@ -181,8 +193,8 @@ test('the copy swatch on a text makes a template; a click visits an ephemeral co
 test('a template drags out: left moves it, right copies it, the trashcan deletes it', async ({ gw, window }) => {
   const origin = new URL(window.url()).origin;
   const tg = await templatesGrid(window);
-  const moved = await createText(origin, tg, 0, 0, 'moved out');
-  const copied = await createText(origin, tg, 0, -1, 'copied out');
+  const moved = await createText(origin, tg, ...templateCell(0), 'moved out');
+  const copied = await createText(origin, tg, ...templateCell(1), 'copied out');
   await gw.enterSource('home');
   const home = await gw.focused();
   const cx = Math.round(home.cx);
@@ -234,7 +246,7 @@ test('the copy swatch on a shell copies it in; a template dropped on a shell pas
 
   // A template right-dropped on the shell tile pastes its reference into the
   // tmux and moves nothing.
-  const note = await createText(origin, tg, 3, 3, 'a reference');
+  const note = await createText(origin, tg, ...templateCell(1), 'a reference');
   await gw.descendCell(cx, cy);
   await gw.shellAttached();
   await gw.ascendViaCrumb();

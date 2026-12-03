@@ -409,6 +409,12 @@ export async function trashed(origin: string, tileId: string): Promise<Tile | un
 
 // A text tile with body, made as an agent makes one: the create, then the
 // write that claims the version it answered.
+// The cell of slot s on the templates grid, rpc.TemplateCell: slot 0 the
+// bottom row's rightmost, the row filling leftwards, then the row above.
+export function templateCell(s: number): [number, number] {
+  return [4 - (s % 5), -Math.floor(s / 5)];
+}
+
 export async function createText(origin: string, gridId: string, x: number, y: number, body: string): Promise<Tile> {
   const res = await fetch(`${origin}/${SERVICE}/CreateTile`, {
     method: 'POST',

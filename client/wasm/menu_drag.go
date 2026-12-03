@@ -88,9 +88,9 @@ func (a *App) startTemplateDrag(p *pane.Pane, i int, n *gridwellv1.Tile, sx, sy 
 }
 
 // commitTemplateCopy copies the tile the copy swatch was released over into
-// the templates grid, at menu.TemplateCell over the grid as drawn, and the
-// ghost flies home to the swatch; the new template is drawn in the strip from
-// the release (postCopy).
+// the templates grid, at its lowest empty slot over the grid as drawn
+// (rpc.TemplateFreeSlot), and the ghost flies home to the swatch; the new
+// template is drawn in the strip from the release (postCopy).
 func (a *App) commitTemplateCopy(d *dragState, t *dropTarget) {
 	a.cancelDragSnapBack(d)
 	g, ok := a.c.Grid(a.templates)
@@ -98,7 +98,7 @@ func (a *App) commitTemplateCopy(d *dragState, t *dropTarget) {
 		a.reportErr(errsurface.Info, "templates", "the templates are still loading — try again in a moment")
 		return
 	}
-	x, y := menu.TemplateCell(g.Drawn(), t.tile.H)
+	x, y := rpc.TemplateCell(rpc.TemplateFreeSlot(g.Drawn()))
 	a.postCopy(t.tile, a.templates, a.templates, x, y, nil)
 }
 

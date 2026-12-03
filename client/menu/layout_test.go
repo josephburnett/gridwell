@@ -310,8 +310,8 @@ func TestStripScrollsPastThreeRows(t *testing.T) {
 		t.Errorf("ClampScroll(far) = %v, want one row, %v", got, pitch)
 	}
 	strip := l.StripRect()
-	if got, want := strip.H, 3*pitch-l.Cfg.GapPx; got != want {
-		t.Errorf("strip band height = %v, want three rows %v", got, want)
+	if got, want := strip.H, 3*pitch; got != want {
+		t.Errorf("strip band height = %v, want three rows %v, half a gap past them either way", got, want)
 	}
 	swatch := l.TileRect(11)
 	if l.TileIndexAt(swatch.X+swatch.W/2, swatch.Y+swatch.H/2) == 11 {
@@ -334,5 +334,73 @@ func TestStripScrollsPastThreeRows(t *testing.T) {
 	l.NumTiles = 7
 	if got := l.ClampScroll(50); got != 0 {
 		t.Errorf("a strip that fits does not scroll: ClampScroll = %v", got)
+	}
+}
+
+// templatedLayout is a strip of the copy swatch and templates at slots,
+// then two swatches, over five primitives.
+func templatedLayout(slots ...int) Layout {
+	l := makeLayout()
+	l.Slots = append([]int{}, slots...)
+	l.Sections = []int{1 + len(slots), 2}
+	l.NumTiles = 1 + len(slots) + 2 + 5
+	return l
+}
+
+// TestTemplatesAreAGridRightAligned pins the templates' geometry: slot 0 the
+// bottom row's rightmost cell, the row filling leftwards, the next slot row
+// above it, cells pitch-square and touching, the copy swatch left of the
+// bottom row, and the swatches' and primitives' rows as before.
+func TestTemplatesAreAGridRightAligned(t *testing.T) {
+	l := templatedLayout(0, 1, 5)
+	pitch := l.TilePx() + l.Cfg.GapPx
+	s0, s1, s5 := l.TileRect(1), l.TileRect(2), l.TileRect(3)
+	if s0.W != pitch || s0.H != pitch {
+		t.Errorf("a slot is %vx%v, want the pitch %v square", s0.W, s0.H, pitch)
+	}
+	if s1.X != s0.X-pitch || s1.Y != s0.Y {
+		t.Errorf("slot 1 = %+v, want just left of slot 0 %+v", s1, s0)
+	}
+	if s5.X != s0.X || s5.Y != s0.Y-pitch {
+		t.Errorf("slot 5 = %+v, want just above slot 0 %+v", s5, s0)
+	}
+	g := l.TemplatesRect()
+	if g.X+g.W != s0.X+s0.W || g.Y != s5.Y || g.H != 2*pitch {
+		t.Errorf("the grid %+v does not end at slot 0 %+v and start at slot 5's row %+v", g, s0, s5)
+	}
+	cp := l.TileRect(0)
+	if cp.X+cp.W > g.X || cp.Y < s0.Y || cp.Y+cp.H > s0.Y+s0.H {
+		t.Errorf("the copy swatch %+v is not left of the bottom slot row %+v", cp, s0)
+	}
+	pop := l.PopoverRect()
+	if got, want := pop.W, l.rowWidthPx(6); got != want {
+		t.Errorf("popover width = %v, want six columns %v: the copy swatch costs a column, no row", got, want)
+	}
+	for i := range l.NumTiles {
+		r := l.TileRect(i)
+		if got := l.TileIndexAt(r.X+r.W/2, r.Y+r.H/2); got != i {
+			t.Errorf("TileIndexAt center of item %d = %d", i, got)
+		}
+	}
+	for _, s := range []int{0, 1, 2, 5, 9} {
+		r := l.SlotRect(s)
+		if got, ok := l.SlotAt(r.X+r.W/2, r.Y+r.H/2); !ok || got != s {
+			t.Errorf("SlotAt the center of slot %d = %d, %v", s, got, ok)
+		}
+	}
+	if _, ok := l.SlotAt(cp.X+cp.W/2, cp.Y+cp.H/2); ok {
+		t.Error("the copy swatch is a slot")
+	}
+}
+
+// TestNoTemplatesIsOneEmptyRow pins that a node with no template still
+// shows one row of empty slots beside the copy swatch.
+func TestNoTemplatesIsOneEmptyRow(t *testing.T) {
+	l := templatedLayout()
+	if l.TemplateRows() != 1 {
+		t.Errorf("TemplateRows = %d, want 1", l.TemplateRows())
+	}
+	if g := l.TemplatesRect(); g.W == 0 || g.H != l.TilePx()+l.Cfg.GapPx {
+		t.Errorf("the empty grid = %+v, want one row", g)
 	}
 }

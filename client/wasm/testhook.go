@@ -889,6 +889,7 @@ func (a *App) thMenu(js.Value, []js.Value) any {
 		case item.template != nil:
 			e["template"] = item.template.Id
 			e["templateKind"] = item.template.Kind
+			e["slot"], _ = rpc.TemplateSlot(item.template.X, item.template.Y)
 		case item.isSwatch:
 			e["connection"] = rpc.IsConnectionRow(item.source)
 			e["label"] = item.source.Label
@@ -910,13 +911,23 @@ func (a *App) thMenu(js.Value, []js.Value) any {
 	}
 	tr := l.ToggleRect()
 	sr := l.StripRect()
+	// The templates' grid and each of its slots, by slot, the cells
+	// menu.Layout.SlotAt hit-tests.
+	gr, slots := l.TemplatesRect(), []any{}
+	if gr.W > 0 {
+		for s := range l.TemplateRows() * rpc.TemplateCols {
+			r := l.SlotRect(s)
+			slots = append(slots, map[string]any{"slot": s, "x": r.X, "y": r.Y, "w": r.W, "h": r.H})
+		}
+	}
 	return map[string]any{
 		"open": a.menu.OpenOn(p.ID),
 		// The strip's visible band, which an item is hit only inside.
-		"strip": map[string]any{"x": sr.X, "y": sr.Y, "w": sr.W, "h": sr.H, "scroll": a.menu.StripScroll()},
-		"plusX": px,
-		"plusY": py,
-		"items": entries,
+		"strip":     map[string]any{"x": sr.X, "y": sr.Y, "w": sr.W, "h": sr.H, "scroll": a.menu.StripScroll()},
+		"templates": map[string]any{"x": gr.X, "y": gr.Y, "w": gr.W, "h": gr.H, "slots": slots},
+		"plusX":     px,
+		"plusY":     py,
+		"items":     entries,
 		// The source section's chevron strip. The rect is the one
 		// pointInMenuToggle hit-tests, so a click at its center works the
 		// control.

@@ -61,6 +61,8 @@ export interface MenuItem {
   copySwatch?: boolean;
   template?: string; // a template's row id
   templateKind?: string;
+  // A template's slot on the templates grid (rpc.TemplateSlot).
+  slot?: number;
   kind: string; // a primitive's; a strip item has none
   connection?: boolean; // a door swatch's: the row is a connection
   label?: string;
@@ -138,6 +140,9 @@ export interface MenuInfo {
   toggle: MenuToggle;
   // The strip's visible band and its scroll in px.
   strip: { x: number; y: number; w: number; h: number; scroll: number };
+  // The templates' grid and each of its cells by slot, as
+  // menu.Layout.SlotAt hit-tests them; w 0 with no strip.
+  templates: { x: number; y: number; w: number; h: number; slots: { slot: number; x: number; y: number; w: number; h: number }[] };
 }
 
 export class GridwellDriver {

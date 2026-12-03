@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { createText, getTile, handshake, tileAt } from '../e2e/oracle';
+import { createText, getTile, handshake, templateCell, tileAt } from '../e2e/oracle';
 import { longPressDrag } from './touch';
 
 // The templates by finger (Joe, 2026-11-09): a template is a Gridwell tile,
@@ -108,7 +108,7 @@ test('touch: a finger makes, visits, moves, copies and deletes a template', asyn
 test('touch: a drag between the strip items scrolls the strip', async ({ gw, window }) => {
   const origin = new URL(window.url()).origin;
   const tg = (await handshake(origin)).templatesGridId!;
-  for (let i = 0; i < 14; i++) await createText(origin, tg, 0, -i, `t${i}`);
+  for (let i = 0; i < 14; i++) await createText(origin, tg, ...templateCell(i), `t${i}`);
   await gw.sources();
   await openStrip(gw, window);
   await expect.poll(async () => (await gw.menu()).items.filter((i: any) => i.template).length).toBe(14);
@@ -120,3 +120,4 @@ test('touch: a drag between the strip items scrolls the strip', async ({ gw, win
   await expect.poll(async () => (await gw.menu()).strip.scroll, { message: 'the drag scrolled the strip' }).toBeGreaterThan(0);
   expect((await gw.menu()).open, 'and the menu stayed open').toBe(true);
 });
+

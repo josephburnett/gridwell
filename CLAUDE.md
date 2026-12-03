@@ -705,12 +705,37 @@ These were decided deliberately. Do not reverse one without a new decision.
   state and dies with it (`client/menu` decides what a state shows and owns
   the flag).
 - The + menu's strip holds templates above the swatches (Joe 2026-11-09):
-  rows of at most five, as the primitives are, the templates' rows first,
-  the copy swatch then the templates newest first, then the swatches' rows,
-  the two never sharing a row; three rows show and the rest scroll in the
-  strip. A template is drawn as its crumb is in the bar: its preview
-  filling the square slot, its kind's border on it (`pane.SquareCell`, Joe
-  2026-11-10). Left-drag, right-drag and ctrl + right-drag of one move,
+  the templates' rows first, then the swatches' rows of at most five, as
+  the primitives are, the two never sharing a row; three rows show and the
+  rest scroll in the strip. A template is drawn as its crumb is in the bar:
+  its preview filling the square slot, its kind's border on it
+  (`pane.SquareCell`, Joe 2026-11-10). The templates are the templates grid
+  laid out as the strip (Joe, 2026-12-02: "For the template tiles in the
+  menu I would like them to be right aligned and fill in the bottom row
+  completely before moving up to the next row. So that once a tile is
+  created it never moves. (Things stay as I leave them). And I would like
+  to be able to rearrange them too. So if I left drag one and hover
+  between the other tiles, they slide away [to make space]. And can you
+  please make the background of that part of the menu look like a grid
+  with the blue lines and everything. To make it clear what can be done.
+  (No resizing tiles though). That grid look does *not* include the
+  standard empty template tiles which should look the same. Grid just for
+  the user created, movable template tiles."; and of a template's shape,
+  Joe, 2026-12-02, chose "Templates become 1x1": "The templates grid is
+  literally the strip: five columns of 1x1 tiles. Simplest, but a template
+  loses its shape, so a copy out of the menu lands 1x1 and you resize
+  it."): five slots a row, slot s the cell (4 − s%5, −(s/5)), slot 0 the
+  bottom row's rightmost, so a template's slot is its own placement and
+  nothing moves it but its own move (`rpc.TemplateCell`). The node holds
+  the rule (`rpc.TemplatePlacement`): a tile entering the grid lands one
+  cell, and a resize there or a cell off the five columns or below row 0
+  is refused with the reason; v24 laid the templates made before into
+  slots, oldest first. A new template takes the lowest empty slot
+  (`rpc.TemplateFreeSlot`), and one deleted or dragged out leaves its slot
+  empty. The slots are drawn as a grid pane's cells, its ground and lines,
+  an empty slot an empty cell; the copy swatch sits left of the bottom
+  row, outside them, and the swatches and the primitives look as they
+  did. Left-drag, right-drag and ctrl + right-drag of one move,
   copy and link it as of any tile, a right-drop on a shell or a raw text
   pastes its reference and the trashcan deletes it, so the strip behaves as a copy buffer. A click opens an ephemeral copy:
   the copy is made on the scratch grid first, deep as every copy is (a
@@ -723,11 +748,8 @@ These were decided deliberately. Do not reverse one without a new decision.
   not a gesture. A view whose strip is open lists the templates grid, so
   the node watches it only then.
   The templates are this node's on every menu, a far node's grid's included,
-  from the handshake; newest first is by row id, highest first, since home
-  mints ids in creation order and no time is on the wire; a new template
-  lands at x 0, its own height above the topmost (`menu.TemplateCell`), so
-  the templates grid opened as a place reads newest first as the strip does;
-  a copy onto the scratch grid shares a cell, as a visit made there does,
+  from the handshake; the templates grid opened as a place reads as the
+  strip does; a copy onto the scratch grid shares a cell, as a visit made there does,
   so two clicks on one template both land. A click on the copy swatch does
   nothing, the menu stays open after a drop on it, and since it is always
   in the strip the fold toggle shows whenever the primitives do.
@@ -737,7 +759,7 @@ These were decided deliberately. Do not reverse one without a new decision.
   router (`internal/mcpapi`): every write reads first and claims what it
   read, every refusal is a tool error with the router's reason, and a tile it
   creates or copies with no cell named lands at the first free cell
-  (`store.FreeSlot`). It
+  (`store.FreeSlot`), a template at the lowest empty slot. It
   exposes no destroy from the trash, no shells and no config;
   `docs/mcp.md` is the contract; `read_grid` with the id `templates` reads
   home's templates grid (2026-11-09). It has eleven tools (2026-10-18,

@@ -37,9 +37,26 @@ func (a *App) menuLayoutAndShow(p *pane.Pane) (menu.Layout, menu.Shown) {
 		// The counts come from the one item list, so a folded strip leaves
 		// no strip row rather than needing a second flag.
 		Sections: menuSections(items),
+		Slots:    templateSlots(items),
 		Toggle:   show.Toggle,
 		Scroll:   a.menu.StripScroll(),
 	}, show
+}
+
+// templateSlots is menu.Layout.Slots over the items: nil when no copy
+// swatch is among them, the templates' own slots otherwise.
+func templateSlots(items []menuItem) []int {
+	var slots []int
+	for _, it := range items {
+		switch {
+		case it.copySwatch:
+			slots = []int{}
+		case it.template != nil:
+			s, _ := rpc.TemplateSlot(it.template.X, it.template.Y)
+			slots = append(slots, s)
+		}
+	}
+	return slots
 }
 
 // plusButtonCenter is what clicks hit-test against and what the open menu
@@ -127,6 +144,14 @@ func (a *App) drawMenu(p *pane.Pane) {
 	items, show := a.menuView(p)
 	l := a.menuLayoutFor(p)
 	strip := l.StripRect()
+	if g := l.TemplatesRect(); g.W > 0 {
+		// The templates are a grid's cells, drawn as a grid pane draws its
+		// own, the strip's clip on them.
+		withClip(a.cctx, strip.X, strip.Y, strip.W, strip.H, func() {
+			fillRectC(a.cctx, g.X, g.Y, g.W, g.H, a.pal.Bg)
+			drawGridLinesIn(a.cctx, a.pal.GridLineInterior, g.X, g.Y, g.W+1, g.H+1, g.W/rpc.TemplateCols, g.X, g.Y)
+		})
+	}
 	for i, item := range items {
 		tx, ty, tw, th := a.menuTileRect(p, i)
 		hovered := a.menu.Hover() == i
