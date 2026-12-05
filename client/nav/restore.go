@@ -1,6 +1,8 @@
 package nav
 
 import (
+	"cmp"
+
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/textedit"
@@ -47,10 +49,7 @@ func (m *Machine) restoreFromHistory(g Gesture, w World) Plan {
 // a reload would do, and the URL handed back at the end.
 func (m *Machine) restore(g Gesture, w World) Plan {
 	var pl planner
-	paneID := g.PaneID
-	if paneID == "" {
-		paneID = w.Focus
-	}
+	paneID := cmp.Or(g.PaneID, w.Focus)
 	d := &restoreData{PaneID: paneID, Asked: map[string]bool{}, FromHistory: g.Reset}
 	if g.Reset {
 		p, ok := w.Pane(paneID)

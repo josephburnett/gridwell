@@ -723,11 +723,7 @@ func (s *Server) clearAllSelections(ctx context.Context, req *gridwellv1.SetSele
 // SetFraming forwards the one framing write, routed on whichever target the
 // request names.
 func (s *Server) SetFraming(ctx context.Context, req *gridwellv1.SetFramingRequest) (*gridwellv1.SetFramingResponse, error) {
-	ref := req.TileId
-	if ref == "" {
-		ref = req.RootGridId
-	}
-	return forwardVerb(ctx, s, ref, peeled(req), namespace.Namespace.SetFraming, qualifyAnswer)
+	return forwardVerb(ctx, s, cmp.Or(req.TileId, req.RootGridId), peeled(req), namespace.Namespace.SetFraming, qualifyAnswer)
 }
 
 // SetSelection forwards a far grid's selection write: the selection is the far

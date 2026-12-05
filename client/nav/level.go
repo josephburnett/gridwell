@@ -1,6 +1,7 @@
 package nav
 
 import (
+	"cmp"
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/client/zoomtrans"
 	"strconv"
@@ -331,10 +332,7 @@ func (m *Machine) leaveLevels(g Gesture, w World) Plan {
 		// A level with no parked tree falls back to a fresh pane at the workspace
 		// tile's containing grid, which is the level's own fact off the row
 		// the descent read, so the landing is right on the first draw.
-		pop.GridID = top.GridID
-		if pop.GridID == "" {
-			pop.GridID = w.Home
-		}
+		pop.GridID = cmp.Or(top.GridID, w.Home)
 	}
 	pl.add(pop)
 	if !outer {
