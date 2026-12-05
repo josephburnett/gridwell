@@ -753,8 +753,14 @@ rasters, wraps), live callbacks (`oneshots`), live url and shell views, and
 since boot the calls made, open and most open at once (`calls`,
 `calls_open`, `calls_peak`), the records dropped (`dropped`), the paints,
 their total ms and the slowest with its reason (`paints`, `paint_ms`,
-`slowest_ms`, `slowest_why`), and the long tasks (`longtasks`,
-`longtask_ms`). A long task is a `perf/longtask` record each time the
+`slowest_ms`, `slowest_why`), the long tasks (`longtasks`,
+`longtask_ms`), and the mirrors' frames, ms, longest and JPEG bytes
+(`shell_mirror_*` encoded on the page, `url_mirror_*` in Electron main, told
+with each frame). A live surface's end record carries its own mirror frames
+the same way (`mirror_frames`, `mirror_ms`, `mirror_max_ms`,
+`mirror_bytes`): a shell's `shell/close` or `shell/exit`, a url view's
+`webview/destroy` or `webview/gone`, its ms from the capture asked to the
+JPEG in hand (`capture.MirrorTally`). A long task is a `perf/longtask` record each time the
 browser's `PerformanceObserver` says a task blocked the page past 50 ms:
 `kv.ms`, and `kv.during`, the src/kind of the last record made by the time
 it ended. A browser that cannot tell records none. Every mouse press and

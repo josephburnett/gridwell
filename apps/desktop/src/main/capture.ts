@@ -11,7 +11,7 @@ export const CAPTURE_TIMEOUT_MS = 1500;
 // One attempt's outcome, because a caller that sees only '' cannot tell a
 // wedged renderer from a blank page. The kind is capturestreak's AttemptKind.
 export type CaptureAttempt =
-  | { kind: 'ok'; jpegBase64: string }
+  | { kind: 'ok'; jpegBase64: string; ms: number }
   | { kind: 'empty' }
   | { kind: 'timeout'; timeoutMs: number }
   | { kind: 'rejected'; error: unknown }
@@ -25,6 +25,7 @@ export async function captureAttempt(
   timeoutMs = CAPTURE_TIMEOUT_MS,
 ): Promise<CaptureAttempt> {
   let pending: Promise<NativeImage>;
+  const start = performance.now();
   try {
     // Reading webContents off a destroyed view throws synchronously.
     pending = view.webContents.capturePage();
@@ -38,7 +39,27 @@ export async function captureAttempt(
   if (!image || image.isEmpty()) return { kind: 'empty' };
   const jpegBase64 = image.toJPEG(JPEG_QUALITY).toString('base64');
   // A non-empty image that encodes to nothing is still no frame to show.
-  return jpegBase64 ? { kind: 'ok', jpegBase64 } : { kind: 'empty' };
+  return jpegBase64 ? { kind: 'ok', jpegBase64, ms: performance.now() - start } : { kind: 'empty' };
+}
+
+// A view's mirror frames: how many, their ms from the capture asked to the
+// JPEG in hand, the longest, and their JPEG bytes. Its end record carries it.
+export interface MirrorTally {
+  frames: number;
+  ms: number;
+  maxMs: number;
+  bytes: number;
+}
+
+export function noFrames(): MirrorTally {
+  return { frames: 0, ms: 0, maxMs: 0, bytes: 0 };
+}
+
+export function tallyFrame(t: MirrorTally, ms: number, jpegBase64: string): void {
+  t.frames++;
+  t.ms += ms;
+  t.maxMs = Math.max(t.maxMs, ms);
+  t.bytes += Buffer.byteLength(jpegBase64, 'base64');
 }
 
 // What a mirror tick reads before it reads a frame. hidden is parked off the

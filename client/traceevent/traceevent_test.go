@@ -315,13 +315,13 @@ func TestStreamClosesSayWhichKind(t *testing.T) {
 	if got := URLClose("p1", "t7abcde", true).Msg; got != "frozen" {
 		t.Errorf("a frozen url close reads %q", got)
 	}
-	if got := ShellClose("p1", "t7abcde", false).Msg; got != "closed" {
+	if got := ShellClose("p1", "t7abcde", false, Mirror{}).Msg; got != "closed" {
 		t.Errorf("a shell close reads %q", got)
 	}
-	if got := ShellExit("p1", "t7abcde", "the shell exited", true, false).Msg; got != "the shell exited (tmux gone)" {
+	if got := ShellExit("p1", "t7abcde", "the shell exited", true, false, Mirror{}).Msg; got != "the shell exited (tmux gone)" {
 		t.Errorf("a tmux-gone exit reads %q", got)
 	}
-	if got := ShellExit("p1", "t7abcde", "shell stream: EOF", false, true).Msg; got != "shell stream: EOF (dropped)" {
+	if got := ShellExit("p1", "t7abcde", "shell stream: EOF", false, true, Mirror{}).Msg; got != "shell stream: EOF (dropped)" {
 		t.Errorf("a dropped exit reads %q", got)
 	}
 	if e := ShellRejoin("p1", "t7abcde"); e.Src != "shell" || e.Kind != "rejoin" || e.KV["pane"] != "p1" || e.KV["tile"] != "t7abcde" {

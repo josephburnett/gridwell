@@ -25,7 +25,7 @@ import {
   viewPress,
 } from './viewutil';
 import { urlContextMenuTemplate } from './contextmenu';
-import { capturable, captureAttempt, captureJpegBase64, describeAttempt } from './capture';
+import { capturable, captureAttempt, captureJpegBase64, describeAttempt, noFrames, tallyFrame, type MirrorTally } from './capture';
 import { decideStreak, streakNotice, FRESH, StreakState } from './capturestreak';
 import { decideApply, decideFocus, isPressInput, GuardPhase } from './focusguard';
 import { trace, type TraceEvent } from './trace';
@@ -85,6 +85,7 @@ interface Entry extends Guarded {
   // userZoom is the tile's persisted content zoom; 0 means 1.0.
   userZoom: number;
   captureStreak: StreakState;
+  mirrored: MirrorTally;
 }
 
 // How a view ended outside remove(). close is whether its webContents is still
@@ -273,7 +274,7 @@ export class WebviewRegistry {
     });
     // hidden starts from the renderer's verdict for this draw, which keeps a
     // view placed under an open menu off the canvas overlay.
-    const e: Entry = { view, paneId, tileId, url, gen, bounds: rounded, hidden, navigating: false, userZoom: contentZoom, presses: 0, focusSettle: null, captureStreak: FRESH };
+    const e: Entry = { view, paneId, tileId, url, gen, bounds: rounded, hidden, navigating: false, userZoom: contentZoom, presses: 0, focusSettle: null, captureStreak: FRESH, mirrored: noFrames() };
     // Nothing Chromium would open as a window or tab spawns a BrowserWindow.
     view.webContents.setWindowOpenHandler(({ url: target }) => {
       const below = webUrl(target);
@@ -471,7 +472,7 @@ export class WebviewRegistry {
         this.reportErr('failed to detach live view — ascend may leave a blank overlay: ' + String(err));
       }
     }
-    this.trace(viewDestroyed(paneId, e.tileId, freeze.url, freeze.jpegBase64));
+    this.trace(viewDestroyed(paneId, e.tileId, freeze.url, freeze.jpegBase64, e.mirrored));
     this.applyKeyboard('remove');
     return freeze;
   }
@@ -506,15 +507,16 @@ export class WebviewRegistry {
   // failed. capturable owns which panes are an attempt at all.
   async capture(paneId: string): Promise<string> {
     const e = this.entries.get(paneId);
-    return e ? this.frameOf(e) : '';
+    return e ? (await this.frameOf(e)).jpegBase64 : '';
   }
 
   // After the await it reads e, never the map, which a move or place re-keys.
-  private async frameOf(e: Entry): Promise<string> {
-    if (!capturable(e)) return '';
+  private async frameOf(e: Entry): Promise<{ jpegBase64: string; ms: number }> {
+    const none = { jpegBase64: '', ms: 0 };
+    if (!capturable(e)) return none;
     const attempt = await captureAttempt(e.view);
     // A view that ended while the frame was taken has already said so.
-    if (this.entries.get(e.paneId) !== e) return '';
+    if (this.entries.get(e.paneId) !== e) return none;
     const decision = decideStreak(e.captureStreak, attempt.kind);
     e.captureStreak = decision.state;
     const report = decision.report;
@@ -523,7 +525,7 @@ export class WebviewRegistry {
       const notice = streakNotice(e.paneId, report, describeAttempt(attempt));
       this.reportErr(notice.message, notice.severity);
     }
-    return attempt.kind === 'ok' ? attempt.jpegBase64 : '';
+    return attempt.kind === 'ok' ? attempt : none;
   }
 
   // mirror captures one frame into the tile's preview cache, where every pane
@@ -532,8 +534,10 @@ export class WebviewRegistry {
     this.mirrorCalls++;
     const e = this.entries.get(paneId);
     if (!e) return;
-    const jpegBase64 = await this.frameOf(e);
-    if (jpegBase64) this.cb.onFrame?.({ paneId: e.paneId, tileId: e.tileId, jpegBase64 });
+    const { jpegBase64, ms } = await this.frameOf(e);
+    if (!jpegBase64) return;
+    tallyFrame(e.mirrored, ms, jpegBase64);
+    this.cb.onFrame?.({ paneId: e.paneId, tileId: e.tileId, jpegBase64, ms });
   }
 
   // The one back action: the bar's button and the menu's Back.
@@ -696,7 +700,7 @@ export class WebviewRegistry {
         this.reportErr(`pane ${paneId}: failed to close a dead view: ${String(err)}`);
       }
     }
-    this.trace(viewGone(paneId, e.tileId, url, end.reason));
+    this.trace(viewGone(paneId, e.tileId, url, end.reason, e.mirrored));
     this.applyKeyboard('gone');
     this.cb.onViewGone?.({ paneId, tileId: e.tileId, gen: e.gen });
     this.reportErr(end.message(url), end.severity);

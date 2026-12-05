@@ -1,5 +1,6 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { noFrames, tallyFrame } from './capture';
 import {
   menuChose,
   menuOpened,
@@ -32,13 +33,13 @@ import {
 test('every webview record carries the pane under one kv key', () => {
   const recs = [
     viewCreated('p1', 'u1/7', 'https://x.test/'),
-    viewDestroyed('p1', 'u1/7', 'https://x.test/', ''),
+    viewDestroyed('p1', 'u1/7', 'https://x.test/', '', noFrames()),
     viewBounds('p1', 'u1/7', { x: 1, y: 2, width: 3, height: 4 }),
     viewShown('p1', 'u1/7', true),
     viewFocused('p1', 'u1/7', true),
     viewNav('p1', 'u1/7', false, 'https://x.test/'),
     viewFailed('p1', 'u1/7', 'load failed'),
-    viewGone('p1', 'u1/7', 'https://x.test/', 'crashed'),
+    viewGone('p1', 'u1/7', 'https://x.test/', 'crashed', noFrames()),
     viewMoved('p0', 'p1', 'u1/7'),
     keyboardApplied('p1', 'steal:settle', true),
     viewRevived('p1', 'u1/7', 'load', 'https://x.test/'),
@@ -215,4 +216,13 @@ test('the root window\'s deaths, hangs and failed loads are kinds of their own',
     msg: 'ERR_CONNECTION_REFUSED',
     kv: { code: '-102', url: 'http://127.0.0.1:1/' },
   });
+});
+
+test('a view end record carries its mirror frames', () => {
+  const t = noFrames();
+  tallyFrame(t, 12, Buffer.from('abcd').toString('base64'));
+  tallyFrame(t, 30.25, Buffer.from('ab').toString('base64'));
+  const kv = viewDestroyed('p1', 'u1/7', 'https://x.test/', '', t).kv;
+  assert.deepEqual([kv?.mirror_frames, kv?.mirror_ms, kv?.mirror_max_ms, kv?.mirror_bytes], ['2', '42.3', '30.3', '6']);
+  assert.equal(viewGone('p1', 'u1/7', 'https://x.test/', 'crashed', t).kv?.mirror_frames, '2');
 });

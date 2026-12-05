@@ -2,6 +2,7 @@
 // over Electron events, and a record built inline there is a record no test
 // reads, so every one of them is built here. trace.ts owns the line.
 
+import type { MirrorTally } from './capture';
 import type { Bounds } from './ipc';
 import type { TraceEvent } from './trace';
 import { webUrl } from './viewutil';
@@ -24,16 +25,21 @@ export function viewCreated(paneId: string, tileId: string, url: string): TraceE
   return view('create', paneId, url, { tile: tileId });
 }
 
+// The view's mirror frames since it opened, as an end record carries them.
+function mirrored(t: MirrorTally): Record<string, string> {
+  return { mirror_frames: String(t.frames), mirror_ms: t.ms.toFixed(1), mirror_max_ms: t.maxMs.toFixed(1), mirror_bytes: String(t.bytes) };
+}
+
 // frame is the size of the preview taken as the view closed, '0' when none
 // was, which is when the tile keeps its old preview.
-export function viewDestroyed(paneId: string, tileId: string, url: string, jpegBase64: string): TraceEvent {
-  return view('destroy', paneId, url, { tile: tileId, frame: String(Buffer.byteLength(jpegBase64, 'base64')) });
+export function viewDestroyed(paneId: string, tileId: string, url: string, jpegBase64: string, m: MirrorTally): TraceEvent {
+  return view('destroy', paneId, url, { tile: tileId, frame: String(Buffer.byteLength(jpegBase64, 'base64')), ...mirrored(m) });
 }
 
 // A view whose webContents ended outside remove(). reason is Chromium's
 // render-process-gone reason, or 'closed' for a page that closed itself.
-export function viewGone(paneId: string, tileId: string, url: string, reason: string): TraceEvent {
-  return view('gone', paneId, url, { tile: tileId, reason });
+export function viewGone(paneId: string, tileId: string, url: string, reason: string, m: MirrorTally): TraceEvent {
+  return view('gone', paneId, url, { tile: tileId, reason, ...mirrored(m) });
 }
 
 // How a new view got its page: 'restore' is its saved back-stack, 'load' the

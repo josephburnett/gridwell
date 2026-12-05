@@ -280,6 +280,7 @@ func (a *App) installWebviewListeners() {
 			// An unreadable preview frame is the same as none: the next one
 			// replaces it, and the tile keeps the preview it had until then.
 			if jpeg, _ := decodeBase64(ev.Get("jpegBase64")); len(jpeg) > 0 {
+				a.totals.URLMirror.Add(ev.Get("ms").Float(), len(jpeg))
 				a.views.urlPreview.PutWildcard(jsString(ev.Get("tileId")), jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
 			}
 		}},

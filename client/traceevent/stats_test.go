@@ -60,3 +60,21 @@ func TestALongTaskIsRecordedAndCounted(t *testing.T) {
 		t.Errorf("totals %+v, want 2 tasks of 1260 ms", tot)
 	}
 }
+
+// A terminal's mirror frames are tallied on its end record and in the page's
+// totals, under their own keys.
+func TestMirrorFramesAreTallied(t *testing.T) {
+	var m Mirror
+	m.Add(3, 1000)
+	m.Add(7.5, 2000)
+	e := ShellClose("p1", "t7abcde", false, m)
+	for k, want := range map[string]string{"mirror_frames": "2", "mirror_ms": "10.5", "mirror_max_ms": "7.5", "mirror_bytes": "3000"} {
+		if e.KV[k] != want {
+			t.Errorf("close kv %s = %q, want %q", k, e.KV[k], want)
+		}
+	}
+	s := Stats{Totals: Totals{ShellMirror: m}}.Record("dump")
+	if s.KV["shell_mirror_frames"] != "2" || s.KV["url_mirror_frames"] != "0" || s.KV["shell_mirror_bytes"] != "3000" {
+		t.Errorf("stats kv %v", s.KV)
+	}
+}

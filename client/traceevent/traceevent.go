@@ -310,21 +310,25 @@ func ShellOpen(paneID, tileID string) Event {
 	return Event{Src: SrcShell, Kind: "open", Msg: "stream opens", KV: kv("pane", paneID, "tile", tileID)}
 }
 
-func ShellClose(paneID, tileID string, freeze bool) Event {
-	return Event{Src: SrcShell, Kind: "close", Msg: closeMsg(freeze), KV: kv("pane", paneID, "tile", tileID)}
+// ShellClose is this client closing the stream; m is the terminal's mirror
+// frames since it opened.
+func ShellClose(paneID, tileID string, freeze bool, m Mirror) Event {
+	return Event{Src: SrcShell, Kind: "close", Msg: closeMsg(freeze),
+		KV: kv(append([]string{"pane", paneID, "tile", tileID}, m.pairs("mirror_")...)...)}
 }
 
 // ShellExit is the far end going away, which is not this client closing the
 // stream: tmuxGone says the tmux went with it, dropped that the socket broke
 // with nothing said and the pane rejoins (ShellRejoin).
-func ShellExit(paneID, tileID, message string, tmuxGone, dropped bool) Event {
+func ShellExit(paneID, tileID, message string, tmuxGone, dropped bool, m Mirror) Event {
 	if tmuxGone {
 		message += " (tmux gone)"
 	}
 	if dropped {
 		message += " (dropped)"
 	}
-	return Event{Src: SrcShell, Kind: "exit", Msg: message, KV: kv("pane", paneID, "tile", tileID)}
+	return Event{Src: SrcShell, Kind: "exit", Msg: message,
+		KV: kv(append([]string{"pane", paneID, "tile", tileID}, m.pairs("mirror_")...)...)}
 }
 
 // ShellRejoin is a pane whose shell dropped going live again, now that the

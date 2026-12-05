@@ -1,6 +1,8 @@
 import * as path from 'node:path';
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, homePassword, loginToken } from './fixtures';
+import { dumpNow } from './trace';
+import { clientStats } from './tracebudget';
 import type { GridwellDriver } from './driver';
 import { echoOf } from './localecho';
 
@@ -221,7 +223,7 @@ for (const delay of [0, 100, 15, 8]) {
   test.describe(`@far typing in a far shell, ${delay} ms each way`, () => {
     test.use({ extraNodes: ['second'], farDelayMs: delay });
 
-    test(`keys paint, ${delay} ms each way`, async ({ gw, window }) => {
+    test(`keys paint, ${delay} ms each way`, async ({ gw, home, window }) => {
       test.setTimeout(180_000);
       await openFarShell(gw);
       const s = await session(window);
@@ -255,14 +257,10 @@ for (const delay of [0, 100, 15, 8]) {
         const m1 = await hook(window, 'shellMirrors');
         held(ml, delay, 'mirrored');
         expect.soft(m1 - m0, 'the shell was mirrored while typed into').toBeGreaterThan(0);
-        // What one mirror snapshot's encode costs the page, reported.
-        const encodeMs = await window.evaluate(() => {
-          const cv = document.querySelector('.xterm-screen canvas:not(.gw-local-echo)') as HTMLCanvasElement;
-          const t = performance.now();
-          cv.toDataURL('image/jpeg', 0.85);
-          return { ms: performance.now() - t, w: cv.width, h: cv.height };
-        });
-        console.log(`[far-shell-echo] mirrored ${m1 - m0} times, long tasks ${JSON.stringify(await window.evaluate(() => (window as any).__long))}, one encode ${JSON.stringify(encodeMs)}`);
+        // What the mirror's encodes cost the page, from its stats record, reported.
+        const st = clientStats((await dumpNow(window, gw.origin, await loginToken(gw.origin, homePassword(home)))).lines);
+        const encodes = Object.fromEntries(['frames', 'ms', 'max_ms', 'bytes'].map((k) => [k, st?.[`shell_mirror_${k}`]]));
+        console.log(`[far-shell-echo] mirrored ${m1 - m0} times, long tasks ${JSON.stringify(await window.evaluate(() => (window as any).__long))}, encodes ${JSON.stringify(encodes)}`);
         await window.waitForTimeout(400);
         await sameInk(window, 'scale 1');
         for (let i = 0; i < 3; i++) await window.keyboard.press('Control+=');

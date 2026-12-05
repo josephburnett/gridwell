@@ -41,6 +41,8 @@ type shellStreamConn struct {
 	// anchor and path locate the grid holding this shell tile, as urlView's do.
 	anchor string
 	path   []string
+	// mirrored is this terminal's mirror frames, for its end record.
+	mirrored traceevent.Mirror
 
 	onData         js.Func
 	onResize       js.Func
@@ -554,7 +556,7 @@ func (a *App) onShellExit(e shellstream.Exit) {
 		return
 	}
 	v := shellconn.DecideEnd(e.TmuxGone, e.Said)
-	a.emit(traceevent.ShellExit(conn.paneID, conn.tileID, e.Message, e.TmuxGone, v.Rejoin))
+	a.emit(traceevent.ShellExit(conn.paneID, conn.tileID, e.Message, e.TmuxGone, v.Rejoin, conn.mirrored))
 	shellConsole("exit pane=%s tile=%s gone=%v said=%v msg=%q", conn.paneID, conn.tileID, e.TmuxGone, e.Said, e.Message)
 	if v.Dead {
 		a.setShellAlive(e.Key, false)
@@ -597,7 +599,12 @@ func (a *App) mirrorShell(conn *shellStreamConn) {
 		return
 	}
 	a.see(func(e *e2e) { e.shellMirrorPasses++ })
+	perf := js.Global().Get("performance")
+	start := perf.Call("now").Float()
 	if jpeg := snapshotShellCanvas(conn.container); jpeg != nil {
+		ms := perf.Call("now").Float() - start
+		conn.mirrored.Add(ms, len(jpeg))
+		a.totals.ShellMirror.Add(ms, len(jpeg))
 		a.views.urlPreview.PutWildcard(conn.tileID, jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
 	}
 }
@@ -630,7 +637,7 @@ func (a *App) closeShellStream(paneID string, freeze bool) {
 		return
 	}
 	conn.closed = true
-	a.emit(traceevent.ShellClose(paneID, conn.tileID, freeze))
+	a.emit(traceevent.ShellClose(paneID, conn.tileID, freeze, conn.mirrored))
 	if jpegBytes := snapshotShellCanvas(conn.container); freeze && jpegBytes != nil {
 		tileID := conn.tileID
 		// A wildcard: the blob id is unknown until SetShellPreview returns.

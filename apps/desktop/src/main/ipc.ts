@@ -196,6 +196,8 @@ export interface FrameEvent {
   paneId: string;
   tileId: string;
   jpegBase64: string;
+  // The frame's ms in main (capture.MirrorTally), for the page's totals.
+  ms: number;
 }
 
 export interface NavEvent {

@@ -17,6 +17,32 @@ type Totals struct {
 	SlowestWhy string
 	LongTasks  int
 	LongTaskMs float64
+	// ShellMirror is the page's own encodes; URLMirror is main's, told with
+	// each frame it sends.
+	ShellMirror, URLMirror Mirror
+}
+
+// Mirror is a mirror's frames: how many, their ms, the longest and their
+// JPEG bytes, per live surface and in the page's totals.
+type Mirror struct {
+	Frames    int
+	Ms, MaxMs float64
+	Bytes     int
+}
+
+// Add tallies one frame.
+func (m *Mirror) Add(ms float64, bytes int) {
+	m.Frames++
+	m.Ms += ms
+	m.MaxMs = max(m.MaxMs, ms)
+	m.Bytes += bytes
+}
+
+// pairs is the mirror's keys, each under prefix.
+func (m Mirror) pairs(prefix string) []string {
+	ms := func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) }
+	return []string{prefix + "frames", strconv.Itoa(m.Frames), prefix + "ms", ms(m.Ms),
+		prefix + "max_ms", ms(m.MaxMs), prefix + "bytes", strconv.Itoa(m.Bytes)}
 }
 
 // Paint tallies one paint and answers its record (DrawAsks.Drawn).
@@ -69,6 +95,8 @@ func (s Stats) Record(why string) Event {
 		"dropped", i(s.Calls.Dropped), "paints", i(s.Totals.Paints), "paint_ms", ms(s.Totals.PaintMs),
 		"slowest_ms", ms(s.Totals.SlowestMs), "slowest_why", s.Totals.SlowestWhy,
 		"longtasks", i(s.Totals.LongTasks), "longtask_ms", ms(s.Totals.LongTaskMs)}
+	pairs = append(pairs, s.Totals.ShellMirror.pairs("shell_mirror_")...)
+	pairs = append(pairs, s.Totals.URLMirror.pairs("url_mirror_")...)
 	names := make([]string, 0, len(s.Held))
 	for n := range s.Held {
 		names = append(names, n)

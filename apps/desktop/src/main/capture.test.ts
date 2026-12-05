@@ -37,6 +37,8 @@ test('a parked renderer times out at the declared bound', async () => {
 test('a slow renderer that answers inside the bound still yields its frame', async () => {
   const attempt = await captureAttempt(viewSettlingAfter(CAPTURE_TIMEOUT_MS / 4));
   assert.equal(attempt.kind, 'ok');
+  // Its ms is the wait for the frame and the encode, what a mirror tallies.
+  assert.ok(attempt.kind === 'ok' && attempt.ms >= CAPTURE_TIMEOUT_MS / 4 - 50, `ms of ${attempt.kind}`);
 });
 
 // A pump whose timer is a seam, so a test can read the delay it scheduled and
