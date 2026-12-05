@@ -155,6 +155,16 @@ test('a live shell snapshots only at a park and while another pane shows it', as
   await window.keyboard.press('Enter');
   await expect.poll(() => gw.shellMirrors(), { message: 'the repaint was mirrored' }).toBeGreaterThan(shown);
 
+  // Idle, its cursor blinking in the focused pane, the shell changes nothing
+  // another pane shows but the cursor, so it is not snapshotted again.
+  await window.waitForTimeout(c.shellMirrorMs * 4);
+  const blinking = await window.evaluate(() =>
+    document.hasFocus() && !!document.activeElement?.classList.contains('xterm-helper-textarea'));
+  expect(blinking, "the terminal has the page's focus, so its cursor blinks").toBe(true);
+  const idle = await gw.shellMirrors();
+  await window.waitForTimeout(c.shellMirrorMs * 12);
+  expect(await gw.shellMirrors(), 'an idle shell was snapshotted as its cursor blinked').toBe(idle);
+
   // Delete the tile so its tmux dies before teardown.
   await gw.ascendViaCrumb();
   await expect.poll(async () => (await gw.focused()).textFocus).toBe('');
