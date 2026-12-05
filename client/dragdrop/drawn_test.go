@@ -46,7 +46,7 @@ func TestACopyIsDrawnAsWhatTheNodeWillMakeOfIt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := CopyDrawn(tc.row, tc.dest, true, true, 5, 6)
+			got, _ := CopyDrawn(tc.row, tc.dest, true, true, 5, 6)
 			if (got == nil) != (tc.want == nil) || got != nil && got.String() != tc.want.String() {
 				t.Errorf("CopyDrawn = %v\nwant %v", got, tc.want)
 			}
@@ -76,8 +76,8 @@ func TestACopyThatReadsBytesWaitsForTheSource(t *testing.T) {
 		{"a shell", &gridwellv1.Tile{Id: node + "/5", Kind: rpc.KindShell}, node + "/1", false},
 	}
 	for _, tc := range cases {
-		if got := CopyReadsBytes(tc.row, tc.dest, true, true); got != tc.want {
-			t.Errorf("%s: CopyReadsBytes = %v, want %v", tc.name, got, tc.want)
+		if _, got := CopyDrawn(tc.row, tc.dest, true, true, 0, 0); got != tc.want {
+			t.Errorf("%s: CopyDrawn's readsBytes = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

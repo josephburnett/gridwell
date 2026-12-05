@@ -372,33 +372,26 @@ func CarryCopiesAsLink(rows []*gridwellv1.Tile, dest string, accepts, known bool
 	return true
 }
 
-// CopyReadsBytes is whether a copy of row onto dest reads row's content from
-// the node, a leaf's or a file's, so the content this client still owes row
-// has to land before the copy is sent. accepts and known are
-// CarryCopiesAsLink's.
-func CopyReadsBytes(row *gridwellv1.Tile, dest string, accepts, known bool) bool {
-	as, _ := rpc.CopyOf(row, dest, rpc.SameNode(row.GetId(), dest), func() bool { return accepts || !known })
-	return as == rpc.CopyLeaf || as == rpc.CopyFile
-}
-
 // CopyDrawn is the row a copy of row onto dest at (x, y) is drawn as until
 // the node answers, what rpc.CopyOf makes of it as the ghost promised: a link
 // to what it names, dashed, or row's kind, name and size, without the bytes,
 // preview or grid the node mints. Nil for a copy the node would refuse.
-// accepts and known are CarryCopiesAsLink's.
-func CopyDrawn(row *gridwellv1.Tile, dest string, accepts, known bool, x, y int64) *gridwellv1.Tile {
+// readsBytes is whether the copy reads row's content from the node, a leaf's
+// or a file's, so the content this client still owes row has to land before
+// the copy is sent. accepts and known are CarryCopiesAsLink's.
+func CopyDrawn(row *gridwellv1.Tile, dest string, accepts, known bool, x, y int64) (drawn *gridwellv1.Tile, readsBytes bool) {
 	as, target := rpc.CopyOf(row, dest, rpc.SameNode(row.GetId(), dest), func() bool { return accepts || !known })
 	n := &gridwellv1.Tile{Kind: row.Kind, AltText: row.AltText, Named: row.Named}
 	switch as {
 	case rpc.CopyRefused:
-		return nil
+		return nil, false
 	case rpc.CopyLinkTile:
 		n.LinkTargetId, n.Link = target, true
 	case rpc.CopyLinkGrid:
 		n.Kind, n.ChildGridId, n.Link = rpc.KindDoor, target, true
 	}
 	n.GridId, n.X, n.Y, n.W, n.H = dest, x, y, row.W, row.H
-	return n
+	return n, as == rpc.CopyLeaf || as == rpc.CopyFile
 }
 
 // CreateDrawn is the row a CreateTile of req is drawn as until the node

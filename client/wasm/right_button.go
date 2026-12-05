@@ -411,16 +411,17 @@ func (a *App) commitRightCopy(d *dragState, sx, sy float64) {
 // postCopy is the one CopyTile: row onto dest at (x, y), drawn from the
 // release as dragdrop.CopyDrawn says over the accepts of src, the grid row
 // sits on, as the ghost read them; undo is the caller's animation of a
-// refusal. A copy that reads row's bytes (dragdrop.CopyReadsBytes) rides
+// refusal. A copy that reads row's bytes (CopyDrawn's readsBytes) rides
 // row's save chain behind the content this client still owes it and, for a
 // row live in a pane, the page that view shows, so the copy is of the row as
 // the user left it at the release.
 func (a *App) postCopy(row *gridwellv1.Tile, src, dest string, x, y int64, undo func()) {
 	accepts, known := a.gridAcceptsTiles(row.GetGridId())
 	req := &gridwellv1.CopyTileRequest{TileId: row.Id, DestGridId: dest, X: x, Y: y}
-	w := a.pendWrite("CopyTile", src, dragdrop.CopyDrawn(row, dest, accepts, known, x, y),
+	drawn, readsBytes := dragdrop.CopyDrawn(row, dest, accepts, known, x, y)
+	w := a.pendWrite("CopyTile", src, drawn,
 		func(ctx context.Context) (*gridwellv1.Tile, error) { return a.cl.CopyTile(ctx, req) }, nil, undo)
-	if dragdrop.CopyReadsBytes(row, dest, accepts, known) {
+	if readsBytes {
 		a.flushTileContent(row.Id)
 		for _, pl := range a.locals {
 			if v := pl.urlView; v != nil && v.tileID == row.Id {

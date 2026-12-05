@@ -6,9 +6,9 @@ import { getTile, tileAt } from './oracle';
 // live url's landed address and a text's typed words wait out a debounce
 // before they are written, and a copy reads the row the node holds, so a copy
 // released inside that window must wait for them: it rides the row's save
-// chain behind them (dragdrop.CopyReadsBytes). The copy is made in a grid pane
-// while the tile is open in the pane below it, and the release comes straight
-// after the change, inside the debounce.
+// chain behind them (dragdrop.CopyDrawn's readsBytes). The copy is made in a
+// grid pane while the tile is open in the pane below it, and the release comes
+// straight after the change, inside the debounce.
 
 type Fx = { electronApp: any; window: any; gw: any };
 
