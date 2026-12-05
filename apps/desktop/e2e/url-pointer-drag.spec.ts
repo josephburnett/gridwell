@@ -109,7 +109,7 @@ async function drag(
   await xp.up(button);
 }
 
-for (const where of ['edge'] as const) {
+for (const where of ['edge', 'view'] as const) {
   test(`a right-drag split pressed on a live url pane's ${where} draws its line at the pointer on every move`, async ({
     electronApp,
     gw,

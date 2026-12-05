@@ -223,6 +223,13 @@ export function toContentPoint(
   return { x: p.sx - cb.x, y: p.sy - cb.y };
 }
 
+// screenPointOf is a page's word of a point, which any page can send, as a
+// ScreenPoint, or undefined when it is not two finite numbers.
+export function screenPointOf(a: unknown): ScreenPoint | undefined {
+  const p = a as Partial<ScreenPoint> | null | undefined;
+  return Number.isFinite(p?.sx) && Number.isFinite(p?.sy) ? { sx: p!.sx!, sy: p!.sy! } : undefined;
+}
+
 const DOM_BUTTON: Record<string, number> = { left: 0, middle: 1, right: 2 };
 
 // viewPress is a live view's input event as a press on paneId, or null. Main

@@ -78,10 +78,10 @@ window.addEventListener(
       (d2 > RIGHT_DRAG_THRESHOLD * RIGHT_DRAG_THRESHOLD &&
         Date.now() - rightDownTime >= RIGHT_DRAG_TIME_MS)
     ) {
-      // The renderer arms the drag at main's press; main follows the rest of
-      // it (register.ts).
+      // The renderer arms the drag at main's press and moves it here; main
+      // follows the rest of it (register.ts).
       rightDragged = true;
-      ipcRenderer.send(VIEW_RIGHTDOWN);
+      ipcRenderer.send(VIEW_RIGHTDOWN, { sx: e.screenX, sy: e.screenY });
     }
   },
   true,

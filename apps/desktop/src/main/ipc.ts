@@ -37,7 +37,7 @@ export const CH = {
 // the page. Main hears every press itself (EV.press); the preload says what
 // only the page's own events tell.
 export const VIEW = {
-  rightdown: 'gw:view-rightdown',   // nothing: the right press main sent as EV.press became a drag
+  rightdown: 'gw:view-rightdown',   // ScreenPoint: the right press main sent as EV.press became a drag at this move
   touchscroll: 'gw:view-touchscroll', // ViewTouchScroll — single-finger drag over live content
 } as const;
 

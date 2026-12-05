@@ -59,6 +59,19 @@ test('start tells the page under an id and follows the view as it tells', () => 
   assert.equal(h.timers.size, 0, 'no clock while the view tells');
 });
 
+// The move that made the press a drag reached the view before main followed
+// it, so the page hears it from start or its preview waits for the next one.
+test('start with the move that made the drag tells it after the forward, counted as told', () => {
+  const h = harness();
+  h.drag.start(h.view, 'p1', { sx: 172, sy: 90 });
+  assert.deepEqual(h.sent, [
+    { channel: EV.rightForward, payload: { id: 1 } },
+    { channel: EV.rightMoveForward, payload: { x: 72, y: 40 } },
+  ]);
+  h.input('mouseUp', { button: 'right', globalX: 180, globalY: 90 });
+  assert.equal(h.traces.at(-1)?.kv?.told, '1');
+});
+
 test('a leave starts the clock, which tells only a point the page was not told', () => {
   const h = harness();
   h.drag.start(h.view, 'p1');

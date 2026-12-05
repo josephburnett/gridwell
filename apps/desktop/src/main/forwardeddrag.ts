@@ -56,8 +56,9 @@ export class ForwardedDrag {
   }
 
   // start tells the page the view's right press became a drag, under an id
-  // the page echoes to pageEnded when the gesture it armed is over.
-  start(view: DragView, paneId: string): void {
+  // the page echoes to pageEnded when the gesture it armed is over, and at, the
+  // move that made it one, which the view told before main followed it.
+  start(view: DragView, paneId: string, at?: ScreenPoint): void {
     this.end('superseded');
     const id = ++this.seq;
     let timer: Timer = null;
@@ -108,6 +109,10 @@ export class ForwardedDrag {
     view.on('destroyed', onGone);
     this.d.trace(dragFollowed(paneId));
     this.d.send(EV.rightForward, { id });
+    if (at) {
+      told++;
+      tell(EV.rightMoveForward, toContentPoint(this.d.win, at));
+    }
   }
 
   // pageEnded is the page's word that forward id's gesture is over, the one

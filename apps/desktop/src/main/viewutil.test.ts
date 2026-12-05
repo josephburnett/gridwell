@@ -23,6 +23,7 @@ import {
   RIGHT_DRAG_THRESHOLD,
   RIGHT_DRAG_TIME_MS,
   toContentPoint,
+  screenPointOf,
   sanitizeUserAgent,
   shouldSurfaceFailLoad,
   failLoadMessage,
@@ -404,4 +405,11 @@ test('ipcRefusal: the canvas verbs answer the root at the client, the view verbs
     ['the root on a view verb', 'view', root, 'the sender is no live url view'],
   ];
   for (const [name, who, facts, want] of cells) assert.equal(ipcRefusal(who, facts, CLIENT), want, name);
+});
+
+test('screenPointOf takes a page\'s point only as two finite numbers', () => {
+  assert.deepEqual(screenPointOf({ sx: 3, sy: -4 }), { sx: 3, sy: -4 });
+  for (const bad of [undefined, null, {}, { sx: 1 }, { sx: '1', sy: 2 }, { sx: NaN, sy: 0 }, { sx: 0, sy: Infinity }]) {
+    assert.equal(screenPointOf(bad), undefined, JSON.stringify(bad));
+  }
 });

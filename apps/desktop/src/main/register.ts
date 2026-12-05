@@ -20,7 +20,7 @@ import {
   ClientExitArgs,
   ForwardArgs,
 } from './ipc';
-import { ipcRefusal, IpcSender } from './viewutil';
+import { ipcRefusal, IpcSender, screenPointOf } from './viewutil';
 import { ForwardedDrag } from './forwardeddrag';
 import { choiceMenuTemplate } from './contextmenu';
 import { WebviewRegistry } from './webviews';
@@ -82,8 +82,8 @@ export function registerWebviewIpc(
     },
     trace,
   });
-  on(VIEW.rightdown, ({ sender: view }): void => {
-    drags.start(view, registry.paneOf(view) ?? '');
+  on(VIEW.rightdown, ({ sender: view }, at: unknown): void => {
+    drags.start(view, registry.paneOf(view) ?? '', screenPointOf(at));
   });
 
   // The registry injects an equivalent mouseWheel back into the view, because
