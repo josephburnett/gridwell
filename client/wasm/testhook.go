@@ -472,7 +472,7 @@ func (a *App) thLocalEcho(js.Value, []js.Value) any {
 }
 
 // thShellCapture is what a capture of the focused shell reads, the same
-// snapshotShellCanvas a freeze and a mirror take, as a data URL.
+// snapshotShellCanvas a close and a park take, as a data URL.
 func (a *App) thShellCapture(js.Value, []js.Value) any {
 	conn := a.shellConnFor(a.tree.Focus)
 	if conn == nil {

@@ -482,32 +482,14 @@ func tryWebglAddon(term js.Value) (addon js.Value, ok bool) {
 	return a, true
 }
 
-// shellContentCanvas returns the canvas terminal content is painted on: the
-// WebGL link layer comes first and captures all black.
+// shellContentCanvas returns the canvas terminal content is painted on, the
+// WebGL main canvas, the one with no class: its link layer comes first and
+// captures all black.
 func shellContentCanvas(container js.Value) js.Value {
-	list := container.Call("querySelectorAll", "canvas")
-	n := list.Get("length").Int()
-	var textLayer, first js.Value
-	for i := 0; i < n; i++ {
-		c := list.Call("item", i)
-		if !first.Truthy() {
-			first = c
-		}
-		cls := c.Get("className").String()
-		if cls == "" {
-			return c // the WebGL main canvas
-		}
-		if cls == "xterm-text-layer" && !textLayer.Truthy() {
-			textLayer = c
-		}
+	if c := container.Call("querySelector", `canvas:not([class]), canvas[class=""]`); c.Truthy() {
+		return c
 	}
-	if textLayer.Truthy() {
-		return textLayer
-	}
-	if first.Truthy() {
-		return first
-	}
-	return js.Value{}
+	return container.Call("querySelector", "canvas")
 }
 
 // moveShellStream hands the terminal to pane to, socket and all: no close, no
