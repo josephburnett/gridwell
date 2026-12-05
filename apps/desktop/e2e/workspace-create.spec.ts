@@ -13,7 +13,10 @@ async function setPaneLayout(origin: string, tileId: string, version: number, la
 // One tile's preview signature, from the focused pane's grid.
 async function sig(window: any, tileId: string): Promise<string> {
   const sigs = await window.evaluate(
-    () => (window as any).__gridwellTest.previewSigs() as Record<string, string>,
+    () => {
+      const t = (window as any).__gridwellTest;
+      return t.gridSigs(t.panes().find((p: any) => p.focused)?.gridID ?? '') as Record<string, string>;
+    },
   );
   return sigs[tileId] ?? '';
 }

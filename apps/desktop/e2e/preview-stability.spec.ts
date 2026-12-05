@@ -3,13 +3,16 @@ import { tileAt } from './oracle';
 
 // Preview equals descent target equals ascent return, and nothing the user did
 // not touch changes. framing-roundtrip.spec.ts locks the viewport half; this
-// locks the preview half through the read-only previewSigs hook, a per-tile
+// locks the preview half through the read-only gridSigs hook, a per-tile
 // signature over exactly the fields the preview renderer reads: the tile row
 // and the door's cached child grid.
 
 // sigs reads the preview signatures of the focused pane's grid.
 async function sigs(window: any): Promise<Record<string, string>> {
-  return window.evaluate(() => (window as any).__gridwellTest.previewSigs());
+  return window.evaluate(() => {
+    const t = (window as any).__gridwellTest;
+    return t.gridSigs(t.panes().find((p: any) => p.focused)?.gridID ?? '');
+  });
 }
 
 test('a descend/ascend round trip leaves every preview byte-identical; a reframe changes only the reframed door', async ({ gw, window }) => {

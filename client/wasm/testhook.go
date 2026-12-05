@@ -97,13 +97,12 @@ func (a *App) installTestHook() {
 		return
 	}
 	js.Global().Set("__gridwellTest", js.ValueOf(map[string]any{
-		"idle":        js.FuncOf(a.thIdle),
-		"idleDetail":  js.FuncOf(a.thIdleDetail),
-		"origin":      js.FuncOf(a.thOrigin),
-		"panes":       js.FuncOf(a.thPanes),
-		"previewSigs": js.FuncOf(a.thPreviewSigs),
-		"gridSigs":    js.FuncOf(a.thGridSigs),
-		"deadLinks":   js.FuncOf(a.thDeadLinks),
+		"idle":       js.FuncOf(a.thIdle),
+		"idleDetail": js.FuncOf(a.thIdleDetail),
+		"origin":     js.FuncOf(a.thOrigin),
+		"panes":      js.FuncOf(a.thPanes),
+		"gridSigs":   js.FuncOf(a.thGridSigs),
+		"deadLinks":  js.FuncOf(a.thDeadLinks),
 		"setTransitionMs": js.FuncOf(func(_ js.Value, args []js.Value) any {
 			// Stretches the transition clock so a spec can land an event
 			// mid-flight.
@@ -676,22 +675,12 @@ func (a *App) thOrigin(js.Value, []js.Value) any {
 	return js.Global().Get("location").Get("origin").String()
 }
 
-// thPreviewSigs returns, for the focused pane's leaf grid, a per-tile
-// signature of everything the preview renderer reads, including a cached
-// door's child grid rows. It reads the cache render reads, so two equal
-// captures mean the preview is byte-identical.
-func (a *App) thPreviewSigs(js.Value, []js.Value) any {
-	p := a.tree.FocusedPane()
-	if p == nil {
-		return map[string]any{}
-	}
-	return a.gridSigs(a.gridIDForPane(p))
-}
-
-// thGridSigs is thPreviewSigs for an explicit grid id, with no gesture.
-// Observing the cache through clicks is self-defeating, because a focus click
-// refetches the grid it lands on and heals the divergence a spec wants to
-// see.
+// thGridSigs returns, for a grid id, a per-tile signature of everything the
+// preview renderer reads, including a cached door's child grid rows. It
+// reads the cache render reads, so two equal captures mean the preview is
+// byte-identical, and it takes no gesture: observing the cache through
+// clicks is self-defeating, because a focus click refetches the grid it
+// lands on and heals the divergence a spec wants to see.
 func (a *App) thGridSigs(_ js.Value, args []js.Value) any {
 	if len(args) != 1 {
 		return map[string]any{}
