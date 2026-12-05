@@ -336,18 +336,17 @@ func (a *App) landGhostAtCell(t *dropTarget, dropX, dropY int64) {
 
 // landGhost snaps the ghost to the screen cell (toX, toY) at cellSize.
 func (a *App) landGhost(cellSize, toX, toY float64) {
-	if a.ghost != nil {
-		if cellSize > 0 {
-			a.ghost.targetCellSize = cellSize
-		}
-	}
-	a.startSnap(toX, toY, snapMs)
+	a.flyGhost(cellSize, toX, toY, snapMs)
 }
 
-// startSnap lands the active ghost at (toX, toY).
-func (a *App) startSnap(toX, toY, duration float64) {
+// flyGhost lands the active ghost at (toX, toY) over duration ms, at cellSize
+// when it is known.
+func (a *App) flyGhost(cellSize, toX, toY, duration float64) {
 	if a.ghost == nil {
 		return
+	}
+	if cellSize > 0 {
+		a.ghost.targetCellSize = cellSize
 	}
 	a.ghost.Land(toX, toY, nowMs(), duration)
 	a.scheduleDraw(traceevent.WhyDrag)
@@ -387,12 +386,5 @@ func (a *App) snapBackMember(gh *ghost, d *dragState, i int) {
 // location. Size returns separately: each draw lerps displayedCellSize
 // toward srcCellSize.
 func (a *App) snapBackToOrigin(d *dragState) {
-	if a.ghost == nil {
-		return
-	}
-	if d.srcCellSize > 0 {
-		a.ghost.targetCellSize = d.srcCellSize
-	}
-	a.ghost.Land(d.originScreenX, d.originScreenY, nowMs(), snapBackMs)
-	a.scheduleDraw(traceevent.WhyDrag)
+	a.flyGhost(d.srcCellSize, d.originScreenX, d.originScreenY, snapBackMs)
 }
