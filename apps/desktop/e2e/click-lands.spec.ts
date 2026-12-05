@@ -178,9 +178,9 @@ test('one click on an unfocused grid pane focuses it while another pane descends
   await window.evaluate(() => (window as any).__gridwellTest.setTransitionMs(4000));
   try {
     await window.mouse.click(tile.x, tile.y);
-    await expect.poll(() => window.evaluate(() => (window as any).__gridwellTest.transitioning())).toBe(true);
+    await expect.poll(() => window.evaluate(() => (window as any).__gridwellTest.idleDetail().transition)).toBe(true);
     await window.mouse.click(left.x + left.w / 2, left.y + left.h / 2);
-    expect(await window.evaluate(() => (window as any).__gridwellTest.transitioning()), 'the click landed mid-transition').toBe(true);
+    expect(await window.evaluate(() => (window as any).__gridwellTest.idleDetail().transition), 'the click landed mid-transition').toBe(true);
     expect((await paneById(gw, left.id)).focused, 'the click focused the grid pane').toBe(true);
   } finally {
     await window.evaluate(() => (window as any).__gridwellTest.setTransitionMs(350));

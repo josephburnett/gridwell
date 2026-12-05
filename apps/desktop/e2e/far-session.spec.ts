@@ -97,7 +97,7 @@ async function msToPaint(win: Page, on: 'mouseup' | 'mousedown' | 'keydown', pro
         case 'menu':
           return h.menu().open;
         case 'level':
-          return h.transitioning() || h.workspace().depth > p.depth;
+          return h.idleDetail().transition || h.workspace().depth > p.depth;
         case 'painted':
           return (h.paintedText()[p.id] ?? '').includes(p.text);
       }

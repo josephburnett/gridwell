@@ -97,14 +97,13 @@ func (a *App) installTestHook() {
 		return
 	}
 	js.Global().Set("__gridwellTest", js.ValueOf(map[string]any{
-		"idle":          js.FuncOf(a.thIdle),
-		"idleDetail":    js.FuncOf(a.thIdleDetail),
-		"origin":        js.FuncOf(a.thOrigin),
-		"panes":         js.FuncOf(a.thPanes),
-		"previewSigs":   js.FuncOf(a.thPreviewSigs),
-		"gridSigs":      js.FuncOf(a.thGridSigs),
-		"deadLinks":     js.FuncOf(a.thDeadLinks),
-		"transitioning": js.FuncOf(a.thTransitioning),
+		"idle":        js.FuncOf(a.thIdle),
+		"idleDetail":  js.FuncOf(a.thIdleDetail),
+		"origin":      js.FuncOf(a.thOrigin),
+		"panes":       js.FuncOf(a.thPanes),
+		"previewSigs": js.FuncOf(a.thPreviewSigs),
+		"gridSigs":    js.FuncOf(a.thGridSigs),
+		"deadLinks":   js.FuncOf(a.thDeadLinks),
 		"setTransitionMs": js.FuncOf(func(_ js.Value, args []js.Value) any {
 			// Stretches the transition clock so a spec can land an event
 			// mid-flight.
@@ -679,11 +678,6 @@ func (a *App) thIdleDetail(js.Value, []js.Value) any {
 // can reach the same server's Connect-RPC endpoint (the GetGrid oracle).
 func (a *App) thOrigin(js.Value, []js.Value) any {
 	return js.Global().Get("location").Get("origin").String()
-}
-
-// thTransitioning reports whether a pane transition is in flight.
-func (a *App) thTransitioning(js.Value, []js.Value) any {
-	return a.trans.Any()
 }
 
 // thPreviewSigs returns, for the focused pane's leaf grid, a per-tile

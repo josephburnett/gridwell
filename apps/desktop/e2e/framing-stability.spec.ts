@@ -561,12 +561,12 @@ test('a mid-flight viewport never becomes the framing that persists', async ({ g
   const c = await gw.cellCenter(home.id, cx, cy);
   await window.mouse.click(c.x, c.y);
   await expect
-    .poll(() => window.evaluate(`(window).__gridwellTest.transitioning()`), { timeout: 10_000 })
+    .poll(() => window.evaluate(`(window).__gridwellTest.idleDetail().transition`), { timeout: 10_000 })
     .toBe(true);
   await window.waitForTimeout(1500); // two debounce windows
 
   expect(
-    await window.evaluate(`(window).__gridwellTest.transitioning()`),
+    await window.evaluate(`(window).__gridwellTest.idleDetail().transition`),
     'the descent is still animating, so the read below is genuinely mid-flight',
   ).toBe(true);
   expect(

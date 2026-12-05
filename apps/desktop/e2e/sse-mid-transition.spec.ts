@@ -4,7 +4,7 @@ import { tileAt } from './oracle';
 // An event landing mid-transition must update tile data and never move the
 // framing the animation owns. Events own data and the animation owns framing.
 // The transition clock is stretched through the e2e-only setTransitionMs hook
-// and a tile is created through the server's web API while transitioning()
+// and a tile is created through the server's web API while idleDetail().transition
 // says the descent animation is in flight, so the landing framing must match an
 // uninjected control descent while the injected tile still shows up.
 
@@ -56,7 +56,7 @@ test('an SSE event mid-descent updates data without deflecting the landing frami
           data: btoa('# injected mid-flight'),
         }),
       });
-      return { ok: r.ok, transitioning: (window as any).__gridwellTest.transitioning() };
+      return { ok: r.ok, transitioning: (window as any).__gridwellTest.idleDetail().transition };
     },
     [origin, child, door.id],
   );

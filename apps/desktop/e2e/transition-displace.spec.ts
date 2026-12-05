@@ -8,7 +8,7 @@ import { test, expect } from './fixtures';
 // scratch viewport with the descent it showed you undone.
 //
 // The transition clock is stretched through the e2e-only setTransitionMs hook
-// so the overlap is deterministic, and transitioning() proves the second
+// so the overlap is deterministic, and idleDetail().transition proves the second
 // activation landed inside the window rather than after it.
 
 async function hook<T>(window: any, expr: string): Promise<T> {
@@ -56,14 +56,14 @@ test('a second link-open mid-animation does not void the first pane descent', as
   await hook(window, 'setTransitionMs(3000)');
   await openFromPage(electronApp, `${gw.origin}/wasm_exec.js?opened=first`);
   await expect
-    .poll(() => hook<boolean>(window, 'transitioning()'), { timeout: 15_000 })
+    .poll(() => hook<boolean>(window, 'idleDetail().transition'), { timeout: 15_000 })
     .toBe(true);
 
   // The second link arrives inside that window, and its descent must not be
   // paid for with the first one's.
   await openFromPage(electronApp, `${gw.origin}/wasm_exec.js?opened=second`);
   expect(
-    await hook<boolean>(window, 'transitioning()'),
+    await hook<boolean>(window, 'idleDetail().transition'),
     'the second link-open landed inside the animation window',
   ).toBe(true);
 

@@ -104,9 +104,9 @@ test('a left press in an unfocused live url pane focuses it while a transition r
   await window.evaluate(() => (window as any).__gridwellTest.setTransitionMs(4000));
   try {
     await window.mouse.click(tile.x, tile.y);
-    await expect.poll(() => window.evaluate(() => (window as any).__gridwellTest.transitioning())).toBe(true);
+    await expect.poll(() => window.evaluate(() => (window as any).__gridwellTest.idleDetail().transition)).toBe(true);
     expect(await pressInView(electronApp, { marker, paneId: urlPaneId, cancels: false, iframe: false }), 'the press reached the page').toBe(1);
-    const during = await window.evaluate(() => (window as any).__gridwellTest.transitioning());
+    const during = await window.evaluate(() => (window as any).__gridwellTest.idleDetail().transition);
     expect(during, 'the press landed while the transition ran').toBe(true);
     await expect.poll(() => gw.focused().then((p) => p.id), { timeout: 1_500 }).toBe(urlPaneId);
   } finally {

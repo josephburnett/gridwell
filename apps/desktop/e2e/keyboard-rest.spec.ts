@@ -126,9 +126,9 @@ test('a press beside the bar during a transition focuses the column above', asyn
   await window.evaluate(() => (window as any).__gridwellTest.setTransitionMs(4000));
   try {
     await window.mouse.click(tile.x, tile.y);
-    await expect.poll(() => window.evaluate(() => (window as any).__gridwellTest.transitioning())).toBe(true);
+    await expect.poll(() => window.evaluate(() => (window as any).__gridwellTest.idleDetail().transition)).toBe(true);
     await window.mouse.click(right.x + right.w / 2, bar.top + bar.height / 2);
-    expect(await window.evaluate(() => (window as any).__gridwellTest.transitioning()), 'still in the transition').toBe(true);
+    expect(await window.evaluate(() => (window as any).__gridwellTest.idleDetail().transition), 'still in the transition').toBe(true);
     await expect.poll(async () => (await gw.focused()).id, { timeout: 1_500 }).toBe(right.id);
   } finally {
     await window.evaluate(() => (window as any).__gridwellTest.setTransitionMs(350));

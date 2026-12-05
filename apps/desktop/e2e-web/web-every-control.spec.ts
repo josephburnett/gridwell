@@ -457,7 +457,7 @@ const cases: Record<string, Case> = {
       await c.gw.ascendViaCrumb();
       await expect.poll(async () => (await c.gw.focused()).textFocus).toBe('');
       // A press while the ascent animates lands its focus alone (gesture.PressStartsGesture).
-      await expect.poll(() => c.window.evaluate(() => (window as any).__gridwellTest.transitioning())).toBe(false);
+      await expect.poll(() => c.window.evaluate(() => (window as any).__gridwellTest.idleDetail().transition)).toBe(false);
       const second = await urlAsking(c, 1);
       await c.pressOn(c.window.locator('#gw-url-suggest li').first());
       await expect(c.window.locator('#gw-url-modal.open')).toHaveCount(0);
