@@ -351,14 +351,15 @@ func (a *App) flyGhost(cellSize, toX, toY, duration float64) {
 	a.scheduleDraw(traceevent.WhyDrag)
 }
 
-// cancelDragSnapBack runs the snap-back when a drop is abandoned.
+// cancelDragSnapBack flies the ghost of an abandoned drop back to the dragged
+// tile's original place, at its original cell size.
 func (a *App) cancelDragSnapBack(d *dragState) {
 	if a.ghost == nil {
 		// The drag never crossed the threshold.
 		a.draw(traceevent.WhyDrag)
 		return
 	}
-	a.snapBackToOrigin(d)
+	a.flyGhost(d.srcCellSize, d.originScreenX, d.originScreenY, snapBackMs)
 }
 
 // snapBackMember flies carried tile i of the drop gh landed home alone, from
@@ -379,11 +380,4 @@ func (a *App) snapBackMember(gh *ghost, d *dragState, i int) {
 		d.originScreenX+float64(dx)*home, d.originScreenY+float64(dy)*home, home,
 		nowMs(), snapBackMs)
 	a.scheduleDraw(traceevent.WhyDrag)
-}
-
-// snapBackToOrigin animates the ghost back to the dragged tile's original
-// location. Size returns separately: each draw lerps displayedCellSize
-// toward srcCellSize.
-func (a *App) snapBackToOrigin(d *dragState) {
-	a.flyGhost(d.srcCellSize, d.originScreenX, d.originScreenY, snapBackMs)
 }
