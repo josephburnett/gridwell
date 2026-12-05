@@ -68,6 +68,15 @@ async function enter(
 
 // measure runs the wheel bursts in and out at the pane center and a pan
 // drag, and reads back the draws they asked for.
+function tally(rs: TraceLine[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of rs) {
+    const k = `${r.msg}${r.kv?.now ? ' (now)' : ''}`;
+    out[k] = (out[k] ?? 0) + 1;
+  }
+  return out;
+}
+
 async function measure(window: Page, gw: GridwellDriver, home: any, f: PaneInfo, testInfo: TestInfo,
   extra: Record<string, unknown> = {}) {
   const token = await loginToken(gw.origin, homePassword(home));
@@ -120,10 +129,20 @@ async function measure(window: Page, gw: GridwellDriver, home: any, f: PaneInfo,
     wheelPaints: inWheel.length,
     paintsPerWheelEvent: inWheel.length / (BURSTS * PER_BURST),
     panPaints: inPan.length,
+    // How many of each gesture's paints came from each reason, and how many
+    // were made at once rather than on a frame (traceevent.DrawNow).
+    wheelWhy: tally(inWheel),
+    panWhy: tally(inPan),
   };
   console.log(`perf-many-texts ${testInfo.title.slice(0, 12)} ${JSON.stringify(report)}`);
   await testInfo.attach('perf', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
-  expect(report.panPaints, 'a release where the pointer already is paints nothing').toBeLessThanOrEqual(PAN_STEPS);
+  // The pan's moves paint at most once each, and a release where the pointer
+  // already is moves nothing; the release's own paint (DropPanEnd's, which
+  // hands the pane back its surfaces) is a drop landed, counted apart.
+  const movePaints = report.panWhy['pointer move'] ?? 0;
+  expect(movePaints, 'a release where the pointer already is paints nothing').toBeLessThanOrEqual(PAN_STEPS);
+  expect(report.panPaints - movePaints, `the pan paints only its moves and its drop: ${JSON.stringify(report.panWhy)}`)
+    .toBeLessThanOrEqual(1);
   expect(report.p95, `p95 paint ms over budget: ${JSON.stringify(report)}`).toBeLessThanOrEqual(P95_BUDGET_MS);
   return before.lines;
 }
