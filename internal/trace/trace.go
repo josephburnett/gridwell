@@ -165,10 +165,7 @@ func (r *Ring) Ingest(in io.Reader, sent int64) (n int, err error) {
 			n++
 		}
 	}
-	if err := sc.Err(); err != nil {
-		return n, err
-	}
-	return n, nil
+	return n, sc.Err()
 }
 
 // senderOrigin is what a sender may call itself. Anything else, "node"
