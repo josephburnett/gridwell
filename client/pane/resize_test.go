@@ -324,12 +324,22 @@ func TestRemoveSegment(t *testing.T) {
 	}
 }
 
+// corridorWalls is target's corridor's walls, false when it has none.
+func corridorWalls(root TreeNode, rootRect Rect, target *Split, minPx float64) (lo, hi float64, ok bool) {
+	c, ok := openCorridor(root, rootRect, target)
+	if !ok {
+		return 0, 0, false
+	}
+	lo, hi = c.walls(target.Dir, minPx)
+	return lo, hi, true
+}
+
 func TestCorridorWalls(t *testing.T) {
 	outer, inner := stack3()
 	root := TreeNode{Split: outer}
 	container := Rect{X: 0, Y: 0, W: 100, H: 300}
 
-	lo, hi, ok := CorridorWalls(root, container, inner, 32)
+	lo, hi, ok := corridorWalls(root, container, inner, 32)
 	if !ok {
 		t.Fatal("walls not found for the inner divider")
 	}
@@ -350,7 +360,7 @@ func TestCorridorWalls(t *testing.T) {
 	// The outer divider's corridor is the same column; only the boundary
 	// index moves: lo clears just top, hi clears middle+bottom.
 	outer2, _ := stack3()
-	lo2, hi2, ok := CorridorWalls(TreeNode{Split: outer2}, container, outer2, 32)
+	lo2, hi2, ok := corridorWalls(TreeNode{Split: outer2}, container, outer2, 32)
 	if !ok || !near(lo2, 32) || !near(hi2, 236) {
 		t.Errorf("outer walls = %v..%v (ok=%v), want 32..236", lo2, hi2, ok)
 	}

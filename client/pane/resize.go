@@ -38,6 +38,9 @@ func openCorridor(root TreeNode, rootRect Rect, target *Split) (corridor, bool) 
 	return c, true
 }
 
+// walls is the [lo, hi] cursor bounds of the boundary's drag: where
+// everything between the boundary and each end of the corridor sits at its
+// minimum. ResizeThrough clamps to it.
 func (c corridor) walls(dir Direction, minPx float64) (lo, hi float64) {
 	lo = c.start
 	for _, s := range c.segs[:c.bIdx+1] {
@@ -48,18 +51,6 @@ func (c corridor) walls(dir Direction, minPx float64) (lo, hi float64) {
 		hi -= minSize(s, dir, minPx)
 	}
 	return lo, hi
-}
-
-// CorridorWalls is the [lo, hi] cursor bounds of target's boundary drag: where
-// everything between the boundary and each end of the corridor sits at its
-// minimum. ResizeThrough clamps to it and the release compares against it.
-func CorridorWalls(root TreeNode, rootRect Rect, target *Split, minPx float64) (lo, hi float64, ok bool) {
-	c, ok := openCorridor(root, rootRect, target)
-	if !ok {
-		return 0, 0, false
-	}
-	lo, hi = c.walls(target.Dir, minPx)
-	return lo, hi, true
 }
 
 // crushEps widens each live threshold into a sticky band, so a segment reds
