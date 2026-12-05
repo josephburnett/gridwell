@@ -758,15 +758,20 @@ func (c *Layer) GetTile(ctx context.Context, in *pb.GetTileRequest) (*pb.TileRes
 	if !gwerr.IsUnheard(err) {
 		return nil, err
 	}
+	if t := c.cachedTile(ctx, in.TileId); t != nil {
+		return &pb.TileResponse{Tile: t}, nil
+	}
+	return nil, err
+}
+
+// cachedTile is the row of tileID this layer holds, nil for none.
+func (c *Layer) cachedTile(ctx context.Context, tileID string) *pb.Tile {
 	var tb []byte
-	if serr := c.db.QueryRowContext(ctx, `SELECT proto FROM tiles WHERE id = ?`, in.TileId).Scan(&tb); serr != nil {
-		return nil, err
-	}
 	t := &pb.Tile{}
-	if uerr := proto.Unmarshal(tb, t); uerr != nil {
-		return nil, err
+	if c.db.QueryRowContext(ctx, `SELECT proto FROM tiles WHERE id = ?`, tileID).Scan(&tb) != nil || proto.Unmarshal(tb, t) != nil {
+		return nil
 	}
-	return &pb.TileResponse{Tile: t}, nil
+	return t
 }
 
 func (c *Layer) upsertTile(ctx context.Context, t *pb.Tile) {
@@ -817,7 +822,7 @@ func (c *Layer) GetTilePreview(ctx context.Context, in *pb.GetTilePreviewRequest
 // preview is GetTilePreview without its trace record, which the prefetch walk
 // leaves to its own.
 func (c *Layer) preview(ctx context.Context, in *pb.GetTilePreviewRequest) (resp *pb.GetTilePreviewResponse, held bool, err error) {
-	key := c.rowPreviewKey(ctx, in.TileId)
+	key := c.cachedTile(ctx, in.TileId).GetPreviewBlobId()
 	if key != 0 && c.told(rpc.UUIDOf(in.TileId)) {
 		var jpeg []byte
 		if c.db.QueryRowContext(ctx, `SELECT p.jpeg FROM previews p JOIN previewkeys k ON k.tile_id = p.tile_id
@@ -854,20 +859,6 @@ func (c *Layer) preview(ctx context.Context, in *pb.GetTilePreviewRequest) (resp
 		return nil, false, err
 	}
 	return &pb.GetTilePreviewResponse{Jpeg: jpeg}, false, nil
-}
-
-// rowPreviewKey is the preview key the cached row of tileID names, 0 when
-// there is no row.
-func (c *Layer) rowPreviewKey(ctx context.Context, tileID string) int64 {
-	var tb []byte
-	if c.db.QueryRowContext(ctx, `SELECT proto FROM tiles WHERE id = ?`, tileID).Scan(&tb) != nil {
-		return 0
-	}
-	t := &pb.Tile{}
-	if proto.Unmarshal(tb, t) != nil {
-		return 0
-	}
-	return t.GetPreviewBlobId()
 }
 
 // told is whether this layer's rows of source are kept current: a stream it
