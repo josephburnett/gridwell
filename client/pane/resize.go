@@ -242,21 +242,12 @@ func LocateSplit(root TreeNode, rootRect Rect, target *Split) (Rect, bool) {
 // ResizeThrough moves target's divider toward cursorPx, cascading compression
 // through the corridor with each leaf clamped to minPx.
 func ResizeThrough(root TreeNode, rootRect Rect, target *Split, cursorPx, minPx float64) {
-	lo, hi, ok := CorridorWalls(root, rootRect, target, minPx)
-	if !ok {
-		return
-	}
 	c, ok := openCorridor(root, rootRect, target)
 	if !ok {
 		return
 	}
-	pos := cursorPx
-	if pos < lo {
-		pos = lo
-	}
-	if pos > hi {
-		pos = hi
-	}
+	lo, hi := c.walls(target.Dir, minPx)
+	pos := min(max(cursorPx, lo), hi)
 
 	cur := c.start
 	for _, sz := range c.sizes[:c.bIdx+1] {
@@ -351,10 +342,7 @@ func takeSequential(segs []TreeNode, sizes []float64, need float64, dir Directio
 		if avail <= 0 {
 			continue
 		}
-		take := need
-		if take > avail {
-			take = avail
-		}
+		take := min(need, avail)
 		sizes[i] -= take
 		need -= take
 	}
@@ -391,10 +379,7 @@ func minSize(n TreeNode, dir Direction, minPx float64) float64 {
 	if n.Split.Dir == dir {
 		return a + b
 	}
-	if a > b {
-		return a
-	}
-	return b
+	return max(a, b)
 }
 
 func axisSpan(r Rect, dir Direction) (float64, float64) {
