@@ -169,8 +169,8 @@ func (a *App) installTestHook() {
 		"menu":          js.FuncOf(a.thMenu),
 		"ghost":         js.FuncOf(a.thGhost),
 		"cellCenter":    js.FuncOf(a.thCellCenter),
-		"tileAt":        js.FuncOf(a.thTileAt),
-		"drawnAt":       js.FuncOf(a.thDrawnAt),
+		"tileAt":        js.FuncOf(func(_ js.Value, args []js.Value) any { return a.thCellTile(args, false) }),
+		"drawnAt":       js.FuncOf(func(_ js.Value, args []js.Value) any { return a.thCellTile(args, true) }),
 		"shellVisitURL": js.FuncOf(a.thShellVisitURL),
 		"localPaneIds":  js.FuncOf(a.thLocalPaneIds),
 		"urlViews":      js.FuncOf(func(js.Value, []js.Value) any { return surfacesByPane(a.urlSurfaces()) }),
@@ -1040,30 +1040,23 @@ func (a *App) thCellCenter(_ js.Value, args []js.Value) any {
 	return map[string]any{"x": sx, "y": sy}
 }
 
-// thTileAt is the id of the tile a press on cell (cx, cy) of the pane hits:
-// the client's cache, which trails the server oracle by an echo.
-func (a *App) thTileAt(_ js.Value, args []js.Value) any {
-	if len(args) < 3 {
-		return ""
-	}
-	p := a.tree.FindPane(args[0].String())
-	if p == nil {
-		return ""
-	}
-	if n := a.tileAtCell(p, int64(args[1].Int()), int64(args[2].Int())); n != nil {
-		return n.Id
-	}
-	return ""
-}
-
-// thDrawnAt is thTileAt over what the pane draws at the cell, a row still
+// thCellTile is the id of the tile a press on cell (cx, cy) of the pane
+// hits, args (paneID, cx, cy): the client's cache, which trails the server
+// oracle by an echo, or with drawn what the pane draws there, a row still
 // pending (cache.Pend) among it, so a spec times a create to its paint.
-func (a *App) thDrawnAt(_ js.Value, args []js.Value) any {
+func (a *App) thCellTile(args []js.Value, drawn bool) any {
 	if len(args) < 3 {
 		return ""
 	}
 	p := a.tree.FindPane(args[0].String())
 	if p == nil {
+		return ""
+	}
+	cx, cy := int64(args[1].Int()), int64(args[2].Int())
+	if !drawn {
+		if n := a.tileAtCell(p, cx, cy); n != nil {
+			return n.Id
+		}
 		return ""
 	}
 	g, ok := a.c.Grid(a.gridIDForPane(p))
@@ -1071,7 +1064,7 @@ func (a *App) thDrawnAt(_ js.Value, args []js.Value) any {
 		return ""
 	}
 	for _, n := range g.Drawn() {
-		if dragdrop.TileContainsCell(n.X, n.Y, n.W, n.H, int64(args[1].Int()), int64(args[2].Int())) {
+		if dragdrop.TileContainsCell(n.X, n.Y, n.W, n.H, cx, cy) {
 			return n.Id
 		}
 	}
