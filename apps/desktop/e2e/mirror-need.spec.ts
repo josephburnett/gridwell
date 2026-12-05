@@ -1,4 +1,6 @@
 import { test, expect } from './fixtures';
+import { pickFromNativeMenu } from './choicemenu';
+import { readDump } from './trace';
 
 // A live surface refreshes the tile's shared preview only while another pane
 // shows it, and once at a park, when its own pane draws the preview: pane.Mirrored
@@ -83,6 +85,27 @@ test('a live url is captured only while another pane shows it', async ({ electro
       return r < 60 && g < 60 && b > 200;
     }, { message: 'and then blue', timeout: 10_000 })
     .toBe(true);
+
+  // What the mirror cost and what main holds with a live view, from the
+  // records a Dump logs writes, reported.
+  const paneOf = async (id: string) => (await gw.panes()).find((p) => p.id === id)!;
+  await gw.focusPane(await paneOf(home.id));
+  const popped = pickFromNativeMenu(electronApp, 'Dump logs');
+  await gw.rightClickCircle();
+  await popped;
+  let file = '';
+  await expect.poll(async () => {
+    const n = (await window.evaluate(() => (window as any).__gridwellTest.errors())).notices.find((x: any) => x.source === 'trace');
+    file = /logs dumped to (\S+)/.exec(n?.message ?? '')?.[1] ?? '';
+    return file;
+  }, { timeout: 20_000 }).not.toBe('');
+  const lines = readDump(file);
+  const st = lines.filter((r) => r.src === 'client' && r.kind === 'stats').at(-1)?.kv ?? {};
+  const url = Object.fromEntries(['frames', 'ms', 'max_ms', 'bytes'].map((k) => [k, st[`url_mirror_${k}`]]));
+  const procs = lines.filter((r) => r.src === 'main' && r.kind === 'process').map((r) => [r.msg, r.kv?.mem_kb, r.kv?.panes]);
+  console.log(`[mirror-need] url mirror ${JSON.stringify(url)}, processes ${JSON.stringify(procs)}`);
+  expect(Number(url.frames), 'the page counts the url mirror frames').toBeGreaterThan(0);
+  await gw.focusPane(await paneOf(below.id));
 
   // Leaving the live pane empties the set, and the pump stops.
   await gw.middleClickPane();
