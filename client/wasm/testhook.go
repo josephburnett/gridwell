@@ -173,8 +173,8 @@ func (a *App) installTestHook() {
 		"drawnAt":       js.FuncOf(a.thDrawnAt),
 		"shellVisitURL": js.FuncOf(a.thShellVisitURL),
 		"localPaneIds":  js.FuncOf(a.thLocalPaneIds),
-		"urlViews":      js.FuncOf(a.thURLViews),
-		"shellViews":    js.FuncOf(a.thShellViews),
+		"urlViews":      js.FuncOf(func(js.Value, []js.Value) any { return surfacesByPane(a.urlSurfaces()) }),
+		"shellViews":    js.FuncOf(func(js.Value, []js.Value) any { return surfacesByPane(a.shellSurfaces()) }),
 		"textInnerBox":  js.FuncOf(a.thTextInnerBox),
 		"textareaInfo":  js.FuncOf(a.thTextareaInfo),
 		"keyboard":      js.FuncOf(a.thKeyboard),
@@ -622,20 +622,11 @@ func (a *App) thLocalPaneIds(js.Value, []js.Value) any {
 	return ids
 }
 
-// thURLViews maps each pane holding a live url handle to its tile, the
-// renderer's half of what main's registry holds.
-func (a *App) thURLViews(js.Value, []js.Value) any {
+// surfacesByPane maps each pane holding a live surface to its tile, the
+// renderer's half of what main's registry holds for a url view.
+func surfacesByPane(hs []pane.Holder) map[string]any {
 	out := map[string]any{}
-	for _, h := range a.urlSurfaces() {
-		out[h.PaneID] = h.TileID
-	}
-	return out
-}
-
-// thShellViews maps each pane holding a live terminal to its tmux's tile.
-func (a *App) thShellViews(js.Value, []js.Value) any {
-	out := map[string]any{}
-	for _, h := range a.shellSurfaces() {
+	for _, h := range hs {
 		out[h.PaneID] = h.TileID
 	}
 	return out
