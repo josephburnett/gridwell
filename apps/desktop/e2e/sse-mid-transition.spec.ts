@@ -21,7 +21,7 @@ test('an SSE event mid-descent updates data without deflecting the landing frami
   await gw.dragCreate('door', cx, cy);
   const door = tileAt(await gw.getGrid(a.gridID), 'door', cx, cy)!;
   const child = door.childGridId as string;
-  const origin = await hook<string>(window, 'origin()');
+  const origin = await window.evaluate(() => location.origin);
 
   // A clean descent with no injection fixes the expected landing.
   await gw.descendCell(cx, cy);
@@ -96,7 +96,7 @@ test('a tile event that crosses its grid read on the wire still reaches the pane
   const a = await gw.focused();
   const cx = Math.round(a.cx);
   const cy = Math.round(a.cy) - 1;
-  const origin = await hook<string>(window, 'origin()');
+  const origin = await window.evaluate(() => location.origin);
   const create = (gridId: string, tile: object) =>
     window.evaluate(
       async ([org, body]: string[]) => {

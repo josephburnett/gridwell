@@ -99,7 +99,6 @@ func (a *App) installTestHook() {
 	js.Global().Set("__gridwellTest", js.ValueOf(map[string]any{
 		"idle":       js.FuncOf(a.thIdle),
 		"idleDetail": js.FuncOf(a.thIdleDetail),
-		"origin":     js.FuncOf(a.thOrigin),
 		"panes":      js.FuncOf(a.thPanes),
 		"gridSigs":   js.FuncOf(a.thGridSigs),
 		"deadLinks":  js.FuncOf(a.thDeadLinks),
@@ -667,12 +666,6 @@ func (a *App) thIdleDetail(js.Value, []js.Value) any {
 		"tileInflight": tiles,
 		"menuInflight": len(a.fetch.menus.InFlight()),
 	}
-}
-
-// thOrigin returns the loopback origin the window is served from, so the test
-// can reach the same server's Connect-RPC endpoint (the GetGrid oracle).
-func (a *App) thOrigin(js.Value, []js.Value) any {
-	return js.Global().Get("location").Get("origin").String()
 }
 
 // thGridSigs returns, for a grid id, a per-tile signature of everything the
