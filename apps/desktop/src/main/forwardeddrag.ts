@@ -1,7 +1,7 @@
 import { EV, type ForwardedRightdown, type ScreenPoint } from './ipc';
 import type { TraceEvent } from './trace';
 import { toContentPoint } from './viewutil';
-import { dragBlind, dragEnded, dragFollowed } from './viewtrace';
+import { dragEnded, dragFollowed } from './viewtrace';
 
 // A right-drag that became a pane gesture over a live url view, which the view
 // keeps, re-aimed at the root page. On macOS the view hears it only while the
@@ -89,7 +89,7 @@ export class ForwardedDrag {
       if (step.to === EV.rightMoveForward) told++;
       if (step.to) tell(step.to, toContentPoint(this.d.win, { sx: ie.globalX ?? 0, sy: ie.globalY ?? 0 }));
       if (step.clock === 'start' && !timer) {
-        this.d.trace(dragBlind(paneId));
+        this.d.trace(dragFollowed(paneId, true));
         poll();
       }
       if (step.end) this.end(step.end);

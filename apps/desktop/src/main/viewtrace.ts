@@ -103,13 +103,10 @@ export function viewParkFrame(paneId: string, tileId: string, ms: number): Trace
 
 // A right-drag forwarded from a live view (forwardeddrag.ts): when main starts
 // following it, when the view says the pointer left it and main starts reading
-// the cursor, and how it ended, with the moves the view told and the clock told.
-export function dragFollowed(paneId: string): TraceEvent {
-  return view('drag-follow', paneId, '');
-}
-
-export function dragBlind(paneId: string): TraceEvent {
-  return view('drag-blind', paneId, '');
+// the cursor (blind), and how it ended, with the moves the view told and the
+// clock told.
+export function dragFollowed(paneId: string, blind = false): TraceEvent {
+  return view(blind ? 'drag-blind' : 'drag-follow', paneId, '');
 }
 
 export function dragEnded(paneId: string, how: string, told: number, polled: number): TraceEvent {
