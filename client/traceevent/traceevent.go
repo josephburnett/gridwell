@@ -558,22 +558,15 @@ type DropAt struct {
 
 // Drop is a committed release. The ghost's per-move preview records nothing.
 func Drop(v dragdrop.DropAction, at DropAt) Event {
-	e := Event{Src: "drag", Kind: "drop", Msg: dropName(v),
-		KV: kv("pane", at.Pane, "tile", at.Tile, "grid", at.Grid, "why", at.Why)}
-	if e.KV == nil {
-		e.KV = map[string]string{}
-	}
+	var n, x, y string
 	if at.N > 0 {
-		e.KV["n"] = strconv.Itoa(at.N)
+		n = strconv.Itoa(at.N)
 	}
 	if at.Cell {
-		e.KV["x"] = strconv.FormatInt(at.X, 10)
-		e.KV["y"] = strconv.FormatInt(at.Y, 10)
+		x, y = strconv.FormatInt(at.X, 10), strconv.FormatInt(at.Y, 10)
 	}
-	if len(e.KV) == 0 {
-		e.KV = nil
-	}
-	return e
+	return Event{Src: "drag", Kind: "drop", Msg: dropName(v),
+		KV: kv("pane", at.Pane, "tile", at.Tile, "grid", at.Grid, "why", at.Why, "n", n, "x", x, "y", y)}
 }
 
 // dropNames is the table over DecideDrop's verdicts.
