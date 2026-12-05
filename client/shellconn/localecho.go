@@ -154,7 +154,7 @@ func (e *LocalEcho) Key(data string, now float64, t LocalEchoTerm) {
 	}
 	if why != KeyOutcomes {
 		e.stats.Keys[why]++
-		e.boundary()
+		e.newEpoch(true)
 		return
 	}
 	if _, ok := e.before[g.col]; !ok {
@@ -207,9 +207,7 @@ func (e *LocalEcho) predicted(col int) (string, bool) {
 // prompt that turns echo off is output.
 func (e *LocalEcho) Output(now float64, t LocalEchoTerm) {
 	if len(e.guesses) == 0 {
-		e.epoch++
-		e.runStart = -1
-		e.blind = false
+		e.newEpoch(false)
 		e.stats.Untyped++
 		return
 	}
@@ -310,14 +308,13 @@ func (e *LocalEcho) wrong() {
 func (e *LocalEcho) Reset() {
 	e.guesses = nil
 	clear(e.before)
-	e.epoch++
-	e.runStart = -1
+	e.newEpoch(e.blind)
 }
 
-func (e *LocalEcho) boundary() {
+func (e *LocalEcho) newEpoch(blind bool) {
 	e.epoch++
-	e.blind = true
 	e.runStart = -1
+	e.blind = blind
 }
 
 // Tick makes the guesses wrong once the oldest has waited out
