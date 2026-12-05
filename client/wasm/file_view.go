@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"github.com/josephburnett/gridwell/client/traceevent"
 	"io"
 	"net/http"
 	"strconv"
@@ -286,6 +287,6 @@ func (a *App) onSeeMore() {
 		p.TextMode = rpc.TextModeInfo
 	}
 	a.refreshFileOverlay()
-	a.draw()
+	a.draw(traceevent.WhyInput)
 	a.scheduleURLUpdate()
 }

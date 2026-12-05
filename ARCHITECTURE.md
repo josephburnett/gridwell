@@ -740,7 +740,9 @@ absent from a build with none — a `go test`, or a build in a git worktree.
 
 On the client, a draw is one record, `render/draw`: its msg is the
 first reason asked (`traceevent.Why*`), `kv.asks` counts the asks it
-absorbed, and `kv.ms` is how long the draw took. Every mouse press and
+absorbed, and `kv.ms` is how long the draw took. Every paint is one: a
+paint a handler makes at once (`App.draw`) is recorded as a scheduled one
+is, with `kv.now` true, since `App.paint` is the only way to paint. Every mouse press and
 release is a `gesture/press` or `gesture/release` record naming the pane
 under the pointer and the button; a press adds the modifiers, and a
 release's verdict is the `drag/drop` record's. Esc letting go of a drag is a

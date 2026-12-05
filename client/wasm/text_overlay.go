@@ -3,6 +3,7 @@
 package main
 
 import (
+	"github.com/josephburnett/gridwell/client/traceevent"
 	"strconv"
 	"syscall/js"
 
@@ -155,7 +156,7 @@ func (a *App) ensureFileTextarea() {
 		// target's id, the one shared content fact; see text_flush.go.
 		a.putEditedContent(a.contentKey(a.overlays.lastTextareaTileID), []byte(a.overlays.textTextarea.Get("value").String()))
 		a.scheduleFileSave()
-		a.draw()
+		a.draw(traceevent.WhyInput)
 		a.scheduleURLUpdate()
 		return nil
 	})
@@ -404,7 +405,7 @@ func (a *App) onToggleFileMode(p *pane.Pane) {
 	// The mode persists to the tile on ascent, in saveTextBeforeAscent; while
 	// descended the focused pane's live TextMode drives the preview.
 	a.refreshFileOverlay()
-	a.draw()
+	a.draw(traceevent.WhyInput)
 	a.scheduleURLUpdate()
 }
 
@@ -494,6 +495,6 @@ func (a *App) onInfoToggle() {
 		p.TextMode = rpc.TextModeInfo
 	}
 	a.refreshFileOverlay()
-	a.draw()
+	a.draw(traceevent.WhyInput)
 	a.scheduleURLUpdate()
 }

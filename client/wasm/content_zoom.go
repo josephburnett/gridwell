@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
+	"github.com/josephburnett/gridwell/client/traceevent"
 	"syscall/js"
 
 	"github.com/josephburnett/gridwell/api/rpc"
@@ -89,7 +90,7 @@ func (a *App) applyContentZoom(p *pane.Pane, t *gridwellv1.Tile, v contentzoom.V
 		a.bridgeSetZoom(p.ID, v.Next)
 	}
 	a.refreshFileOverlay() // textarea font tracks the scale in text mode
-	a.draw()
+	a.draw(traceevent.WhyKey)
 	// Through the framing dispatcher like every other framing write, because
 	// a fire-and-forget call would reconcile no verdict and a transport
 	// failure would leave the zoom client-only. There is no beacon form,

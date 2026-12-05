@@ -128,7 +128,7 @@ func (a *App) cancelGesture(relayed, onCanvas bool) bool {
 	if u.Ghost {
 		a.cancelDragSnapBack(d)
 	}
-	a.draw()
+	a.draw(traceevent.WhyPress)
 	return true
 }
 
@@ -241,7 +241,7 @@ func (a *App) focusToPane(p *pane.Pane) bool {
 	// The textarea overlay only ever lives over the focused pane, so without
 	// this a click on a sibling in text mode strands it.
 	a.refreshFileOverlay()
-	a.draw()
+	a.draw(traceevent.WhyPress)
 	return true
 }
 
@@ -407,7 +407,7 @@ func (a *App) onMouseDown(this js.Value, args []js.Value) any {
 		}
 		if press.Dismissed {
 			a.emit(traceevent.NoticeClear(press.Source, traceevent.ClearDismiss))
-			a.draw()
+			a.draw(traceevent.WhyPress)
 		}
 		return nil
 	}
@@ -438,7 +438,7 @@ func (a *App) onMouseDown(this js.Value, args []js.Value) any {
 				if a.menu.ToggleStrip() {
 					a.runGesture(nav.Gesture{Kind: nav.GestureShowStrip, GridID: a.templates})
 				}
-				a.draw()
+				a.draw(traceevent.WhyPress)
 				return nil
 			}
 			if idx := a.menuTileIndexAt(mp, sx, sy); idx >= 0 {
@@ -495,7 +495,7 @@ func (a *App) onMouseDown(this js.Value, args []js.Value) any {
 		if a.menu.OpenOn(p.ID) {
 			a.menu.Close()
 		}
-		a.draw() // un-parks the surface the press lands on
+		a.draw(traceevent.WhyPress) // un-parks the surface the press lands on
 		a.landPress(p, r, sx, sy, args[0])
 		return nil
 	}
@@ -503,7 +503,7 @@ func (a *App) onMouseDown(this js.Value, args []js.Value) any {
 	// A click inside the popover was claimed above, so this one is outside it.
 	if a.menu.OpenOn(p.ID) {
 		a.menu.Close()
-		a.draw()
+		a.draw(traceevent.WhyPress)
 		// fall through so the click also pans / selects
 	}
 

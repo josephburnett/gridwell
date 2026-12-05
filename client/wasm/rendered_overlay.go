@@ -3,6 +3,7 @@
 package main
 
 import (
+	"github.com/josephburnett/gridwell/client/traceevent"
 	"strconv"
 	"syscall/js"
 
@@ -188,5 +189,5 @@ func (a *App) onRenderedCheckboxClick(ev, input js.Value) {
 	a.putEditedContent(rpc.ContentID(t), toggled)
 	a.scheduleFileSave()
 	a.refreshRenderedOverlay()
-	a.draw()
+	a.draw(traceevent.WhyInput)
 }

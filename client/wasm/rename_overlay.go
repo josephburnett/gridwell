@@ -121,7 +121,7 @@ func (a *App) togglePaneZoom() {
 	a.menu.Close()
 	a.tree.ToggleZoom(p.ID)
 	a.emit(traceevent.PaneZoom(p.ID, a.tree.Zoomed == p.ID))
-	a.draw()
+	a.draw(traceevent.WhyInput)
 	a.scheduleURLUpdate()
 }
 
@@ -163,7 +163,7 @@ func (a *App) openNameInputAt(value string, width float64, position func(st js.V
 		} else if onCancel != nil {
 			onCancel()
 		}
-		a.draw()
+		a.draw(traceevent.WhyInput)
 	}
 	offKey = listen(in, "keydown", func(ev js.Value) {
 		ev.Call("stopPropagation")
@@ -179,7 +179,7 @@ func (a *App) openNameInputAt(value string, width float64, position func(st js.V
 	})
 	a.doc.Get("body").Call("appendChild", in)
 	a.overlays.rename = &renameInput{el: in, end: closeInput}
-	a.draw() // hides the title while editing, and gives the input the keyboard
+	a.draw(traceevent.WhyInput) // hides the title while editing, and gives the input the keyboard
 	in.Call("select")
 }
 
@@ -228,7 +228,7 @@ func (a *App) commitRename(cl *outbox.Claim, tileID, alt string, apply func(t *g
 				}
 				held.Landed(tile)
 			}
-			a.draw()
+			a.draw(traceevent.WhyInput)
 		},
 		done: func() {
 			if a.persist.out.Has(key) {

@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"github.com/josephburnett/gridwell/client/traceevent"
 
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 
@@ -188,7 +189,7 @@ func (a *App) openLinkBelow(paneID, url string) {
 	a.focusToPane(p)
 	target, split := a.splitBelowForOpen(p)
 	if split {
-		a.draw()
+		a.draw(traceevent.WhyLanded)
 		a.scheduleURLUpdate()
 	}
 	if place, ok := paste.Place(a.origin, url); ok {

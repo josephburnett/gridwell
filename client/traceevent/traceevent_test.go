@@ -55,7 +55,8 @@ func TestDrawReasonsAreDistinct(t *testing.T) {
 	seen := map[string]bool{}
 	for _, why := range []string{WhyAnimation, WhyTransition, WhyGhost, WhyTraceFade,
 		WhyNotice, WhyGridLoaded, WhyContent, WhyPreview, WhyMirror, WhyRaster, WhyEvent,
-		WhyDrag, WhyReask, WhySelection, WhyWheel, WhyPointer} {
+		WhyDrag, WhyReask, WhySelection, WhyWheel, WhyPointer, WhyPress, WhyDrop, WhyLive,
+		WhyInput, WhyMenu, WhyLanded, WhyTheme, WhyKey, WhyResize} {
 		if why == "" {
 			t.Fatal("a draw reason is empty")
 		}
@@ -97,6 +98,12 @@ func TestADrawIsOneRecordUnderItsFirstReason(t *testing.T) {
 	}
 	if e.KV["asks"] != "4" || e.KV["ms"] != "3.2" && e.KV["ms"] != "3.3" {
 		t.Errorf("the draw's kv is %v, want 4 asks and the draw's duration", e.KV)
+	}
+	if _, ok := e.KV["now"]; ok {
+		t.Errorf("a scheduled draw carries now=%q", e.KV["now"])
+	}
+	if n := DrawNow(WhyPress).Drawn(1); n.Msg != WhyPress || n.KV["now"] != "true" || n.KV["asks"] != "1" {
+		t.Errorf("a draw made at once reads %+v, want its reason, one ask and now=true", n)
 	}
 }
 

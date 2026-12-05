@@ -11,6 +11,7 @@ package main
 import (
 	"context"
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
+	"github.com/josephburnett/gridwell/client/traceevent"
 
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/clientsync"
@@ -89,7 +90,7 @@ func (a *App) fetchMenuCtx(ctx context.Context, done func() bool, ns string) {
 	if top := a.ws.Top(); top != nil && a.restoreWorkspaceLeaves(a.tree, top.TileID) {
 		a.runGesture(nav.Gesture{Kind: nav.GestureEngageLeaves})
 	}
-	a.draw()
+	a.draw(traceevent.WhyMenu)
 }
 
 // refetchMenus asks every node's source list again after a health transition
@@ -127,7 +128,7 @@ func (a *App) fetchLocalMenu(ctx context.Context, done func() bool) {
 		a.surfaceReadError("Handshake", err)
 	default:
 		a.takeMenu(lp)
-		a.draw()
+		a.draw(traceevent.WhyMenu)
 	}
 	if owed {
 		a.askLocalMenu()

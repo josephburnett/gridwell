@@ -111,7 +111,7 @@ func (a *App) placeURLView(paneID string, t *gridwellv1.Tile) {
 	a.bridgePlace(p.ID, t.Id, v.gen, addr, contentViewBounds(a.paneRect(p.ID)), contentzoom.Of(t.GetContentZoom()),
 		t.UrlHistory, pane.ParkSurface(a.canvasGesture(), p.ID),
 		func() { a.dropURLView(p.ID, v) })
-	a.draw()
+	a.draw(traceevent.WhyLive)
 }
 
 // urlViewIn is the handle for tileID live in pane p.
@@ -180,7 +180,7 @@ func (a *App) moveURLView(fromID string, to *pane.Pane) {
 	hidden := b == nil || pane.ParkSurface(a.canvasGesture(), to.ID)
 	a.bridgeMove(fromID, to.ID, b, hidden,
 		func() { a.dropURLView(to.ID, v) })
-	a.draw()
+	a.draw(traceevent.WhyLive)
 }
 
 // dropURLView takes down a handle main has no view behind, so the pane shows
@@ -192,7 +192,7 @@ func (a *App) dropURLView(paneID string, v *urlView) {
 		return
 	}
 	pl.urlView = nil
-	a.draw()
+	a.draw(traceevent.WhyLive)
 }
 
 // closeURLStream tears the live view down and, when freeze is true, persists
@@ -266,7 +266,7 @@ func (a *App) keepURLState(v *urlView, keep bool, jpeg []byte, url, title, histo
 		}
 		a.views.urlPreview.PutWildcard(previewKey, jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
 	}
-	a.draw()
+	a.draw(traceevent.WhyLive)
 }
 
 // freezeURLPaneByIntent runs the circle menu's "Freeze Page". The intent lands
@@ -283,7 +283,7 @@ func (a *App) freezeURLPaneByIntent(paneID string) {
 	}
 	a.postFrozen(tile, true, func() {
 		a.closeURLStream(paneID, true)
-		a.draw()
+		a.draw(traceevent.WhyLive)
 	})
 }
 
@@ -365,7 +365,7 @@ func (a *App) owePageReload(tileID string) {
 		}
 	}
 	if owed {
-		a.draw()
+		a.draw(traceevent.WhyLive)
 	}
 }
 

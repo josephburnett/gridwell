@@ -120,15 +120,28 @@ const (
 	WhySelection  = "selection reconciled"
 	WhyWheel      = "wheel"
 	WhyPointer    = "pointer move"
+	WhyPress      = "press"
+	WhyDrop       = "drop landed"
+	WhyLive       = "live surface changed"
+	WhyInput      = "input opened or closed"
+	WhyMenu       = "menu changed"
+	WhyLanded     = "navigation landed"
+	WhyTheme      = "theme changed"
+	WhyKey        = "key"
+	WhyResize     = "window resized"
 )
 
 // DrawAsks is the paint asked for and not yet drawn. Asks coalesce, so the
 // first reason is the draw's and the count says how many sites wanted it.
 type DrawAsks struct {
-	why   string
-	n     int
-	input bool
+	why        string
+	n          int
+	input, now bool
 }
+
+// DrawNow is a paint made at once, inside the handler that asked, because
+// what it un-parks or hides must be true before the handler returns.
+func DrawNow(why string) DrawAsks { return DrawAsks{why: why, n: 1, now: true} }
 
 // Ask records one ask and reports whether it is the first, the one that must
 // request the draw.
@@ -156,7 +169,7 @@ func (f *DrawAsks) Take() DrawAsks {
 // Drawn is the one record of a draw.
 func (f DrawAsks) Drawn(ms float64) Event {
 	return Event{Src: "render", Kind: "draw", Msg: f.why,
-		KV: kv("asks", strconv.Itoa(f.n), "ms", strconv.FormatFloat(ms, 'f', 1, 64))}
+		KV: kv("asks", strconv.Itoa(f.n), "ms", strconv.FormatFloat(ms, 'f', 1, 64), "now", map[bool]string{true: "true"}[f.now])}
 }
 
 // Framing is one settled viewport writeback. tileID is empty for a root grid,

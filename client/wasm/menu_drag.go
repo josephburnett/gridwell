@@ -4,6 +4,7 @@ package main
 
 import (
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
+	"github.com/josephburnett/gridwell/client/traceevent"
 	"math"
 
 	"google.golang.org/protobuf/proto"
@@ -129,7 +130,7 @@ func (a *App) commitReorder(d *dragState, sx, sy float64) {
 	r := a.menuLayoutFor(mp).SlotRect(shifts[len(shifts)-1].Slot)
 	a.landGhost(r.W, r.X, r.Y)
 	a.postInOrder(ws)
-	a.draw()
+	a.draw(traceevent.WhyDrop)
 }
 
 // menuItemGhostNode synthesizes the 1x1 tile the ghost renderer paints, so

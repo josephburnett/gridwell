@@ -188,7 +188,7 @@ func (a *App) onForwardedRightDown(id int) {
 		if p := a.tree.FindPane(vp.paneID); p != nil {
 			// IntentCopy: a content descent can only arm pane gestures, which ignore it.
 			a.onRightDown(p, a.paneRect(p.ID), vp.sx, vp.sy, dragdrop.IntentCopy, false)
-			a.draw()
+			a.draw(traceevent.WhyPress)
 		}
 	}
 	if rd := a.rightDrag; rd != nil && rd != before {
@@ -261,7 +261,7 @@ func (a *App) armTileGesture(p *pane.Pane, r pane.Rect, n *gridwellv1.Tile, sx, 
 		common.tileNewH = n.H
 		a.setRightDrag(&common)
 	}
-	a.draw()
+	a.draw(traceevent.WhyPress)
 }
 
 func inTileCenter(n *gridwellv1.Tile, p *pane.Pane, r pane.Rect, sx, sy float64) bool {
@@ -321,7 +321,7 @@ func (a *App) finishRightDrag(sx, sy float64) {
 	case rd.kind == rightDragTileResize:
 		a.commitTileResize(rd)
 	}
-	a.draw()
+	a.draw(traceevent.WhyPress)
 	a.scheduleURLUpdate()
 }
 
@@ -376,7 +376,7 @@ func (a *App) commitTileCenter(sx, sy float64) {
 			a.crumbBare(d)
 			return
 		}
-		a.draw()
+		a.draw(traceevent.WhyPress)
 		return
 	}
 	a.commitRightCopy(d, sx, sy)
@@ -570,7 +570,7 @@ func (a *App) armLeftResize(r pane.Rect, sx, sy float64) bool {
 		press: pane.RatiosOf(a.tree.Root), planted: a.tree.Plant(a.rootLayoutRect())}
 	// Park live surfaces now; canvasGesture reads leftResize. Half the
 	// grab band can sit over a view that would eat the next mousemove.
-	a.draw()
+	a.draw(traceevent.WhyPress)
 	return true
 }
 
@@ -637,7 +637,7 @@ func (a *App) finishLeftResize() {
 		}
 	}
 	a.tree.Reframe(lr.planted, a.rootLayoutRect())
-	a.draw()
+	a.draw(traceevent.WhyPress)
 	a.scheduleURLUpdate()
 }
 

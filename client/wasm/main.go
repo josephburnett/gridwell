@@ -665,7 +665,7 @@ func main() {
 
 	app.win.Call("addEventListener", "resize", js.FuncOf(func(this js.Value, args []js.Value) any {
 		app.resize()
-		app.draw()
+		app.draw(traceevent.WhyResize)
 		return nil
 	}))
 
@@ -673,7 +673,7 @@ func main() {
 	if vv := app.win.Get("visualViewport"); vv.Truthy() {
 		vvCb := js.FuncOf(func(this js.Value, args []js.Value) any {
 			app.resize()
-			app.draw()
+			app.draw(traceevent.WhyResize)
 			return nil
 		})
 		vv.Call("addEventListener", "resize", vvCb)
@@ -737,7 +737,7 @@ func (a *App) bootstrap() {
 		}
 		// Say why, or an empty landing page reads as "my sources vanished".
 		a.reportErr(errsurface.Error, "rpc:Handshake", "source list failed — retrying: "+rpcErrText(err))
-		a.draw()
+		a.draw(traceevent.WhyNotice)
 		time.Sleep(backoff.Next())
 	}
 	a.emit(traceevent.NodeBuild(sources.Build))
@@ -830,7 +830,7 @@ func (a *App) fetchGridFor(id string, preview bool) <-chan struct{} {
 		// see inflight.Reads.Change
 		owed := done()
 		if err != nil {
-			a.draw()
+			a.draw(traceevent.WhyNotice)
 		} else {
 			// Coalesced: completions land in bursts.
 			a.scheduleDraw(traceevent.WhyGridLoaded)
@@ -930,15 +930,23 @@ func (a *App) scheduleDraw(why string) {
 	}
 	a.e2e.drawsArmed++
 	js.Global().Call("requestAnimationFrame", oneShot(func() {
-		asks := a.persist.sched.drawAsks.Take()
-		perf := js.Global().Get("performance")
-		start := perf.Call("now").Float()
-		a.onDraw()
-		a.emit(asks.Drawn(perf.Call("now").Float() - start))
+		a.onDraw(a.persist.sched.drawAsks.Take())
 	}))
 }
 
-func (a *App) onDraw() {
+// draw paints now, inside the handler that asked; see traceevent.DrawNow.
+func (a *App) draw(why string) { a.paint(traceevent.DrawNow(why)) }
+
+// paint is every paint, timed and recorded under its reason: paintFrame has
+// no other caller (test/boundary TestEveryPaintIsRecorded).
+func (a *App) paint(asks traceevent.DrawAsks) {
+	perf := js.Global().Get("performance")
+	start := perf.Call("now").Float()
+	a.paintFrame()
+	a.emit(asks.Drawn(perf.Call("now").Float() - start))
+}
+
+func (a *App) onDraw(asks traceevent.DrawAsks) {
 	now := nowMs()
 	if a.ghost != nil {
 		if landing, done := a.ghost.Step(now); done {
@@ -967,7 +975,7 @@ func (a *App) onDraw() {
 	if a.pruneTraces(now) {
 		a.scheduleDraw(traceevent.WhyTraceFade)
 	}
-	a.draw()
+	a.paint(asks)
 }
 
 func (a *App) pruneTraces(now float64) bool {
@@ -1025,7 +1033,7 @@ func (a *App) landTransition(tr *transition.Transition) {
 		tr.OnComplete()
 	}
 	a.scheduleURLUpdate()
-	a.draw()
+	a.draw(traceevent.WhyLanded)
 }
 
 // The render hide lives on the ghost: one owner, one lifecycle. The grabbed

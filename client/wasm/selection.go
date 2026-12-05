@@ -51,13 +51,13 @@ func (a *App) selectOn(paneID, gid, how string, sel gesture.Select) {
 		sel = sel.OnGrid(func(id string) bool { _, ok := g.Tiles[id]; return ok })
 	}
 	if sel.Empty() {
-		a.draw()
+		a.draw(traceevent.WhySelection)
 		return
 	}
 	a.c.Select(gid, sel.Add, sel.Remove)
 	a.postSelection(gid)
 	a.emit(traceevent.Select(how, paneID, gid, len(a.c.Selection(gid))))
-	a.draw()
+	a.draw(traceevent.WhySelection)
 }
 
 // postSelection carries the grid's owed selects to its row on the grid's own
@@ -146,7 +146,7 @@ func (a *App) finishBand(sx, sy float64) {
 	p := a.tree.FindPane(b.paneID)
 	g, ok := a.c.Grid(b.gridID)
 	if p == nil || !ok || a.gridIDForPane(p) != b.gridID {
-		a.draw()
+		a.draw(traceevent.WhySelection)
 		return
 	}
 	tiles := make([]gesture.Placed, 0, len(g.Tiles))

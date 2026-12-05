@@ -3,6 +3,7 @@
 package main
 
 import (
+	"github.com/josephburnett/gridwell/client/traceevent"
 	"syscall/js"
 
 	"github.com/josephburnett/gridwell/api/rpc"
@@ -111,14 +112,14 @@ func (a *App) openEntryModal(e entry, onSubmit func(string), onCancel func()) {
 	a.overlays.urlModalOpen = true
 	// Parks live views so none paints over the dialog, and gives the input
 	// the keyboard.
-	a.draw()
+	a.draw(traceevent.WhyInput)
 	refreshSuggest() // empty input lists a few, so a pick is one key away
 
 	var offs []func()
 
 	close := func() {
 		a.overlays.urlModalOpen = false
-		defer a.draw() // un-parks the live views
+		defer a.draw(traceevent.WhyInput) // un-parks the live views
 		modal.Get("classList").Call("remove", "open")
 		suggestEl.Set("innerHTML", "")
 		for _, off := range offs {

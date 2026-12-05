@@ -3,6 +3,7 @@
 package main
 
 import (
+	"github.com/josephburnett/gridwell/client/traceevent"
 	"syscall/js"
 
 	"github.com/josephburnett/gridwell/client/pane"
@@ -52,7 +53,7 @@ func (a *App) installOverlayMouse(el js.Value, claim func(ev js.Value, sx, sy fl
 		a.onMouseDown(js.Null(), args)
 		// onRightDown arms the gesture but does not redraw. Park the overlay
 		// so the rest of the drag lands on the canvas, not on it.
-		a.draw()
+		a.draw(traceevent.WhyPress)
 		return nil
 	})
 	menu := js.FuncOf(func(_ js.Value, args []js.Value) any {

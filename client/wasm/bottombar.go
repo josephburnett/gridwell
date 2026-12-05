@@ -304,7 +304,7 @@ func (a *App) barSlotClick(button int) {
 		a.openURLInNewTab(p)
 	case barslot.ModePlus:
 		a.menu.Toggle(p.ID)
-		a.draw()
+		a.draw(traceevent.WhyMenu)
 	}
 	// ModeNothing: a markdown descent's slot is the DOM toggle button, which
 	// handles its own clicks.

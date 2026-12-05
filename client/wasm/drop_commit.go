@@ -67,7 +67,7 @@ func (a *App) finishLeftDrag(sx, sy float64) bool {
 		// already followed the press.
 		focused := a.tree.FindPane(d.originPaneID)
 		if focused == nil {
-			a.draw()
+			a.draw(traceevent.WhyDrop)
 			return true
 		}
 		r := a.paneRect(focused.ID)
@@ -82,7 +82,7 @@ func (a *App) finishLeftDrag(sx, sy float64) bool {
 		} else {
 			a.clearSelected(focused.ID)
 		}
-		a.draw()
+		a.draw(traceevent.WhyDrop)
 		a.scheduleURLUpdate()
 		return true
 
@@ -104,7 +104,7 @@ func (a *App) finishLeftDrag(sx, sy float64) bool {
 		// The URL now; the grid framing through the draw()-armed settle
 		// persister.
 		a.scheduleURLUpdate()
-		a.draw()
+		a.draw(traceevent.WhyDrop)
 		return true
 	}
 	if a.commitShared(verdict, d, t, dropX, dropY) {
@@ -114,7 +114,7 @@ func (a *App) finishLeftDrag(sx, sy float64) bool {
 	// DropMove.
 	a.landGhostAtCell(t, dropX, dropY)
 	a.commitMove(d, t, dropX, dropY)
-	a.draw()
+	a.draw(traceevent.WhyDrop)
 	return true
 }
 
@@ -123,7 +123,7 @@ func (a *App) crumbBare(d *dragState) {
 	if p := a.tree.FindPane(d.originPaneID); p != nil {
 		a.crumbAct(p, d.crumbBare, *d.crumb)
 	}
-	a.draw()
+	a.draw(traceevent.WhyDrop)
 }
 
 // commitShared commits the verdicts both buttons' drags share, reporting
@@ -136,7 +136,7 @@ func (a *App) commitShared(verdict dragdrop.DropAction, d *dragState, t *dropTar
 	case dragdrop.DropDelete:
 		a.runDeleteTile(d, nil)
 		a.ghost = nil
-		a.draw()
+		a.draw(traceevent.WhyDrop)
 	case dragdrop.DropRejected:
 		a.cancelDragSnapBack(d)
 	case dragdrop.DropPaste:
@@ -148,7 +148,7 @@ func (a *App) commitShared(verdict dragdrop.DropAction, d *dragState, t *dropTar
 		}
 		a.landGhostAtCell(t, dropX, dropY)
 		a.commitLinkDrop(d, t, dropX, dropY)
-		a.draw()
+		a.draw(traceevent.WhyDrop)
 	default:
 		return false
 	}
@@ -357,7 +357,7 @@ func (a *App) startSnap(toX, toY, duration float64) {
 func (a *App) cancelDragSnapBack(d *dragState) {
 	if a.ghost == nil {
 		// The drag never crossed the threshold.
-		a.draw()
+		a.draw(traceevent.WhyDrag)
 		return
 	}
 	a.snapBackToOrigin(d)

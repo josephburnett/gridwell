@@ -370,7 +370,7 @@ func menuSections(items []menuItem) []int {
 
 const ghostSizeLerpAlpha = 0.20
 
-func (a *App) draw() {
+func (a *App) paintFrame() {
 	focused := ""
 	if p := a.tree.FocusedPane(); p != nil {
 		focused = p.ID

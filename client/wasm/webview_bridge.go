@@ -302,7 +302,7 @@ func (a *App) installWebviewListeners() {
 			// A redirect chain or a burst of in-page hops writes where it
 			// settles, once.
 			a.persist.sched.urlAddress.Arm(cadence.URLAddressMs)
-			a.draw()
+			a.draw(traceevent.WhyLive)
 		}},
 		// The native view owns every press over it, so main names its pane
 		// and its point in canvas coords.

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"github.com/josephburnett/gridwell/client/traceevent"
 	"syscall/js"
 
 	"github.com/josephburnett/gridwell/client/markdown"
@@ -82,7 +83,7 @@ func (a *App) applyTheme(t theme.Theme) {
 		}
 	}
 	a.refreshRenderedOverlayBg()
-	a.draw()
+	a.draw(traceevent.WhyTheme)
 }
 
 // refreshRenderedOverlayBg restyles the one DOM surface whose background is

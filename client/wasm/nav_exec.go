@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"github.com/josephburnett/gridwell/client/dragdrop"
+	"github.com/josephburnett/gridwell/client/traceevent"
 	"slices"
 
 	"github.com/josephburnett/gridwell/client/clientsync"
@@ -42,7 +43,7 @@ func (a *App) runNavEffects(plan nav.Plan) {
 	if !a.nav.LevelPending() {
 		a.overlays.wsExpand = nil
 	}
-	a.draw()
+	a.draw(traceevent.WhyLanded)
 }
 
 func (a *App) runNavEffect(e nav.Effect) {

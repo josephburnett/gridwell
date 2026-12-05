@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
+	"github.com/josephburnett/gridwell/client/traceevent"
 
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/cache"
@@ -100,9 +101,9 @@ func (a *App) openConfigureURL(p *pane.Pane, t *gridwellv1.Tile) {
 				return
 			}
 			a.descend(fp, tile)
-			a.draw()
+			a.draw(traceevent.WhyMenu)
 		}()
 	}, func() {
-		a.draw()
+		a.draw(traceevent.WhyMenu)
 	})
 }

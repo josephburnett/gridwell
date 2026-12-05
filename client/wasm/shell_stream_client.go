@@ -160,7 +160,7 @@ func (a *App) probeShellTmuxAlive(key, tileID string, then func(alive bool)) {
 		for _, fn := range done {
 			fn(alive)
 		}
-		a.draw()
+		a.draw(traceevent.WhyLive)
 	}()
 }
 
@@ -169,7 +169,7 @@ func (a *App) setShellAlive(key string, alive bool) {
 	cur, ok := a.shellAlive[key]
 	a.shellAlive[key] = alive
 	if !ok || cur != alive {
-		a.draw()
+		a.draw(traceevent.WhyLive)
 	}
 }
 
@@ -430,7 +430,7 @@ func (a *App) openShellStream(p *pane.Pane, tileID, key string) {
 	// Shown, its pane's terminal is the keyboard's owner if the pane is still
 	// focused; the draw applies it.
 	a.syncShellOverlayPosition()
-	a.draw()
+	a.draw(traceevent.WhyLive)
 }
 
 // attachShellRenderer gives the terminal the WebGL addon, falling back to
@@ -514,7 +514,7 @@ func (a *App) moveShellStream(fromID string, to *pane.Pane) {
 	a.emit(traceevent.ShellMove(fromID, to.ID, conn.tileID))
 	shellConsole("move pane=%s→%s tile=%s", fromID, to.ID, conn.tileID)
 	a.syncShellOverlayPosition()
-	a.draw()
+	a.draw(traceevent.WhyLive)
 }
 
 func (conn *shellStreamConn) placeIn(p *pane.Pane) {
@@ -572,7 +572,7 @@ func (a *App) onShellExit(e shellstream.Exit) {
 	a.parkShellOverlay(conn)
 	conn.closed = true
 	a.releaseShellStream(conn.paneID, conn)
-	a.draw()
+	a.draw(traceevent.WhyLive)
 }
 
 // rejoinShells re-engages every pane whose shell dropped: the node is back when
@@ -651,7 +651,7 @@ func (a *App) freezeShellPaneByIntent(p *pane.Pane) {
 	a.postFrozen(t, true, func() {
 		// A freeze still owed is the outbox's business.
 		a.closeShellStream(p.ID, true)
-		a.draw()
+		a.draw(traceevent.WhyLive)
 	})
 }
 
