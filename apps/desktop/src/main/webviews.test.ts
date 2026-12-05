@@ -371,14 +371,26 @@ test('a move into a hidden pane parks the view at the size it had, and one with 
   assert.deepEqual(view.bounds, BOUNDS, 'the next show put it back where it was');
 });
 
-test('a park still taking its preview for the old pane does not park the view it moved', async () => {
+// A gesture's preview draws where the view sat, so a capture that answers late
+// (Joe, 2026-12-04) must not hold the view over it.
+test('a park moves the view off screen at once and still sends the frame it asked for while on screen', async () => {
   const r = rig();
   await r.reg.place('p1', 'u1/9', SLACK, BOUNDS);
   const view = r.views[0];
-  r.reg.setHidden('p1', true); // waits on its preview before it parks
-  r.reg.move('p1', 'w1:p1', BOUNDS, false);
+  const wc = view.webContents!;
+  let answer: (v: unknown) => void = () => {};
+  let askedAt: unknown;
+  wc.capturePage = () => {
+    askedAt = { ...view.bounds };
+    return new Promise((resolve) => (answer = resolve));
+  };
+  r.reg.setHidden('p1', true);
+  assert.deepEqual(askedAt, BOUNDS, 'the frame was asked for after the view left the pane');
+  assert.ok(view.bounds.x < -1000, 'the park waited on its frame');
+  answer({ isEmpty: () => false, toJPEG: () => Buffer.from('jpeg') });
   await settle();
-  assert.deepEqual(view.bounds, BOUNDS, 'the stale park moved the view off screen');
+  await settle();
+  assert.deepEqual(r.frames.map((f) => [f.paneId, f.tileId]), [['p1', 'u1/9']], 'the park sent no frame');
 });
 
 const applied = (r: Rig) => kinds(r, 'keyboard').map((ev) => ({ view: ev.kv?.view, cause: ev.msg, took: ev.kv?.took }));

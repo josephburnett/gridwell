@@ -236,35 +236,34 @@ app.whenReady().then(async () => {
   await registry.remove('pane1h');
   console.log('hidden place ok: parked at PARK_COORD, un-parked to its bounds');
 
-  // ── a park takes the pane's preview before it goes ─────────────────────────
-  // A parked pane draws the tile's cached preview, and a parked view has nothing
-  // to capture, so the view stays up until one frame is taken and sent.
+  // ── a park moves the view off at once and still sends its preview ─────────
+  // A parked pane draws the tile's cached preview, so a park asks for the frame
+  // the view shows; a gesture draws where the view sat, so the view does not
+  // wait on it, and the capture of a parked view still answers.
   const parkFrames: FrameEvent[] = [];
   const regPark = new WebviewRegistry(win, rootView.webContents, { onFrame: (ev) => parkFrames.push(ev) });
   const parkAt = { x: 10, y: 20, width: 300, height: 200 };
   await regPark.place('paneP', 'u1/50', DATA_URL, parkAt);
   await waitForFirstFrame(regPark, 'paneP', 'park scenario');
   regPark.setHidden('paneP', true);
-  if (regPark.viewBoundsFor('paneP')?.x === PARK_COORD) fail('the view parked before its preview was taken');
+  if (regPark.viewBoundsFor('paneP')?.x !== PARK_COORD) fail('the park waited on its preview');
   const parkDeadline = Date.now() + FRAME_BUDGET_MS;
-  while (regPark.viewBoundsFor('paneP')?.x !== PARK_COORD && Date.now() < parkDeadline) {
+  while (parkFrames.length === 0 && Date.now() < parkDeadline) {
     await new Promise((r) => setTimeout(r, 20));
   }
-  if (regPark.viewBoundsFor('paneP')?.x !== PARK_COORD) fail('the view never parked after its preview was taken');
   if (parkFrames.length !== 1 || parkFrames[0].tileId !== 'u1/50' || !parkFrames[0].jpegBase64.startsWith('/9j/')) {
     fail(`a park sent ${parkFrames.length} frames, want one JPEG for u1/50`);
   }
-  // A show that lands while the preview is being taken wins: the view stays up.
+  // A show puts it back where it was, whatever the capture is doing.
   regPark.setHidden('paneP', false);
   regPark.setHidden('paneP', true);
   regPark.setHidden('paneP', false);
-  await new Promise((r) => setTimeout(r, 1000));
-  const overtaken = regPark.viewBoundsFor('paneP');
-  if (overtaken?.x !== parkAt.x || overtaken?.y !== parkAt.y) {
-    fail(`a park overtaken by a show still moved the view to (${overtaken?.x},${overtaken?.y})`);
+  const reshown = regPark.viewBoundsFor('paneP');
+  if (reshown?.x !== parkAt.x || reshown?.y !== parkAt.y) {
+    fail(`a show after a park left the view at (${reshown?.x},${reshown?.y})`);
   }
   await regPark.remove('paneP');
-  console.log('park ok: the preview is taken first, and a show overtakes the park');
+  console.log('park ok: the view leaves at once and its preview is sent');
 
   // ── a page that closes itself ends its view, and says so once ─────────
   // A sign-in flow's last page calls window.close(), which destroys the

@@ -639,7 +639,8 @@ whole grid, scrolled into view or not; only those refresh the preview, at
 `cadence.ShellMirrorMs`. A url view is captured by main's `MirrorPump`, which
 the renderer hands that set (`setMirrored`); a shell is snapshotted on its own
 repaints. A lone live surface costs nothing. Its own pane reads the preview only
-while the surface is parked, so a park takes one capture first.
+while the surface is parked, so a park asks for one capture as it goes and
+does not wait for it, since the gesture that parked it draws where it sat.
 
 ## The desktop
 

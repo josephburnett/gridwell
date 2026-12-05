@@ -84,9 +84,6 @@ interface Entry extends Guarded {
   // userZoom is the tile's persisted content zoom; 0 means 1.0.
   userZoom: number;
   captureStreak: StreakState;
-  // Bumped by every show, hide and move, so a park still waiting on its frame
-  // can tell it was overtaken.
-  parkGen: number;
 }
 
 // How a view ended outside remove(). close is whether its webContents is still
@@ -275,7 +272,7 @@ export class WebviewRegistry {
     });
     // hidden starts from the renderer's verdict for this draw, which keeps a
     // view placed under an open menu off the canvas overlay.
-    const e: Entry = { view, paneId, tileId, url, gen, bounds: rounded, hidden, navigating: false, userZoom: contentZoom, presses: 0, focusSettle: null, captureStreak: FRESH, parkGen: 0 };
+    const e: Entry = { view, paneId, tileId, url, gen, bounds: rounded, hidden, navigating: false, userZoom: contentZoom, presses: 0, focusSettle: null, captureStreak: FRESH };
     // Nothing Chromium would open as a window or tab spawns a BrowserWindow.
     view.webContents.setWindowOpenHandler(({ url: target }) => {
       const below = webUrl(target);
@@ -406,26 +403,18 @@ export class WebviewRegistry {
 
   // Parking rather than destroying is what lets a canvas overlay paint where
   // the native view sits. syncURLViews calls this every draw.
-  // A park is the one moment the pane reads its own preview, and a parked view
-  // has nothing to capture, so the view stays up until the preview is taken.
+  // A park is the one moment the pane reads its own preview, so it asks for
+  // the frame the view shows and moves it off at once: the gesture that parked
+  // it draws under it, and the copy of a parked view still answers.
   setHidden(paneId: string, hidden: boolean): void {
     const e = this.entries.get(paneId);
     if (!e || e.hidden === hidden) return;
     // Before the flip, because capture reads hidden before its first await.
-    const capture = hidden ? this.mirror(paneId) : null;
+    if (hidden) void this.mirror(paneId);
     e.hidden = hidden;
     this.trace(viewShown(paneId, e.tileId, hidden));
     this.applyKeyboard(hidden ? 'park' : 'unpark');
-    const gen = ++e.parkGen;
-    if (!capture) {
-      e.view.setBounds(e.bounds);
-      return;
-    }
-    void capture.then(() => {
-      if (this.entries.get(e.paneId) === e && e.parkGen === gen) {
-        e.view.setBounds(parkedBounds(e.bounds.width, e.bounds.height));
-      }
-    });
+    e.view.setBounds(hidden ? parkedBounds(e.bounds.width, e.bounds.height) : e.bounds);
   }
 
   // move hands the view on fromPaneId to toPaneId with its page: the entry is
@@ -437,11 +426,10 @@ export class WebviewRegistry {
     const e = this.entries.get(fromPaneId);
     if (!e) throw new Error(`pane ${fromPaneId}: no live view to move`);
     if (toPaneId !== fromPaneId) void this.displace(toPaneId, e.tileId);
-    // The settle and a park waiting on its preview were armed for the old pane.
+    // The settle was armed for the old pane.
     this.take(e);
     e.paneId = toPaneId;
     this.entries.set(toPaneId, e);
-    e.parkGen++;
     if (bounds) e.bounds = roundBounds(bounds);
     e.hidden = hidden;
     e.view.setBounds(hidden ? parkedBounds(e.bounds.width, e.bounds.height) : e.bounds);
