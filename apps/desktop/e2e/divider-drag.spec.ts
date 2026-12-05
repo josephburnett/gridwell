@@ -84,7 +84,7 @@ test('a fast divider drag INTO a text pane keeps tracking and releases', async (
   // The release over the overlay must disarm the resize, or it stays armed
   // until a stray canvas click and the drag sticks to the cursor.
   expect(
-    await window.evaluate(() => (window as any).__gridwellTest.leftResizeArmed()),
+    await window.evaluate(() => (window as any).__gridwellTest.idleDetail().leftResize),
     'the release over the overlay ends the gesture',
   ).toBe(false);
 });

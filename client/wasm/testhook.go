@@ -205,10 +205,6 @@ func (a *App) installTestHook() {
 			return len(held)
 		}),
 		"zoomKeyRelays": js.FuncOf(func(js.Value, []js.Value) any { return a.e2e.zoomKeyRelays }),
-		// Whether a left border-drag resize is armed, polled instead of
-		// sleeping between the forwarded press and the canvas half of the
-		// drag. Arming is also what parks the live view.
-		"leftResizeArmed": js.FuncOf(func(js.Value, []js.Value) any { return a.leftResize != nil }),
 		// How many dividers the press grabbed: 1 on a divider's length, 2 at
 		// a corner.
 		"leftResizeAxes": js.FuncOf(func(js.Value, []js.Value) any {

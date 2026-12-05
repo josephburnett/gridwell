@@ -160,7 +160,7 @@ test('a left-drag of the divider beside a live url view draws the boundary at th
   const to = { x: gx - 248, y };
   const divider = async (): Promise<Pt | null> => {
     const ps = (await gw.panes()).filter((q) => q.id === urlPaneId);
-    const armed = await window.evaluate(() => (window as any).__gridwellTest.leftResizeArmed());
+    const armed = await window.evaluate(() => (window as any).__gridwellTest.idleDetail().leftResize);
     return armed && ps.length ? { x: Math.round(ps[0].x + ps[0].w), y } : null;
   };
   // Dashes of 4: eight rows hold at least one painted pixel of the line.

@@ -135,7 +135,7 @@ test('a divider resize whose release is never seen lands where the release is le
         canvas.dispatchEvent(new MouseEvent(type, { clientX: cx, clientY: y, buttons, button: 0, bubbles: true }));
       fire('mousedown', x - 2, 1);
       fire('mousemove', x + 40, 1);
-      const resizing = t.leftResizeArmed();
+      const resizing = t.idleDetail().leftResize;
       fire('mousemove', x + 120, 0);
       return resizing;
     },

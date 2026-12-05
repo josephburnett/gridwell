@@ -59,7 +59,7 @@ test('a forwarded left press in the grab band arms the divider resize', async ({
 
   // Arming the resize is also what parks the view.
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.leftResizeArmed()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.idleDetail().leftResize), {
       timeout: 5_000,
     })
     .toBe(true);

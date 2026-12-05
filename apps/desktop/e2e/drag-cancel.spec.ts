@@ -350,7 +350,7 @@ test('Esc reaches a drag forwarded from a live view that holds keyboard focus', 
     { paneId: urlPaneId, x: gx - 8, y: gy },
   );
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.leftResizeArmed()), { timeout: 5_000 })
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.idleDetail().leftResize), { timeout: 5_000 })
     .toBe(true);
   await window.evaluate(
     ([tx, ty]: number[]) => {
@@ -385,7 +385,7 @@ test('Esc reaches a drag forwarded from a live view that holds keyboard focus', 
   }
   expect(acked, 'Esc in the parked view reached main').toBe(true);
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.leftResizeArmed()), { timeout: 5_000 })
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.idleDetail().leftResize), { timeout: 5_000 })
     .toBe(false);
   await window.evaluate(
     ([tx, ty]: number[]) => {
