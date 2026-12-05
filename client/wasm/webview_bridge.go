@@ -208,41 +208,33 @@ func (a *App) bridgeSetZoom(paneID string, zoom float64) {
 	a.bridgeVerb("setZoom", map[string]any{"paneId": paneID, "zoom": zoom}, nil, nil)
 }
 
-// bridgeRemove tears the view down and hands onFreeze the final capture, url
-// and title. A missing bridge or failed capture yields empty values.
-func (a *App) bridgeRemove(paneID string, onFreeze func(jpeg []byte, url, title, history string)) {
-	ok := a.bridgeVerb("removeWebview", map[string]any{"paneId": paneID}, func(res js.Value) {
-		jpeg, ok := decodeBase64(res.Get("jpegBase64"))
-		if !ok {
-			// The tile keeps the preview it had, and the user is told why the
-			// page they just left is not on it.
-			a.reportErr(errsurface.Error, "electron:webview", "the final capture of "+paneID+" was unreadable — the tile keeps its old preview")
-		}
-		onFreeze(jpeg, jsString(res.Get("url")),
-			jsString(res.Get("title")), jsString(res.Get("history")))
-	}, func() {
-		// A refused teardown still releases the caller's closure, which holds
-		// the only copy of the freeze. An empty freeze is skipped, so nothing
-		// overwrites a good preview.
-		onFreeze(nil, "", "", "")
-	})
-	if !ok {
-		onFreeze(nil, "", "", "")
+// bridgeCapture asks main for the page on paneID, its frame, address, title
+// and trail, tearing the view down when remove holds and keeping it live
+// otherwise. got runs once, with nothing when main has no view or refuses, so
+// an empty capture overwrites no good preview.
+func (a *App) bridgeCapture(paneID string, remove bool, got func(jpeg []byte, url, title, history string)) {
+	unreadable := "the capture of " + paneID + " for its copy was unreadable — the copy keeps the tile's old preview"
+	if remove {
+		unreadable = "the final capture of " + paneID + " was unreadable — the tile keeps its old preview"
 	}
-}
-
-// bridgeSnapshot is bridgeRemove's answer with the view kept live. got runs
-// once, with nothing when main has no view or refuses.
-func (a *App) bridgeSnapshot(paneID string, got func(jpeg []byte, url, title, history string)) {
-	ok := a.bridgeVerb("snapshotWebview", map[string]any{"paneId": paneID}, func(res js.Value) {
+	args := map[string]any{"paneId": paneID}
+	onOK := func(res js.Value) {
 		jpeg, ok := decodeBase64(res.Get("jpegBase64"))
 		if !ok {
-			a.reportErr(errsurface.Error, "electron:webview", "the capture of "+paneID+" for its copy was unreadable — the copy keeps the tile's old preview")
+			a.reportErr(errsurface.Error, "electron:webview", unreadable)
 		}
 		got(jpeg, jsString(res.Get("url")), jsString(res.Get("title")), jsString(res.Get("history")))
-	}, func() { got(nil, "", "", "") })
+	}
+	onFail := func() { got(nil, "", "", "") }
+	// Each verb is spelled whole for webview-vocabulary.test.ts.
+	ok := false
+	if remove {
+		ok = a.bridgeVerb("removeWebview", args, onOK, onFail)
+	} else {
+		ok = a.bridgeVerb("snapshotWebview", args, onOK, onFail)
+	}
 	if !ok {
-		got(nil, "", "", "")
+		onFail()
 	}
 }
 

@@ -207,29 +207,28 @@ func (a *App) closeURLStream(paneID string, freeze bool) {
 	a.emit(traceevent.URLClose(paneID, v.tileID, freeze))
 	urlConsole("close pane=%s tile=%s", paneID, v.tileID)
 	// The row's delete, when the close ends an ephemeral visit, follows the
-	// writes the bridge's reply posts (see deleteEphemeralTile).
+	// writes the capture posts (see deleteEphemeralTile).
+	a.keepURLState(v, true, freeze)
+}
+
+// snapshotURLView writes the page v shows as its row's, the view kept live:
+// a copy of the row waits for those writes (postCopy).
+func (a *App) snapshotURLView(v *urlView) { a.keepURLState(v, false, true) }
+
+// keepURLState asks main for the page v shows, tearing the view down when
+// remove holds, and writes what it tells on the row's chain, holding the
+// chain until those writes are on it: when keep is true, the landed address
+// as content and the frame, title and trail as captures (urlview.Writeback);
+// the frame is shown either way.
+func (a *App) keepURLState(v *urlView, remove, keep bool) {
 	release := a.persist.contentSaves.Hold(v.tileID)
-	a.bridgeRemove(paneID, func(jpeg []byte, url, title, history string) {
+	a.bridgeCapture(v.paneID, remove, func(jpeg []byte, url, title, history string) {
 		defer release()
-		a.keepURLState(v, freeze, jpeg, url, title, history)
+		a.writeURLState(v, keep, jpeg, url, title, history)
 	})
 }
 
-// snapshotURLView writes the page v shows as its row's, the view kept live,
-// and releases the hold on the row's chain once those writes are on it: a
-// copy of the row waits for them (postCopy).
-func (a *App) snapshotURLView(v *urlView) {
-	release := a.persist.contentSaves.Hold(v.tileID)
-	a.bridgeSnapshot(v.paneID, func(jpeg []byte, url, title, history string) {
-		defer release()
-		a.keepURLState(v, true, jpeg, url, title, history)
-	})
-}
-
-// keepURLState is what a view's page tells its row, on its chain: when keep
-// is true, the landed address as content and the frame, title and trail as
-// captures (urlview.Writeback); the frame is shown either way.
-func (a *App) keepURLState(v *urlView, keep bool, jpeg []byte, url, title, history string) {
+func (a *App) writeURLState(v *urlView, keep bool, jpeg []byte, url, title, history string) {
 	tileID := v.tileID
 	if keep {
 		a.noteLandedAddress(v, url)
