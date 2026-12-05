@@ -116,6 +116,11 @@ func (m *Machine) mint(c cont) Token {
 	return m.next
 }
 
+// await is the EffAwait that resumes c with r's answer.
+func (m *Machine) await(c cont, r Request) Effect {
+	return Effect{Kind: EffAwait, Token: m.mint(c), Request: r}
+}
+
 func (m *Machine) take(tok Token) (cont, bool) {
 	c, ok := m.conts[tok]
 	if ok {

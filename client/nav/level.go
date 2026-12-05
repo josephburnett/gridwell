@@ -105,10 +105,9 @@ func (m *Machine) bootLevel(tileID string, pl *planner) {
 
 // awaitLevelTile reads the level's row when the cache cannot vouch for it.
 func (m *Machine) awaitLevelTile(ld *levelData, pl *planner) {
-	tok := m.mint(cont{Guard: Guard{Kind: GuardAlways}, Step: stepLevelTile,
-		Barrier: ld.Barrier, PaneID: ld.PaneID, Level: ld})
-	pl.add(Effect{Kind: EffAwait, Token: tok,
-		Request: Request{Kind: RequestGetTile, ID: ld.TileID}})
+	pl.add(m.await(cont{Guard: Guard{Kind: GuardAlways}, Step: stepLevelTile,
+		Barrier: ld.Barrier, PaneID: ld.PaneID, Level: ld},
+		Request{Kind: RequestGetTile, ID: ld.TileID}))
 }
 
 func (m *Machine) levelTile(c cont, r Result, pl *planner) Plan {
@@ -144,10 +143,9 @@ func (m *Machine) levelRow(ld *levelData, t *gridwellv1.Tile, pl *planner) Plan 
 		}
 		return m.levelReady(ld, pl)
 	}
-	tok := m.mint(cont{Guard: Guard{Kind: GuardAlways}, Step: stepLevelBody,
-		Barrier: ld.Barrier, PaneID: ld.PaneID, Level: ld})
-	pl.add(Effect{Kind: EffAwait, Token: tok,
-		Request: Request{Kind: RequestReadLayout, ID: ld.TileID}})
+	pl.add(m.await(cont{Guard: Guard{Kind: GuardAlways}, Step: stepLevelBody,
+		Barrier: ld.Barrier, PaneID: ld.PaneID, Level: ld},
+		Request{Kind: RequestReadLayout, ID: ld.TileID}))
 	return pl.plan()
 }
 
@@ -276,10 +274,8 @@ func (m *Machine) reconcileLevel(g Gesture, w World) Plan {
 		return pl.plan()
 	}
 	// Key carries the open level's pane-id prefix.
-	tok := m.mint(cont{Guard: guard, Step: stepReconcileLevel, TileID: g.TileID,
-		Key: levelIDPrefix(w.LevelDepth)})
-	pl.add(Effect{Kind: EffAwait, Token: tok,
-		Request: Request{Kind: RequestReadLayout, ID: g.TileID}})
+	pl.add(m.await(cont{Guard: guard, Step: stepReconcileLevel, TileID: g.TileID,
+		Key: levelIDPrefix(w.LevelDepth)}, Request{Kind: RequestReadLayout, ID: g.TileID}))
 	return pl.plan()
 }
 
@@ -418,14 +414,12 @@ func (m *Machine) recentreLevelLanding(g Gesture, w World, pl *planner) {
 	if !ok {
 		return
 	}
-	tok := m.mint(cont{
+	pl.add(m.await(cont{
 		Guard:  Guard{Kind: GuardPaneUntouched, PaneID: p.ID, Anchor: p.Stack.Anchor()},
 		Step:   stepLevelRecentre,
 		PaneID: p.ID,
 		TileID: g.TileID,
-	})
-	pl.add(Effect{Kind: EffAwait, Token: tok,
-		Request: Request{Kind: RequestGetTile, ID: g.TileID}})
+	}, Request{Kind: RequestGetTile, ID: g.TileID}))
 }
 
 func (m *Machine) levelRecentre(c cont, r Result, w World, pl *planner) {

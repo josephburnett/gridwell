@@ -137,13 +137,12 @@ func (m *Machine) readLanding(p PaneView, gridID string, final zoomtrans.Endpoin
 		pl.landingReads(w, w.Door.Child, at)
 		return
 	}
-	tok := m.mint(cont{
+	pl.add(m.await(cont{
 		Guard:   Guard{Kind: GuardLanding, PaneID: p.ID, Anchor: gridID},
 		Step:    stepLandingReads,
 		PaneID:  p.ID,
 		Landing: at,
-	})
-	pl.add(Effect{Kind: EffAwait, Token: tok, Request: Request{Kind: RequestGetGrid, ID: gridID}})
+	}, Request{Kind: RequestGetGrid, ID: gridID}))
 }
 
 // descendContent plans one pan-and-zoom into a content tile, pushing the frame
@@ -232,14 +231,12 @@ func (m *Machine) reEngage(g Gesture, w World) Plan {
 		}
 		return pl.plan()
 	}
-	tok := m.mint(cont{
+	pl.add(m.await(cont{
 		Guard:  guard,
 		Step:   stepReEngage,
 		PaneID: g.PaneID,
 		TileID: g.TileID,
-	})
-	pl.add(Effect{Kind: EffAwait, Token: tok,
-		Request: Request{Kind: RequestGetTile, ID: g.TileID}})
+	}, Request{Kind: RequestGetTile, ID: g.TileID}))
 	return pl.plan()
 }
 
@@ -266,13 +263,11 @@ func (m *Machine) engageLeaves(w World, pl *planner) {
 // url, the history and the freeze writeback.
 func (m *Machine) followLink(g Gesture, w World) Plan {
 	var pl planner
-	tok := m.mint(cont{
+	pl.add(m.await(cont{
 		Guard:  Guard{Kind: GuardDescendedIn, PaneID: g.PaneID, TileID: g.Door.Id},
 		Step:   stepLinkTarget,
 		PaneID: g.PaneID,
-	})
-	pl.add(Effect{Kind: EffAwait, Token: tok,
-		Request: Request{Kind: RequestGetTile, ID: rpc.ContentID(g.Door)}})
+	}, Request{Kind: RequestGetTile, ID: rpc.ContentID(g.Door)}))
 	return pl.plan()
 }
 
@@ -292,16 +287,13 @@ func (m *Machine) healStale(paneID string, tile *gridwellv1.Tile, w World, pl *p
 	if p.GridID == tile.GridId {
 		return false // the path still resolves: nothing to heal
 	}
-	tok := m.mint(cont{
+	pl.add(m.await(cont{
 		Guard:  Guard{Kind: GuardDescendedIn, PaneID: paneID, TileID: tile.Id},
 		Step:   stepHealed,
 		PaneID: paneID,
 		TileID: tile.Id,
 		Tile:   tile,
-	})
-	pl.add(Effect{Kind: EffAwait, Token: tok,
-		Request: Request{Kind: RequestFind, Query: "id:" + tile.Id,
-			Scope: tile.Id, Limit: 1}})
+	}, Request{Kind: RequestFind, Query: "id:" + tile.Id, Scope: tile.Id, Limit: 1}))
 	return true
 }
 
@@ -342,15 +334,13 @@ func (m *Machine) autoLiveOnDescent(paneID string, tile, target *gridwellv1.Tile
 	if !resolved && (verdict == shellconn.AutoLiveShell || verdict == shellconn.AutoLiveProbeShell) {
 		// A link's tmux is its target's, read by the path a url link's
 		// target is, and only when a shell would open.
-		tok := m.mint(cont{
+		pl.add(m.await(cont{
 			Guard:  Guard{Kind: GuardDescendedIn, PaneID: paneID, TileID: tile.Id},
 			Step:   stepShellLinkTarget,
 			PaneID: paneID,
 			TileID: tile.Id,
 			Tile:   tile,
-		})
-		pl.add(Effect{Kind: EffAwait, Token: tok,
-			Request: Request{Kind: RequestGetTile, ID: rpc.ContentID(tile)}})
+		}, Request{Kind: RequestGetTile, ID: rpc.ContentID(tile)}))
 		return
 	}
 	switch verdict {
@@ -361,14 +351,12 @@ func (m *Machine) autoLiveOnDescent(paneID string, tile, target *gridwellv1.Tile
 		pl.add(Effect{Kind: EffOpenStream, PaneID: paneID, TileID: tile.Id,
 			Stream: StreamShell, Key: key})
 	case shellconn.AutoLiveProbeShell:
-		tok := m.mint(cont{
+		pl.add(m.await(cont{
 			Guard:  Guard{Kind: GuardDescendedIn, PaneID: paneID, TileID: tile.Id},
 			Step:   stepProbedShell,
 			PaneID: paneID,
 			TileID: tile.Id,
 			Key:    key,
-		})
-		pl.add(Effect{Kind: EffAwait, Token: tok,
-			Request: Request{Kind: RequestProbeShell, ID: rpc.ContentID(tile), Key: key}})
+		}, Request{Kind: RequestProbeShell, ID: rpc.ContentID(tile), Key: key}))
 	}
 }

@@ -167,13 +167,11 @@ func (m *Machine) restoreWalk(d *restoreData, w World, pl *planner) Plan {
 	pl.install(d.PaneID, st, &v)
 	pl.add(Effect{Kind: EffScaleContent, PaneID: d.PaneID})
 	if cached {
-		tok := m.mint(cont{
+		pl.add(m.await(cont{
 			Guard:   Guard{Kind: GuardAlways},
 			Step:    stepRestoreCursor,
 			Restore: d,
-		})
-		pl.add(Effect{Kind: EffAwait, Token: tok,
-			Request: Request{Kind: RequestReadContent, ID: leaf}})
+		}, Request{Kind: RequestReadContent, ID: leaf}))
 	}
 	pl.add(Effect{Kind: EffRefreshOverlay})
 	pl.add(Effect{Kind: EffReEngage, PaneID: d.PaneID, TileID: leaf})
@@ -212,9 +210,8 @@ func (m *Machine) awaitGrid(d *restoreData, gridID string, s step, w World, pl *
 	}
 	d.Asked[gridID] = true
 	// Not pane-keyed: forgetting the pane is a step the restore performs.
-	tok := m.mint(cont{Guard: Guard{Kind: GuardAlways}, Step: s, Restore: d})
-	pl.add(Effect{Kind: EffAwait, Token: tok,
-		Request: Request{Kind: RequestGetGrid, ID: gridID}})
+	pl.add(m.await(cont{Guard: Guard{Kind: GuardAlways}, Step: s, Restore: d},
+		Request{Kind: RequestGetGrid, ID: gridID}))
 	return true
 }
 

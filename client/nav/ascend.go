@@ -282,8 +282,8 @@ func (m *Machine) retireVisit(visit *gridwellv1.Tile, pl *planner) {
 	if visit == nil {
 		return
 	}
-	tok := m.mint(cont{Guard: Guard{Kind: GuardAlways}, Step: stepRetireVisit, Tile: visit})
-	pl.add(Effect{Kind: EffAwait, Token: tok, Request: Request{Kind: RequestFlushLayout}})
+	pl.add(m.await(cont{Guard: Guard{Kind: GuardAlways}, Step: stepRetireVisit, Tile: visit},
+		Request{Kind: RequestFlushLayout}))
 }
 
 // landOnFrame finishes an ascent on whatever frame the pane landed on, gridID
