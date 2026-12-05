@@ -1,4 +1,4 @@
-import { ipcMain, screen, BaseWindow, IpcMainEvent, IpcMainInvokeEvent, Menu, MenuItemConstructorOptions, WebContents } from 'electron';
+import { app, ipcMain, screen, BaseWindow, IpcMainEvent, IpcMainInvokeEvent, Menu, MenuItemConstructorOptions, WebContents } from 'electron';
 import {
   CH,
   EV,
@@ -25,6 +25,7 @@ import { ForwardedDrag } from './forwardeddrag';
 import { choiceMenuTemplate } from './contextmenu';
 import { WebviewRegistry } from './webviews';
 import { handOverTrace, logLine, trace } from './trace';
+import { IpcTotals, statsRecords } from './mainstats';
 import { clientExited, menuChose, menuOpened } from './viewtrace';
 import { reportCrash } from './crashlog';
 
@@ -58,16 +59,25 @@ export function registerWebviewIpc(
     if (why) logLine('error', `[gridwell] ${channel} refused: ${why}`);
     return why;
   };
+  // Every answered call is counted here, the hand-over's main/ipc records.
+  const ipc = new IpcTotals();
+  const timed = <R>(channel: string, run: () => R): R => {
+    const t = performance.now();
+    const r = run();
+    if (r instanceof Promise) return r.finally(() => ipc.add(channel, performance.now() - t)) as R;
+    ipc.add(channel, performance.now() - t);
+    return r;
+  };
   const on = <A>(channel: string, fn: (e: IpcMainEvent, a: A) => void): void => {
     ipcMain.on(channel, (e, a: A) => {
-      if (!refused(channel, 'view', e)) fn(e, a);
+      if (!refused(channel, 'view', e)) timed(channel, () => fn(e, a));
     });
   };
   const handle = <A, R>(channel: string, fn: (a: A) => R): void => {
     ipcMain.handle(channel, (e, a: A) => {
       const why = refused(channel, 'root', e);
       if (why) throw new Error(`${channel} refused: ${why}`);
-      return fn(a);
+      return timed(channel, () => fn(a));
     });
   };
 
@@ -166,7 +176,10 @@ export function registerWebviewIpc(
     });
   });
 
-  handle(CH.handOverTrace, (): Promise<string> => handOverTrace());
+  handle(CH.handOverTrace, (): Promise<string> => {
+    for (const ev of statsRecords(app.getAppMetrics(), rootWC.getOSProcessId(), registry.views(), ipc)) trace(ev);
+    return handOverTrace();
+  });
 
   // A Go exit leaves the renderer alive, so render-process-gone never fires;
   // the loader's report is the client's death.

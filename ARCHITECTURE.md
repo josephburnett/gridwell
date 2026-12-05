@@ -766,7 +766,14 @@ with each frame). A live surface's end record carries its own mirror frames
 the same way (`mirror_frames`, `mirror_ms`, `mirror_max_ms`,
 `mirror_bytes`): a shell's `shell/close` or `shell/exit`, a url view's
 `webview/destroy` or `webview/gone`, its ms from the capture asked to the
-JPEG in hand (`capture.MirrorTally`). A long task is a `perf/longtask` record each time the
+JPEG in hand (`capture.MirrorTally`). At the same hand-over Electron main
+writes, from Electron's app metrics (`mainstats.statsRecords`), one
+`main/process` record per process (msg its type; `pid`, `cpu_pct` since the
+last hand-over, `cpu_s` since start, `mem_kb`, `peak_kb`, and `panes`, the
+url views its renderer draws, `root` for the page's), one `main/views`
+(`live`, `parked`), and one `main/ipc` per channel a handler answered since
+boot (msg the channel; `count`, `ms` to the answer settled, `max_ms`),
+counted where `register.ts` registers every handler (`IpcTotals`). A long task is a `perf/longtask` record each time the
 browser's `PerformanceObserver` says a task blocked the page past 50 ms:
 `kv.ms`, and `kv.during`, the src/kind of the last record made by the time
 it ended. A browser that cannot tell records none. Every mouse press and

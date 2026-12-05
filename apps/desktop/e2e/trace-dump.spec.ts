@@ -111,6 +111,15 @@ test('Dump logs writes one file holding both halves of the trace', async ({
     lines.some((r) => r.origin === 'electron' && r.src === 'contextmenu' && r.kind === 'choose' && r.msg === 'dump'),
     `main's record of the Dump logs pick is in the dump; ${describeDump(lines)}`,
   ).toBe(true);
+  // And main's hand-over says its processes, the page's among them, its views
+  // and the IPC it answered.
+  const main = lines.filter((r) => r.origin === 'electron' && r.src === 'main' && r.kind !== 'log' && r.kind !== 'renderer-log');
+  console.log(`trace-dump main ${JSON.stringify(main.map((r) => [r.kind, r.msg, r.kv]))}`);
+  const root = main.find((r) => r.kind === 'process' && r.kv?.panes === 'root');
+  expect(Number(root?.kv?.mem_kb), `the page's process says its working set; ${JSON.stringify(main)}`).toBeGreaterThan(0);
+  expect(main.some((r) => r.kind === 'views'), 'main says its views').toBe(true);
+  expect(Number(main.find((r) => r.kind === 'ipc' && r.msg === 'gw:choiceMenu')?.kv?.count), 'main counts the menu it answered')
+    .toBeGreaterThan(0);
 
   // Every origin names its build once, at its start.
   expect(bootOrigins(lines), `boot records; ${describeDump(lines)}`).toEqual(['client', 'electron', 'node']);

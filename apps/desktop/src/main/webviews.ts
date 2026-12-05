@@ -25,6 +25,7 @@ import {
   viewPress,
 } from './viewutil';
 import { urlContextMenuTemplate } from './contextmenu';
+import type { ViewFacts } from './mainstats';
 import { capturable, captureAttempt, captureJpegBase64, describeAttempt, noFrames, tallyFrame, type MirrorTally } from './capture';
 import { decideStreak, streakNotice, FRESH, StreakState } from './capturestreak';
 import { decideApply, decideFocus, isPressInput, GuardPhase } from './focusguard';
@@ -501,6 +502,11 @@ export class WebviewRegistry {
       history: serializeHistory(nav.getAllEntries(), nav.getActiveIndex()),
       jpegBase64: await captureJpegBase64(e.view),
     };
+  }
+
+  // Every live view's renderer and whether it is parked, for main's stats.
+  views(): ViewFacts[] {
+    return [...this.entries.values()].map((e) => ({ paneId: e.paneId, pid: e.view.webContents.getOSProcessId(), hidden: e.hidden }));
   }
 
   // A frame for mirroring, or '' when there is no live view or the attempt
