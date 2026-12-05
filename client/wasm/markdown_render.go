@@ -189,10 +189,7 @@ func fontSpec(sizePx float64, family string, bold bool) string {
 	if bold {
 		weight = "bold"
 	}
-	if sizePx < 1 {
-		sizePx = 1
-	}
-	return fmt.Sprintf("normal %s %.2fpx %s", weight, sizePx, family)
+	return fmt.Sprintf("normal %s %.2fpx %s", weight, max(sizePx, 1), family)
 }
 
 // rawTextLineHeight is the line-advance multiple for raw monospace source,

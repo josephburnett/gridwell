@@ -105,10 +105,7 @@ func (m *Machine) ascendOnce(p PaneView, w World, pl *planner, animate bool) {
 		// back to where the landing frame was left.
 		cx := float64(doorTile.X) + float64(doorTile.W)/2
 		cy := float64(doorTile.Y) + float64(doorTile.H)/2
-		overtake := panebox.FitZoom(r, doorTile.W, doorTile.H, w.TextSideInset, w.CellPx)
-		if overtake > live.Zoom() {
-			overtake = live.Zoom()
-		}
+		overtake := min(panebox.FitZoom(r, doorTile.W, doorTile.H, w.TextSideInset, w.CellPx), live.Zoom())
 		if !haveSaved {
 			saved = centredAt(cx, cy)
 		}

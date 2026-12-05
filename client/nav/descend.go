@@ -155,10 +155,7 @@ func (m *Machine) descendContent(p PaneView, file *gridwellv1.Tile, w World, pl 
 	if !viewed {
 		return
 	}
-	target := panebox.FitZoom(r, file.W, file.H, w.TextSideInset, w.CellPx)
-	if target < live.Zoom() {
-		target = live.Zoom()
-	}
+	target := max(panebox.FitZoom(r, file.W, file.H, w.TextSideInset, w.CellPx), live.Zoom())
 
 	if rpc.TextDocument(file) {
 		// A source-backed body's version is always 0, so a cached entry would

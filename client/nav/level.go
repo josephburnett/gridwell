@@ -78,10 +78,7 @@ func (m *Machine) enterLevel(g Gesture, w World) Plan {
 	expand := pt.BlobId == 0
 	if !expand {
 		cx, cy := pane.Footprint{X: pt.X, Y: pt.Y, W: pt.W, H: pt.H}.Center()
-		target := panebox.FitZoom(p.Rect, pt.W, pt.H, w.TextSideInset, w.CellPx)
-		if target < live.Zoom() {
-			target = live.Zoom()
-		}
+		target := max(panebox.FitZoom(p.Rect, pt.W, pt.H, w.TextSideInset, w.CellPx), live.Zoom())
 		seg.ToCx, seg.ToCy, seg.ToZoom = cx, cy, target
 	}
 	tok := m.mint(cont{Guard: Guard{Kind: GuardAlways}, Step: stepLevelAnimated,
@@ -394,10 +391,7 @@ func (m *Machine) animateLevelReturn(g Gesture, w World, pl *planner) {
 	if !viewed {
 		return
 	}
-	overtake := panebox.FitZoom(p.Rect, t.W, t.H, w.TextSideInset, w.CellPx)
-	if overtake < live.Zoom() {
-		overtake = live.Zoom()
-	}
+	overtake := max(panebox.FitZoom(p.Rect, t.W, t.H, w.TextSideInset, w.CellPx), live.Zoom())
 	here := p.Stack.Copy()
 	pl.add(Effect{Kind: EffStartTransition, PaneID: p.ID, Segments: []transition.Segment{{
 		Place:  &here,

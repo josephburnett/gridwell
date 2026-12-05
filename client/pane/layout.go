@@ -71,12 +71,7 @@ func GutterPane(rects map[string]Rect, root, area Rect, sx, sy float64) (string,
 
 // SplitRect is the two child rectangles: A is the top or left one.
 func SplitRect(r Rect, dir Direction, ratio float64) (a, b Rect) {
-	if ratio < 0 {
-		ratio = 0
-	}
-	if ratio > 1 {
-		ratio = 1
-	}
+	ratio = min(max(ratio, 0), 1)
 	if dir == Horizontal {
 		hA := r.H * ratio
 		a = Rect{X: r.X, Y: r.Y, W: r.W, H: hA}
