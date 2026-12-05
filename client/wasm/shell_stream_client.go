@@ -68,6 +68,9 @@ type shellStreamConn struct {
 	// this terminal; see syncMirrors.
 	mirror   *debounce.Debounce
 	onRender js.Func
+	// encoded is the JPEG of the frame on the canvas, nil until it is encoded
+	// and again at every render, so a frame is encoded at most once.
+	encoded []byte
 	// shown is whether the overlay was on screen last draw, so a park snapshots
 	// the preview its pane is about to draw.
 	shown bool
@@ -416,6 +419,7 @@ func (a *App) openShellStream(p *pane.Pane, tileID, key string) {
 
 	conn.mirror = debounce.New(setTimeoutMs, nowMs, cadence.ShellMirrorMode, func() { a.mirrorShell(conn) })
 	conn.onRender = js.FuncOf(func(js.Value, []js.Value) any {
+		conn.encoded = nil
 		if slices.Contains(a.mirrors.shell, conn.paneID) {
 			conn.mirror.Arm(cadence.ShellMirrorMs)
 		}
@@ -600,12 +604,7 @@ func (a *App) mirrorShell(conn *shellStreamConn) {
 		return
 	}
 	a.see(func(e *e2e) { e.shellMirrorPasses++ })
-	perf := js.Global().Get("performance")
-	start := perf.Call("now").Float()
-	if jpeg := snapshotShellCanvas(conn.container); jpeg != nil {
-		ms := perf.Call("now").Float() - start
-		conn.work.Mirror.Add(ms, len(jpeg))
-		a.totals.ShellMirror.Add(ms, len(jpeg))
+	if jpeg := a.snapshotShell(conn); jpeg != nil {
 		a.views.urlPreview.PutWildcard(conn.tileID, jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
 	}
 }
@@ -639,7 +638,7 @@ func (a *App) closeShellStream(paneID string, freeze bool) {
 	}
 	conn.closed = true
 	a.emit(traceevent.ShellClose(paneID, conn.tileID, freeze, conn.work))
-	if jpegBytes := snapshotShellCanvas(conn.container); freeze && jpegBytes != nil {
+	if jpegBytes := a.snapshotShell(conn); freeze && jpegBytes != nil {
 		tileID := conn.tileID
 		// A wildcard: the blob id is unknown until SetShellPreview returns.
 		a.views.urlPreview.PutWildcard(tileID, jpegBytes, func() { a.scheduleDraw(traceevent.WhyMirror) })
@@ -769,6 +768,22 @@ func (a *App) syncShellOverlayPosition() {
 			conn.fitAddon.Call("fit")
 		}
 	}
+}
+
+func (a *App) snapshotShell(conn *shellStreamConn) []byte {
+	if conn.encoded != nil {
+		return conn.encoded
+	}
+	a.see(func(e *e2e) { e.shellEncodes++ })
+	perf := js.Global().Get("performance")
+	start := perf.Call("now").Float()
+	conn.encoded = snapshotShellCanvas(conn.container)
+	if conn.encoded != nil {
+		ms := perf.Call("now").Float() - start
+		conn.work.Mirror.Add(ms, len(conn.encoded))
+		a.totals.ShellMirror.Add(ms, len(conn.encoded))
+	}
+	return conn.encoded
 }
 
 func snapshotShellCanvas(container js.Value) []byte {

@@ -179,6 +179,10 @@ export class GridwellDriver {
     return this.win.evaluate(() => (window as any).__gridwellTest.shellMirrors());
   }
 
+  shellEncodes(): Promise<number> {
+    return this.win.evaluate(() => (window as any).__gridwellTest.shellEncodes());
+  }
+
   // Waits for Handshake to land.
   async sources(): Promise<SourceDescriptor[]> {
     await this.win.waitForFunction(() => (window as any).__gridwellTest.sources().length > 0, null, {

@@ -188,8 +188,15 @@ test('a live shell snapshots only at a park and while another pane shows it', as
   await window.waitForTimeout(c.shellMirrorMs * 12);
   expect(await gw.shellMirrors(), 'an idle shell was snapshotted as its cursor blinked').toBe(idle);
 
-  // Delete the tile so its tmux dies before teardown.
+  // The mirror already encoded the frame on the canvas, so the capture the
+  // close writes is that JPEG, not encoded again.
+  const leaving = await gw.shellEncodes();
   await gw.ascendViaCrumb();
   await expect.poll(async () => (await gw.focused()).textFocus).toBe('');
+  await gw.waitIdle();
+  expect(await gw.shellEncodes(), 'the close encoded a frame already encoded').toBe(leaving);
+
+  // Delete the tile so its tmux dies before teardown.
   await gw.deleteTileCell(cx, cy);
 });
+
