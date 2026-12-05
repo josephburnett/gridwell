@@ -182,6 +182,9 @@ func (a *App) installTestHook() {
 		"trace": js.FuncOf(func(js.Value, []js.Value) any {
 			return map[string]any{"cid": a.tr.CID(), "pending": a.tr.PendingCount()}
 		}),
+		// A spec's dump read through the API stands for the page's own dump,
+		// so it asks for the stats record the hand-over would write.
+		"stats":         js.FuncOf(func(js.Value, []js.Value) any { a.emit(a.stats("e2e")); return nil }),
 		"traces":        js.FuncOf(a.thTraces),
 		"shellRenderer": js.FuncOf(a.thShellRenderer),
 		"localEcho":     js.FuncOf(a.thLocalEcho),

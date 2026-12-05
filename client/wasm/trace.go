@@ -161,3 +161,24 @@ func (a *App) stats(at string) traceevent.Event {
 	}
 	return s.Record(at)
 }
+
+// observeLongTasks records each task the browser says blocked the page past
+// 50 ms; the browser tells, so no clock is added. A browser that cannot tell
+// records none.
+func (a *App) observeLongTasks() {
+	po := js.Global().Get("PerformanceObserver")
+	if !po.Truthy() || !po.Get("supportedEntryTypes").Truthy() ||
+		!po.Get("supportedEntryTypes").Call("includes", "longtask").Bool() {
+		return
+	}
+	origin := js.Global().Get("performance").Get("timeOrigin").Float()
+	po.New(js.FuncOf(func(_ js.Value, args []js.Value) any {
+		entries := args[0].Call("getEntries")
+		for i := 0; i < entries.Length(); i++ {
+			e := entries.Index(i)
+			ms := e.Get("duration").Float()
+			a.emit(a.totals.LongTask(ms, a.tr.KindAt(int64(origin+e.Get("startTime").Float()+ms))))
+		}
+		return nil
+	})).Call("observe", map[string]any{"type": "longtask"})
+}

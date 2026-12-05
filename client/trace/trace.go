@@ -98,6 +98,17 @@ type Totals struct{ Calls, Open, PeakOpen, Dropped int }
 
 func (c *Client) Totals() Totals { return c.totals }
 
+// KindAt is "src/kind" of the last record made at or before ct, the client's
+// clock in ms, empty when the ring holds none: what the page was doing then.
+func (c *Client) KindAt(ct int64) string {
+	for i := c.count - 1; i >= 0; i-- {
+		if r := c.ring[(c.first+i)%len(c.ring)]; r.CT <= ct {
+			return r.Src + "/" + r.Kind
+		}
+	}
+	return ""
+}
+
 // CID is the id this client stamps on every record it makes, so a dump says
 // which page's story a line belongs to.
 func (c *Client) CID() string { return c.cid }

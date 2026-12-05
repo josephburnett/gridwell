@@ -3,6 +3,7 @@ import { test, expect, homePassword, loginToken } from './fixtures';
 import type { GridwellDriver, PaneInfo } from './driver';
 import { createText, createTile } from './oracle';
 import { dumpNow, type TraceLine } from './trace';
+import { clientStats, LONG_TASK_FAIL_MS, longTasks } from './tracebudget';
 
 // A big grid zooms and pans at frame rate: the paint budget a trackpad's
 // bursts of wheel events and a pan drag are held to, read from the client's
@@ -133,6 +134,10 @@ async function measure(window: Page, gw: GridwellDriver, home: any, f: PaneInfo,
     // were made at once rather than on a frame (traceevent.DrawNow).
     wheelWhy: tally(inWheel),
     panWhy: tally(inPan),
+    // The whole page's, boot included: reported, not held, but for a page
+    // frozen a second.
+    longTasks: longTasks(after.lines.filter((r) => r.origin !== 'client' || r.cid === after.cid)),
+    stats: clientStats(after.lines.filter((r) => r.cid === after.cid)),
   };
   console.log(`perf-many-texts ${testInfo.title.slice(0, 12)} ${JSON.stringify(report)}`);
   await testInfo.attach('perf', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
@@ -143,6 +148,7 @@ async function measure(window: Page, gw: GridwellDriver, home: any, f: PaneInfo,
   expect(movePaints, 'a release where the pointer already is paints nothing').toBeLessThanOrEqual(PAN_STEPS);
   expect(report.panPaints - movePaints, `the pan paints only its moves and its drop: ${JSON.stringify(report.panWhy)}`)
     .toBeLessThanOrEqual(1);
+  expect(report.longTasks.maxMs, `no task blocks the page ${LONG_TASK_FAIL_MS} ms`).toBeLessThan(LONG_TASK_FAIL_MS);
   expect(report.p95, `p95 paint ms over budget: ${JSON.stringify(report)}`).toBeLessThanOrEqual(P95_BUDGET_MS);
   return before.lines;
 }

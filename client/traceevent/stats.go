@@ -29,6 +29,16 @@ func (t *Totals) Paint(f DrawAsks, ms float64) Event {
 	return f.Drawn(ms)
 }
 
+// LongTask tallies one task the browser says blocked the page past 50 ms and
+// answers its record, perf/longtask: its ms, and during, the record the page
+// had made by the time it ended (trace.Client.KindAt).
+func (t *Totals) LongTask(ms float64, during string) Event {
+	t.LongTasks++
+	t.LongTaskMs += ms
+	return Event{Src: "perf", Kind: "longtask", Msg: "a task blocked the page",
+		KV: kv("ms", strconv.FormatFloat(ms, 'f', 0, 64), "during", during)}
+}
+
 // Held is one cache's entries and the bytes they hold.
 type Held struct{ N, Bytes int }
 

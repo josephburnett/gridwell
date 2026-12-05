@@ -394,3 +394,26 @@ export function previewAnswers(lines: TraceLine[], from: number, to: number): { 
   }
   return n;
 }
+
+// LONG_TASK_FAIL_MS is the one long task a session fails on: a page frozen a
+// second. Below it a long task is reported, not held (Joe's to bound).
+export const LONG_TASK_FAIL_MS = 1_000;
+// longTasks sums the client's perf/longtask records (traceevent.Totals.LongTask):
+// how many, their total and longest ms, and what each ran during.
+export function longTasks(lines: TraceLine[]): { n: number; totalMs: number; maxMs: number; during: Record<string, number> } {
+  const out = { n: 0, totalMs: 0, maxMs: 0, during: {} as Record<string, number> };
+  for (const r of lines) {
+    if (r.origin !== 'client' || r.src !== 'perf' || r.kind !== 'longtask') continue;
+    const ms = Number(r.kv?.ms ?? 0);
+    const d = r.kv?.during ?? '';
+    out.n++;
+    out.totalMs += ms;
+    out.maxMs = Math.max(out.maxMs, ms);
+    out.during[d] = (out.during[d] ?? 0) + 1;
+  }
+  return out;
+}
+// clientStats is the kv of the client's last stats record (traceevent.Stats).
+export function clientStats(lines: TraceLine[]): Record<string, string> | undefined {
+  return lines.filter((r) => r.origin === 'client' && r.src === 'client' && r.kind === 'stats').at(-1)?.kv;
+}

@@ -745,14 +745,19 @@ paint a handler makes at once (`App.draw`) is recorded as a scheduled one
 is, with `kv.now` true, since `App.paint` is the only way to paint. At a
 dump's hand-over and as the page unloads, moments it is told of and never on
 a clock, the page writes one `stats` record (src `client`) (`traceevent.Stats`,
-`kv.at` naming the moment): the wasm module's linear bytes (`wasm_bytes`), the Go heap
+`kv.at` naming the moment, `e2e` when a spec reads a dump through the
+API): the wasm module's linear bytes (`wasm_bytes`), the Go heap
 (`heap_alloc`, `heap_sys`, `gc`, `gc_pause_ms`), each cache's entries and
 bytes as `<name>_n` and `<name>_bytes` (grids, rows, bodies, previews,
 rasters, wraps), live callbacks (`oneshots`), live url and shell views, and
 since boot the calls made, open and most open at once (`calls`,
 `calls_open`, `calls_peak`), the records dropped (`dropped`), the paints,
 their total ms and the slowest with its reason (`paints`, `paint_ms`,
-`slowest_ms`, `slowest_why`), and the long tasks. Every mouse press and
+`slowest_ms`, `slowest_why`), and the long tasks (`longtasks`,
+`longtask_ms`). A long task is a `perf/longtask` record each time the
+browser's `PerformanceObserver` says a task blocked the page past 50 ms:
+`kv.ms`, and `kv.during`, the src/kind of the last record made by the time
+it ended. A browser that cannot tell records none. Every mouse press and
 release is a `gesture/press` or `gesture/release` record naming the pane
 under the pointer and the button; a press adds the modifiers, and a
 release's verdict is the `drag/drop` record's. Esc letting go of a drag is a

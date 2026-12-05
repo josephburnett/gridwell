@@ -66,7 +66,8 @@ export async function dumpViaAPI(origin: string, token: string): Promise<TraceLi
   return readDump(path);
 }
 
-// dumpNow is dumpViaAPI once this client has posted every record it holds,
+// dumpNow is dumpViaAPI once this client has written its stats record, as the
+// page's own dump does, and posted every record it holds,
 // with the cid its own records carry.
 export async function dumpNow(
   window: any,
@@ -74,6 +75,7 @@ export async function dumpNow(
   token: string,
 ): Promise<{ cid: string; lines: TraceLine[] }> {
   const trace = () => window.evaluate(() => (window as any).__gridwellTest.trace());
+  await window.evaluate(() => (window as any).__gridwellTest.stats());
   const deadline = Date.now() + 20_000;
   while ((await trace()).pending > 0) {
     if (Date.now() > deadline) throw new Error('the client never posted its trace backlog');

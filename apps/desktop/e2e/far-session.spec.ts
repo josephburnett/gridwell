@@ -5,7 +5,7 @@ import { test, expect, homePassword, loginToken } from './fixtures';
 import type { GridwellDriver } from './driver';
 import { capturePreview, createText, createTile, getTilePreview, setURLPreview } from './oracle';
 import { dumpNow } from './trace';
-import { droppedPanes, errorNotices, eventToPaint, maxInFlight, previewAnswers, QUEUE_MS, queuedCalls, refusedCalls, repeatedReads, roundTrips } from './tracebudget';
+import { clientStats, droppedPanes, errorNotices, eventToPaint, LONG_TASK_FAIL_MS, longTasks, maxInFlight, previewAnswers, QUEUE_MS, queuedCalls, refusedCalls, repeatedReads, roundTrips } from './tracebudget';
 
 // A session of ordinary use on a far node's grids, reached through a door on
 // this node's home, run once over a direct hop and once over one that holds
@@ -355,7 +355,11 @@ for (const delay of [0, recorded.delayMs]) {
       // Reported, not held: a wait moves with the machine's speed.
       const waited = queued.filter((q) => q.verb !== 'GetTilePreview' && q.waitMs > QUEUE_MS).map((q) => [q.verb, Math.round(q.waitMs), q.inFlight]);
       const previews = previewAnswers(lines, s.revisit.from, s.revisit.to);
-      const report = { delay, ms: round(s.ms), reads: round(s.reads), firstOpenRoundTrips: trips, textSavesInFlight: saves, eventPaintMs, callsQueued, callsInFlight, waited, revisitPreviews: previews };
+      const long = longTasks(lines);
+      const st = clientStats(lines);
+      // Reported, not held, but for a page frozen a second.
+      const page = { longTasks: long, paints: st?.paints, paintMs: st?.paint_ms, slowestPaint: [st?.slowest_ms, st?.slowest_why], heapAlloc: st?.heap_alloc, wasmBytes: st?.wasm_bytes };
+      const report = { delay, ms: round(s.ms), reads: round(s.reads), firstOpenRoundTrips: trips, textSavesInFlight: saves, eventPaintMs, callsQueued, callsInFlight, waited, revisitPreviews: previews, page };
       console.log(`[far-session] ${JSON.stringify(report)}`);
       await info.attach('far-session.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
       await info.attach('dump.jsonl', { body: lines.map((l) => JSON.stringify(l)).join('\n'), contentType: 'application/jsonl' });
@@ -383,6 +387,7 @@ for (const delay of [0, recorded.delayMs]) {
       expect.soft(previews.asked, 'previews read again that the node asked the far node for').toBe(recorded.revisitPreviewTrips);
       expect.soft(previews.held, 'previews read again that the node served from what it holds').toBeGreaterThanOrEqual(s.revisit.tiles - recorded.revisitPreviewTrips);
 
+      expect.soft(long.maxMs, `no task blocks the page ${LONG_TASK_FAIL_MS} ms: ${JSON.stringify(long)}`).toBeLessThan(LONG_TASK_FAIL_MS);
       const fmt = (xs: unknown[]) => JSON.stringify(xs, null, 1);
       expect.soft(fmt(refusedCalls(lines)), 'no call refused').toBe('[]');
       expect.soft(fmt(repeatedReads(lines)), 'no read repeated with nothing between').toBe('[]');

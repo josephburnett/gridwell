@@ -706,6 +706,7 @@ func main() {
 	app.installCanvasInput()
 	app.installWebviewListeners()
 	app.installTestHook() // read-only window.__gridwellTest, only under ?e2e=1
+	app.observeLongTasks()
 
 	go app.bootstrap()
 

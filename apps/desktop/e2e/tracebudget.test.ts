@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { TraceLine } from './trace';
 import {
-  attribute, budgetVerdict, CAUSE_MS, droppedPanes, errorNotices, eventToPaint, GestureWindow, maxInFlight, queuedCalls,
+  attribute, budgetVerdict, CAUSE_MS, clientStats, longTasks, droppedPanes, errorNotices, eventToPaint, GestureWindow, maxInFlight, queuedCalls,
   refusedCalls, repeatedReads, roundTrips, unattributed,
 } from './tracebudget';
 
@@ -193,4 +193,15 @@ test('a call waits from the client sending it to the node starting it, beside ev
       ['MoveTile', 260, 3],
     ],
   );
+});
+
+test("a session's long tasks are counted, summed and named by what they ran during", () => {
+  const lines = [
+    rec('client', 'perf', 'longtask', 'a task blocked the page', 1, { ms: '60', during: 'render/draw' }),
+    rec('node', 'perf', 'longtask', 'not the page', 2, { ms: '5000' }),
+    rec('client', 'perf', 'longtask', 'a task blocked the page', 3, { ms: '120', during: 'render/draw' }),
+    rec('client', 'client', 'stats', 'what the page holds at dump', 4, { at: 'dump', paints: '3' }),
+  ];
+  assert.deepEqual(longTasks(lines), { n: 2, totalMs: 180, maxMs: 120, during: { 'render/draw': 2 } });
+  assert.equal(clientStats(lines)?.paints, '3');
 });

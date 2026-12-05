@@ -230,3 +230,20 @@ func TestEveryEmitSaysARecordIsOwed(t *testing.T) {
 		t.Errorf("%d arms for two records, want one each", owed)
 	}
 }
+
+// A long task names the last record made by the time it ended.
+func TestKindAtNamesTheLastRecordByThen(t *testing.T) {
+	c := New(4, "cid7abc")
+	if got := c.KindAt(t0.UnixMilli()); got != "" {
+		t.Errorf("an empty ring names %q", got)
+	}
+	c.Emit("nav", "push", "a", nil, t0)
+	c.Emit("render", "draw", "b", nil, t0.Add(10*time.Millisecond))
+	c.Emit("rpc", "rpc", "c", nil, t0.Add(20*time.Millisecond))
+	if got := c.KindAt(t0.Add(15 * time.Millisecond).UnixMilli()); got != "render/draw" {
+		t.Errorf("KindAt names %q, want render/draw", got)
+	}
+	if got := c.KindAt(t0.Add(-time.Millisecond).UnixMilli()); got != "" {
+		t.Errorf("before every record KindAt names %q", got)
+	}
+}

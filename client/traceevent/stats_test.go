@@ -44,3 +44,19 @@ func TestStatsRecordNamesEveryNumber(t *testing.T) {
 		}
 	}
 }
+
+// A long task is its own record and counts in the totals.
+func TestALongTaskIsRecordedAndCounted(t *testing.T) {
+	var tot Totals
+	tot.LongTask(60, "render/draw")
+	e := tot.LongTask(1200, "")
+	if e.Src != "perf" || e.Kind != "longtask" || e.KV["ms"] != "1200" {
+		t.Errorf("the record reads %+v", e)
+	}
+	if _, ok := e.KV["during"]; ok {
+		t.Error("a task with no record before it names one")
+	}
+	if tot.LongTasks != 2 || tot.LongTaskMs != 1260 {
+		t.Errorf("totals %+v, want 2 tasks of 1260 ms", tot)
+	}
+}
