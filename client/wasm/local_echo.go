@@ -55,6 +55,10 @@ func (a *App) openLocalEcho(conn *shellStreamConn) {
 	conn.echoNode = a.element("canvas", "", map[string]string{"position": "absolute", "left": "0", "top": "0",
 		"display": "none", "pointerEvents": "none", "zIndex": "6"})
 	conn.echoNode.Set("className", "gw-local-echo")
+	opaque := js.Global().Get("Object").New()
+	opaque.Set("alpha", false)
+	opaque.Set("willReadFrequently", true)
+	conn.echoInk = a.doc.Call("createElement", "canvas").Call("getContext", "2d", opaque)
 	if screen := conn.container.Call("querySelector", ".xterm-screen"); screen.Truthy() {
 		screen.Call("appendChild", conn.echoNode)
 	}
@@ -114,11 +118,14 @@ func (a *App) drawLocalEcho(conn *shellStreamConn) {
 	a.placeLocalEcho(conn)
 }
 
-// placeLocalEcho paints the guesses as xterm's renderer paints a cell, on a
-// canvas of its canvas's device pixels: the cell's background, then the
-// character in the terminal's font at its device size, its ideographic
-// baseline on the cell's bottom edge. That edge is the glyph box's because
-// the terminal's lineHeight and letterSpacing are left at 1 and 0.
+// placeLocalEcho paints the guesses as xterm's WebGL renderer paints a cell
+// into its glyph atlas: on an opaque software canvas, where Chromium may use
+// subpixel antialiasing as the host's fontconfig says and a transparent one
+// never does, the cell's background, then the character in the terminal's
+// font at its device size, its ideographic baseline on the cell's bottom
+// edge. That edge is the glyph box's because the terminal's lineHeight and
+// letterSpacing are left at 1 and 0. The inked cells are then copied onto
+// the overlay, a canvas of the terminal canvas's device pixels.
 func (a *App) placeLocalEcho(conn *shellStreamConn) {
 	cv, ov := conn.echoNode, conn.echoShown
 	line, ok := localEchoTerm{conn}.row()
@@ -145,35 +152,44 @@ func (a *App) placeLocalEcho(conn *shellStreamConn) {
 	y := float64(line-conn.term.Get("buffer").Get("active").Get("viewportY").Int()) * ch
 	opts := conn.term.Get("options")
 	size := opts.Get("fontSize").Float() * dpr
-	g := cv.Call("getContext", "2d")
-	g.Call("clearRect", 0, 0, w, h)
-	g.Set("font", opts.Get("fontWeight").String()+" "+strconv.FormatFloat(size, 'f', -1, 64)+"px "+opts.Get("fontFamily").String())
-	g.Set("textBaseline", "ideographic")
-	// The cells are cleared together and clipped, then inked: a glyph
-	// overhangs its cell, the terminal's left neighbour's into the first.
-	g.Call("save")
-	g.Call("beginPath")
+	ink := conn.echoInk
+	if c := ink.Get("canvas"); c.Get("width").Float() != w || c.Get("height").Float() != math.Ceil(ch) {
+		c.Set("width", w)
+		c.Set("height", math.Ceil(ch))
+	}
+	ink.Set("fillStyle", a.pal.Bg)
+	ink.Call("fillRect", 0, 0, w, ch)
+	ink.Set("font", opts.Get("fontWeight").String()+" "+strconv.FormatFloat(size, 'f', -1, 64)+"px "+opts.Get("fontFamily").String())
+	ink.Set("textBaseline", "ideographic")
+	// The cells are clipped, then inked: a glyph overhangs its cell, the
+	// terminal's left neighbour's into the first.
+	ink.Call("save")
+	ink.Call("beginPath")
 	first := ov.Cells[0].Col
 	for _, c := range ov.Cells {
-		g.Call("rect", float64(c.Col)*cw, y, cw, ch)
+		ink.Call("rect", float64(c.Col)*cw, 0, cw, ch)
 		first = min(first, c.Col)
 	}
-	g.Set("fillStyle", a.pal.Bg)
-	g.Call("fill")
-	g.Call("clip")
-	g.Set("fillStyle", a.pal.TextFg)
+	ink.Call("clip")
+	ink.Set("fillStyle", a.pal.TextFg)
 	if left, _ := (localEchoTerm{conn}).Cell(first - 1); first > 0 {
-		g.Call("fillText", left, float64(first-1)*cw, y+ch)
+		ink.Call("fillText", left, float64(first-1)*cw, ch)
 	}
 	for _, c := range ov.Cells {
 		x := float64(c.Col) * cw
-		g.Call("fillText", c.Text, x, y+ch)
+		ink.Call("fillText", c.Text, x, ch)
 		if c.Underline {
 			lw := max(1, math.Floor(size/15))
-			g.Call("fillRect", x, y+ch-lw, cw, lw)
+			ink.Call("fillRect", x, ch-lw, cw, lw)
 		}
 	}
-	g.Call("restore")
+	ink.Call("restore")
+	g := cv.Call("getContext", "2d")
+	g.Call("clearRect", 0, 0, w, h)
+	for _, c := range ov.Cells {
+		x := float64(c.Col) * cw
+		g.Call("drawImage", ink.Get("canvas"), x, 0, cw, ch, x, y, cw, ch)
+	}
 	if !slices.ContainsFunc(ov.Cells, func(c shellconn.LocalEchoCell) bool { return c.Col == ov.Cursor }) {
 		g.Set("fillStyle", a.pal.ShellCursor)
 		g.Call("fillRect", float64(ov.Cursor)*cw, y, cw, ch)

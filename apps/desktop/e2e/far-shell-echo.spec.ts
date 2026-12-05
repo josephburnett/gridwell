@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import type { GridwellDriver } from './driver';
@@ -13,7 +14,8 @@ import { echoOf } from './localecho';
 // nothing until the node echoes one of its keys. The same holds after a
 // click into the terminal and while another pane mirrors the shell. A key
 // once painted never goes blank again, and a guess inks exactly the pixels
-// the node's echo of it does, at two font sizes and two pixel densities.
+// the node's echo of it does, at two font sizes and two pixel densities, and
+// with subpixel text, as the CI runner's fontconfig draws it.
 
 const LINES = ['echo one two three', 'ls -d /tmp /usr', 'echo four five six'];
 const BOUND_MS = 50;
@@ -183,6 +185,7 @@ async function guessAndEcho(win: Page, ch: string): Promise<{ guess: Box; echo: 
 // sameInk types a few characters on a cleared screen, so nothing but the
 // prompt is near the row, and holds each guess to its echo.
 async function sameInk(win: Page, label: string): Promise<void> {
+  expect(await hook(win, 'shellRenderer'), 'the guess is drawn as the WebGL renderer draws').toBe('webgl');
   await win.keyboard.press('Control+L');
   await win.waitForTimeout(500);
   await win.keyboard.type('echo ');
@@ -277,5 +280,18 @@ test.describe('@far typing in a far shell at a scale of 1.5', () => {
     await openFarShell(gw);
     await typeLine(window, 'echo warm', 125);
     await sameInk(window, 'scale 1.5');
+  });
+});
+
+test.describe('@far typing in a far shell with subpixel text', () => {
+  test.use({ extraNodes: ['second'], farDelayMs: 100, fontconfig: path.join(__dirname, 'lcd-text.conf') });
+  test('a guess inks as its echo does', async ({ gw, window }) => {
+    test.setTimeout(120_000);
+    await openFarShell(gw);
+    await typeLine(window, 'echo warm', 125);
+    await sameInk(window, 'subpixel');
+    for (let i = 0; i < 3; i++) await window.keyboard.press('Control+=');
+    await window.waitForTimeout(500);
+    await sameInk(window, 'subpixel, zoomed');
   });
 });
