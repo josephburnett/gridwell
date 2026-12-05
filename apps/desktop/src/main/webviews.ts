@@ -122,6 +122,10 @@ type NewView = (opts: WebContentsViewConstructorOptions) => WebContentsView;
 // Where the registry's records go, injected so webviews.test.ts reads them.
 type Emit = (ev: TraceEvent) => void;
 
+function noFreeze(): FreezeResult {
+  return { jpegBase64: '', url: '', title: '', history: '' };
+}
+
 // WebviewRegistry owns the live url-tile WebContentsViews parented to the root
 // window, one per paneId, all on SESSION_PARTITION, and which webContents holds
 // OS focus. It knows nothing of IPC or the store: register.ts wires the
@@ -444,7 +448,7 @@ export class WebviewRegistry {
 
   async remove(paneId: string): Promise<FreezeResult> {
     const e = this.entries.get(paneId);
-    if (!e) return { jpegBase64: '', url: '', title: '', history: '' };
+    if (!e) return noFreeze();
     this.take(e);
 
     // Chromium flushes localStorage lazily, so an abrupt close() can drop a
@@ -455,23 +459,16 @@ export class WebviewRegistry {
       // The durable cookies and storage flush on quit regardless.
     }
 
-    let freeze: FreezeResult = { jpegBase64: '', url: '', title: '', history: '' };
+    // bridgeRemove in client/wasm/url_stream_client.go drops an empty freeze
+    // rather than writing back, so a good preview survives.
+    const freeze = await this.stateOf(e, 'view crashed while closing — preview not updated');
+    // Even when the capture failed: the renderer has dropped this pane, so a
+    // view left attached sits blank over what it ascended into.
     try {
-      freeze = await this.stateOf(e);
-    } catch {
-      // bridgeRemove in client/wasm/url_stream_client.go drops an empty freeze
-      // rather than writing back, so a good preview survives. The crash still
-      // surfaces, so the user knows why the tile went stale.
-      this.reportErr('view crashed while closing — preview not updated');
-    } finally {
-      // Runs even when the capture threw: the renderer has dropped this pane,
-      // so a view left attached sits blank over what it ascended into.
-      try {
-        this.win.contentView.removeChildView(e.view);
-        e.view.webContents.close();
-      } catch (err) {
-        this.reportErr('failed to detach live view — ascend may leave a blank overlay: ' + String(err));
-      }
+      this.win.contentView.removeChildView(e.view);
+      e.view.webContents.close();
+    } catch (err) {
+      this.reportErr('failed to detach live view — ascend may leave a blank overlay: ' + String(err));
     }
     this.trace(viewDestroyed(paneId, e.tileId, freeze.url, freeze.jpegBase64, e.mirrored));
     this.applyKeyboard('remove');
@@ -482,26 +479,25 @@ export class WebviewRegistry {
   // of the page as it is now. Empty when the pane holds no view or it crashed.
   async snapshot(paneId: string): Promise<FreezeResult> {
     const e = this.entries.get(paneId);
-    if (e) {
-      try {
-        return await this.stateOf(e);
-      } catch {
-        this.reportErr(`pane ${paneId}: view crashed while it was copied — the copy keeps the tile's old preview`);
-      }
-    }
-    return { jpegBase64: '', url: '', title: '', history: '' };
+    return e ? this.stateOf(e, `pane ${paneId}: view crashed while it was copied — the copy keeps the tile's old preview`) : noFreeze();
   }
 
-  // Throws when the view is gone.
-  private async stateOf(e: Entry): Promise<FreezeResult> {
-    const wc = e.view.webContents;
-    const nav = wc.navigationHistory;
-    return {
-      url: wc.getURL(),
-      title: wc.getTitle(),
-      history: serializeHistory(nav.getAllEntries(), nav.getActiveIndex()),
-      jpegBase64: await captureJpegBase64(e.view),
-    };
+  // The view's page, or empty with crashed surfaced, so the user knows why the
+  // tile went stale, when the view is gone.
+  private async stateOf(e: Entry, crashed: string): Promise<FreezeResult> {
+    try {
+      const wc = e.view.webContents;
+      const nav = wc.navigationHistory;
+      return {
+        url: wc.getURL(),
+        title: wc.getTitle(),
+        history: serializeHistory(nav.getAllEntries(), nav.getActiveIndex()),
+        jpegBase64: await captureJpegBase64(e.view),
+      };
+    } catch {
+      this.reportErr(crashed);
+      return noFreeze();
+    }
   }
 
   // Every live view's renderer and whether it is parked, for main's stats.
