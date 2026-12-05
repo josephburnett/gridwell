@@ -65,10 +65,6 @@ func (b viewBounds) toJS() js.Value {
 // verb goes through here because every one can reject, and a bare g.Call
 // would drop that while the wasm went on believing the pane is live. onFail
 // runs after the notice, for a caller that must undo its own optimism.
-//
-// The two-argument then(onFulfilled, onRejected) is what makes exactly one arm
-// fire; chained .then(a).catch(b) would run the catch arm after a throw in
-// the fulfilled one, releasing twice.
 func (a *App) bridgeCall(g js.Value, method string, args js.Value, onOK func(js.Value), onFail func()) {
 	promise := g.Call(method, args)
 	if promise.Type() != js.TypeObject || promise.Get("then").Type() != js.TypeFunction {
@@ -78,17 +74,34 @@ func (a *App) bridgeCall(g js.Value, method string, args js.Value, onOK func(js.
 		}
 		return
 	}
+	settle(promise, func(res js.Value) {
+		if onOK != nil {
+			onOK(res)
+		}
+	}, func(reason string) {
+		// The same source main's own failures report under, so a native
+		// failure reads the same whichever side noticed it.
+		a.reportErr(errsurface.Error, "electron:webview", method+" failed: "+reason)
+		if onFail != nil {
+			onFail()
+		}
+	})
+}
+
+// settle runs ok with what promise resolves to, or fail with why it rejected.
+// The two-argument then(onFulfilled, onRejected) is what makes exactly one arm
+// fire; chained .then(a).catch(b) would run the catch arm after a throw in
+// the fulfilled one, releasing twice.
+func settle(promise js.Value, ok func(js.Value), fail func(reason string)) {
 	var then, catch js.Func
 	release := func() { then.Release(); catch.Release() }
 	then = js.FuncOf(func(_ js.Value, p []js.Value) any {
 		defer release()
-		if onOK != nil {
-			res := js.Undefined()
-			if len(p) > 0 {
-				res = p[0]
-			}
-			onOK(res)
+		res := js.Undefined()
+		if len(p) > 0 {
+			res = p[0]
 		}
+		ok(res)
 		return nil
 	})
 	catch = js.FuncOf(func(_ js.Value, p []js.Value) any {
@@ -97,12 +110,7 @@ func (a *App) bridgeCall(g js.Value, method string, args js.Value, onOK func(js.
 		if len(p) > 0 {
 			reason = rejectionText(p[0])
 		}
-		// The same source main's own failures report under, so a native
-		// failure reads the same whichever side noticed it.
-		a.reportErr(errsurface.Error, "electron:webview", method+" failed: "+reason)
-		if onFail != nil {
-			onFail()
-		}
+		fail(reason)
 		return nil
 	})
 	promise.Call("then", then, catch)

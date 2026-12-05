@@ -1,6 +1,7 @@
-import { test, expect } from './fixtures';
+import { test, expect, homePassword, loginToken } from './fixtures';
 import { pickFromNativeMenu } from './choicemenu';
-import { readDump } from './trace';
+import { dumpNow, readDump } from './trace';
+import { clientStats } from './tracebudget';
 
 // A live surface refreshes the tile's shared preview only while another pane
 // shows it, and once at a park, when its own pane draws the preview: pane.Mirrored
@@ -117,7 +118,7 @@ test('a live url is captured only while another pane shows it', async ({ electro
 });
 
 
-test('a live shell snapshots only at a park and while another pane shows it', async ({ gw, window }) => {
+test('a live shell snapshots only at a park and while another pane shows it', async ({ gw, home, window }) => {
   const c = await gw.cadences();
   await gw.enterSource('home');
   await gw.splitFocusedPaneVertical();
@@ -177,6 +178,36 @@ test('a live shell snapshots only at a park and while another pane shows it', as
   await window.keyboard.type('echo mirrored');
   await window.keyboard.press('Enter');
   await expect.poll(() => gw.shellMirrors(), { message: 'the repaint was mirrored' }).toBeGreaterThan(shown);
+
+  // A mirror frame's main-thread cost, from the page's stats record over a run
+  // of repaints: toBlob encodes off the main thread, so a frame costs far
+  // under a synchronous encode of the same canvas, each read after a repaint.
+  const token = await loginToken(gw.origin, homePassword(home));
+  const mirrorStats = async () => clientStats((await dumpNow(window, gw.origin, token)).lines) ?? {};
+  const st0 = await mirrorStats();
+  for (let i = 0; i < 6; i++) {
+    await window.keyboard.type(`seq 1 ${40 + i}`);
+    await window.keyboard.press('Enter');
+    await window.waitForTimeout(c.shellMirrorMs * 2);
+  }
+  const st1 = await mirrorStats();
+  const frames = Number(st1.shell_mirror_frames) - Number(st0.shell_mirror_frames);
+  const perFrame = (Number(st1.shell_mirror_ms) - Number(st0.shell_mirror_ms)) / frames;
+  const syncMs: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    await window.keyboard.type(' ');
+    await window.waitForTimeout(120);
+    syncMs.push(await window.evaluate(() => {
+      const c = Array.from(document.querySelectorAll('.xterm canvas')).find((x) => x.className === '') as HTMLCanvasElement;
+      const start = performance.now();
+      c.toDataURL('image/jpeg', 0.85);
+      return performance.now() - start;
+    }));
+  }
+  const sync = syncMs.sort((p, q) => p - q)[1];
+  console.log(`[mirror-need] shell mirror ${frames} frames, ${perFrame.toFixed(1)} ms each on the main thread, a synchronous encode ${sync.toFixed(1)} ms, ${Math.round((Number(st1.shell_mirror_bytes) - Number(st0.shell_mirror_bytes)) / frames)} bytes each`);
+  expect(frames, 'the repaints were mirrored').toBeGreaterThan(2);
+  expect(perFrame, 'a mirror frame held the main thread for an encode').toBeLessThan(sync * 0.75);
 
   // Idle, its cursor blinking in the focused pane, the shell changes nothing
   // another pane shows but the cursor, so it is not snapshotted again.

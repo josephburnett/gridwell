@@ -71,6 +71,10 @@ type shellStreamConn struct {
 	// encoded is the JPEG of the frame on the canvas, nil until it is encoded
 	// and again at every render, so a frame is encoded at most once.
 	encoded []byte
+	// frame counts renders and snaps the snapshots begun, so an encode that
+	// lands late knows whether its frame is still the canvas's and whether a
+	// newer snapshot overtook it.
+	frame, snaps int
 	// shown is whether the overlay was on screen last draw, so a park snapshots
 	// the preview its pane is about to draw.
 	shown bool
@@ -417,9 +421,10 @@ func (a *App) openShellStream(p *pane.Pane, tileID, key string) {
 	})
 	term.Call("onResize", conn.onResize)
 
-	conn.mirror = debounce.New(setTimeoutMs, nowMs, cadence.ShellMirrorMode, func() { a.mirrorShell(conn) })
+	conn.mirror = debounce.New(setTimeoutMs, nowMs, cadence.ShellMirrorMode, func() { a.mirrorShell(conn, false) })
 	conn.onRender = js.FuncOf(func(js.Value, []js.Value) any {
 		conn.encoded = nil
+		conn.frame++
 		if slices.Contains(a.mirrors.shell, conn.paneID) {
 			conn.mirror.Arm(cadence.ShellMirrorMs)
 		}
@@ -598,21 +603,78 @@ func (a *App) rejoinShells() {
 	}
 }
 
-// mirrorShell snapshots a live terminal into the tile's preview cache.
-func (a *App) mirrorShell(conn *shellStreamConn) {
+// mirrorShell snapshots a live terminal into the tile's preview cache. A
+// park's is synchronous, since its own pane draws the preview at once; a
+// repaint's is canvas.toBlob's, which encodes off the main thread.
+func (a *App) mirrorShell(conn *shellStreamConn, now bool) {
 	if conn.closed {
 		return
 	}
 	a.see(func(e *e2e) { e.shellMirrorPasses++ })
+	if conn.encoded == nil && !now {
+		a.encodeShellLater(conn)
+		return
+	}
+	conn.snaps++
 	if jpeg := a.snapshotShell(conn); jpeg != nil {
 		a.views.urlPreview.PutWildcard(conn.tileID, jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
 	}
 }
 
+// encodeShellLater mirrors the frame on the canvas through toBlob. The JPEG
+// lands unless the terminal closed or a newer snapshot began meanwhile, and
+// the stats count the main thread's share: the calls, not the encode.
+func (a *App) encodeShellLater(conn *shellStreamConn) {
+	canvas := shellContentCanvas(conn.container)
+	if !canvas.Truthy() {
+		return
+	}
+	a.see(func(e *e2e) { e.shellEncodes++ })
+	conn.snaps++
+	snap, frame := conn.snaps, conn.frame
+	perf := js.Global().Get("performance")
+	var spent float64
+	timed := func(f func()) {
+		start := perf.Call("now").Float()
+		f()
+		spent += perf.Call("now").Float() - start
+	}
+	fail := func(reason string) { a.reportErr(errsurface.Error, "shell", "shell preview encode failed: "+reason) }
+	var onBlob js.Func
+	onBlob = js.FuncOf(func(_ js.Value, args []js.Value) any {
+		onBlob.Release()
+		if len(args) == 0 || !args[0].Truthy() {
+			fail("no image")
+			return nil
+		}
+		var buf js.Value
+		timed(func() { buf = args[0].Call("arrayBuffer") })
+		settle(buf, func(ab js.Value) {
+			var jpeg []byte
+			timed(func() {
+				u8 := js.Global().Get("Uint8Array").New(ab)
+				jpeg = make([]byte, u8.Get("length").Int())
+				js.CopyBytesToGo(jpeg, u8)
+			})
+			conn.work.Mirror.Add(spent, len(jpeg))
+			a.totals.ShellMirror.Add(spent, len(jpeg))
+			if conn.closed || snap != conn.snaps {
+				return
+			}
+			if frame == conn.frame {
+				conn.encoded = jpeg
+			}
+			a.views.urlPreview.PutWildcard(conn.tileID, jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
+		}, fail)
+		return nil
+	})
+	timed(func() { canvas.Call("toBlob", onBlob, "image/jpeg", 0.85) })
+}
+
 // parkShellOverlay takes the overlay off screen, snapshotting the preview first.
 func (a *App) parkShellOverlay(conn *shellStreamConn) {
 	if conn.shown {
-		a.mirrorShell(conn)
+		a.mirrorShell(conn, true)
 	}
 	conn.shown = false
 	conn.container.Get("style").Set("display", "none")

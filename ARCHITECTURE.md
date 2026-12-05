@@ -766,7 +766,8 @@ since boot the calls made, open and most open at once (`calls`,
 their total ms and the slowest with its reason (`paints`, `paint_ms`,
 `slowest_ms`, `slowest_why`), the long tasks (`longtasks`,
 `longtask_ms`), and the mirrors' frames, ms, longest and JPEG bytes
-(`shell_mirror_*` encoded on the page, `url_mirror_*` in Electron main, told
+(`shell_mirror_*` encoded on the page, its ms the main thread's share,
+`url_mirror_*` in Electron main, told
 with each frame). A live surface's end record carries its own mirror frames
 the same way (`mirror_frames`, `mirror_ms`, `mirror_max_ms`,
 `mirror_bytes`): a shell's `shell/close` or `shell/exit`, which add the
