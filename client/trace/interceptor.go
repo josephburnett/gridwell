@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -162,10 +163,6 @@ func (t *tracedConn) Receive(msg any) error {
 
 func (t *tracedConn) CloseResponse() error {
 	err := t.StreamingClientConn.CloseResponse()
-	if t.recvErr != nil {
-		t.s.end(t.recvErr)
-	} else {
-		t.s.end(err)
-	}
+	t.s.end(cmp.Or(t.recvErr, err))
 	return err
 }
