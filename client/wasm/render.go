@@ -202,12 +202,9 @@ type primitive struct {
 // path, so pane.TileFamily draws the swatch and its ghost as a file.
 var onDisk = rpc.KeyTileID("")
 
-// primitives is the menu layout order and primitiveKinds its derived
-// order. Both fill in init, because the rows close over App methods.
-var (
-	primitives     []primitive
-	primitiveKinds []primitiveKind
-)
+// primitives is the menu layout order. It fills in init, because the rows
+// close over App methods.
+var primitives []primitive
 
 func init() {
 	primitives = []primitive{
@@ -255,10 +252,6 @@ func init() {
 			glyph:  drawFolderGlyph,
 			create: createOnDisk("CreateDirectory", "new directory", rpc.KindDoor),
 		},
-	}
-	primitiveKinds = make([]primitiveKind, len(primitives))
-	for i, pr := range primitives {
-		primitiveKinds[i] = pr.kind
 	}
 }
 
@@ -314,7 +307,7 @@ func (a *App) menuView(p *pane.Pane) ([]menuItem, menu.Shown) {
 // menuGroups is unfiltered by the fold, so menu.Show counts what the
 // node declares. The templates are this node's on every menu, a far node's
 // included: a copy into them crosses the connection as any copy does.
-func (a *App) menuGroups(p *pane.Pane) (templates, sources, primitives []menuItem) {
+func (a *App) menuGroups(p *pane.Pane) (templates, sources, prims []menuItem) {
 	if a.templates != "" {
 		templates = append(templates, menuItem{copySwatch: true})
 		if g, ok := a.c.Grid(a.templates); ok {
@@ -332,15 +325,15 @@ func (a *App) menuGroups(p *pane.Pane) (templates, sources, primitives []menuIte
 	for _, s := range sw {
 		items = append(items, menuItem{isSwatch: true, source: s.Row, grid: s.Grid})
 	}
-	prims := make([]menuItem, 0, len(primitiveKinds))
+	prims = make([]menuItem, 0, len(primitives))
 	offer := a.offerOn(a.gridIDForPane(p))
 	offer.ShellsDisabled = ctx.shellsDisabled
 	if offer.Primitives() {
-		for _, k := range primitiveKinds {
-			if pr, _ := primitiveFor(k); k == primShell && !offer.Shell() || pr.disk && !offer.Disk() {
+		for _, pr := range primitives {
+			if pr.kind == primShell && !offer.Shell() || pr.disk && !offer.Disk() {
 				continue
 			}
-			prims = append(prims, menuItem{primitive: k})
+			prims = append(prims, menuItem{primitive: pr.kind})
 		}
 	}
 	return templates, items, prims
