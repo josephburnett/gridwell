@@ -53,7 +53,7 @@ const cut = (window: Page, down = false) =>
   }, down);
 
 const shellLive = (window: Page) =>
-  window.evaluate(() => (window as any).__gridwellTest.shellRenderer() as string);
+  window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? '');
 
 const shellText = (window: Page) =>
   window.evaluate(() => (window as any).__gridwellTest.shellText() as string);

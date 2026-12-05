@@ -18,7 +18,7 @@ test('a spec ending with a live shell attached does not hang teardown', async ({
   await gw.dragCreate('shell', cx, cy);
   await gw.descendCell(cx, cy);
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''), {
       timeout: 15_000,
     })
     .toBe('webgl');

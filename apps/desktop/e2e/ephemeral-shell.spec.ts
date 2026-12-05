@@ -66,7 +66,7 @@ test('clicking the shell swatch opens an ephemeral shell; ascent sends it to the
   // unavailable, and Chromium can drop software WebGL out from under it. This
   // assertion makes that downgrade a suite failure.
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()))
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''))
     .toBe('webgl');
 
   // Typing sends the keys through xterm to the PTY.

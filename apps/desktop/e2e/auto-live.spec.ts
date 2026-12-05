@@ -22,7 +22,7 @@ test('shell descent reconnects the running tmux with its state', async ({ gw, wi
   await gw.descendCell(cx, cy);
   await expect.poll(async () => (await gw.focused()).textFocus, { timeout: 15_000 }).not.toBe('');
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''), {
       timeout: 15_000,
     })
     .not.toBe('');
@@ -40,7 +40,7 @@ test('shell descent reconnects the running tmux with its state', async ({ gw, wi
   await gw.descendCell(cx, cy);
   await expect.poll(async () => (await gw.focused()).textFocus, { timeout: 15_000 }).not.toBe('');
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''), {
       message: 'the descent alone reconnects the PTY (issue #202)',
       timeout: 15_000,
     })

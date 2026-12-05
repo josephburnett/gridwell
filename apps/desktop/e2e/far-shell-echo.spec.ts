@@ -187,7 +187,7 @@ async function guessAndEcho(win: Page, ch: string): Promise<{ guess: Box; echo: 
 // sameInk types a few characters on a cleared screen, so nothing but the
 // prompt is near the row, and holds each guess to its echo.
 async function sameInk(win: Page, label: string): Promise<void> {
-  expect(await hook(win, 'shellRenderer'), 'the guess is drawn as the WebGL renderer draws').toBe('webgl');
+  expect((await hook(win, 'shellBuffer')).renderer, 'the guess is drawn as the WebGL renderer draws').toBe('webgl');
   await win.keyboard.press('Control+L');
   await win.waitForTimeout(500);
   await win.keyboard.type('echo ');

@@ -37,7 +37,7 @@ test('workspace ephemeral shell: survives ascent, reattaches on descent, goes to
   await expect.poll(async () => (await gw.focused()).textFocus, { timeout: 15_000 }).not.toBe('');
   const shellTile = (await gw.focused()).textFocus;
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''), {
       timeout: 15_000,
     })
     .toBe('webgl');
@@ -72,7 +72,7 @@ test('workspace ephemeral shell: survives ascent, reattaches on descent, goes to
     shellTile,
   );
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''), {
       message: 'the ephemeral shell must reattach live on workspace descent',
       timeout: 15_000,
     })

@@ -57,7 +57,7 @@ test('a live tile repainting leaves no settle timer armed', async ({ gw, window 
   await gw.dragCreate('shell', icx, icy);
   await gw.descendCell(icx, icy); // the drop lands bare; the descent creates the tmux
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''), {
       timeout: 15_000,
     })
     .toBe('webgl');

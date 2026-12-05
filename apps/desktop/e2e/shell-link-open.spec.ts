@@ -24,7 +24,7 @@ test('a shell url click opens the visit below and nothing escapes', async ({
   await gw.dragCreate('shell', cx, cy);
   await gw.descendCell(cx, cy);
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''), {
       timeout: 15_000,
     })
     .toBe('webgl');
@@ -162,7 +162,7 @@ test('a shell url click is not also delivered to the terminal application', asyn
   await gw.dragCreate('shell', cx, cy);
   await gw.descendCell(cx, cy);
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''), {
       timeout: 15_000,
     })
     .toBe('webgl');
@@ -258,7 +258,7 @@ test('an OSC 8 hyperlink in a shell opens the visit below, not a browser', async
   await gw.dragCreate('shell', cx, cy);
   await gw.descendCell(cx, cy);
   await expect
-    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellRenderer()), {
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? ''), {
       timeout: 15_000,
     })
     .toBe('webgl');

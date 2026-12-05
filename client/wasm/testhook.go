@@ -186,12 +186,11 @@ func (a *App) installTestHook() {
 		}),
 		// A spec's dump read through the API stands for the page's own dump,
 		// so it asks for the stats record the hand-over would write.
-		"stats":         js.FuncOf(func(js.Value, []js.Value) any { a.emit(a.stats("e2e")); return nil }),
-		"traces":        js.FuncOf(a.thTraces),
-		"shellRenderer": js.FuncOf(a.thShellRenderer),
-		"localEcho":     js.FuncOf(a.thLocalEcho),
-		"shellRow":      js.FuncOf(a.thShellRow),
-		"shellCapture":  js.FuncOf(a.thShellCapture),
+		"stats":        js.FuncOf(func(js.Value, []js.Value) any { a.emit(a.stats("e2e")); return nil }),
+		"traces":       js.FuncOf(a.thTraces),
+		"localEcho":    js.FuncOf(a.thLocalEcho),
+		"shellRow":     js.FuncOf(a.thShellRow),
+		"shellCapture": js.FuncOf(a.thShellCapture),
 		// Mutate: holdShellOutput keeps every shell's output from its
 		// terminal, and releaseShellOutput writes what was held, in order.
 		"holdShellOutput": js.FuncOf(func(js.Value, []js.Value) any {
@@ -382,7 +381,9 @@ func (a *App) thShellText(js.Value, []js.Value) any {
 // thShellBuffer returns which of the focused terminal's two buffers is active
 // and where its cursor and scrollback stand, so a spec that cannot find its
 // text says whether the row was erased, scrolled away, or written to the
-// buffer the other one hid. null for no live shell.
+// buffer the other one hid, and its renderer, which specs assert is "webgl"
+// so a platform change cannot silently downgrade the terminal to the slower
+// DOM fallback. null for no live shell.
 func (a *App) thShellBuffer(js.Value, []js.Value) any {
 	conn := a.shellConnFor(a.tree.Focus)
 	if conn == nil || !conn.term.Truthy() {
@@ -483,16 +484,6 @@ func (a *App) thShellCapture(js.Value, []js.Value) any {
 		return nil
 	}
 	return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(jpeg)
-}
-
-// thShellRenderer returns the focused shell's renderer kind, "" for none. The
-// e2e asserts "webgl" so a platform change cannot silently downgrade the
-// terminal to the slower DOM fallback.
-func (a *App) thShellRenderer(js.Value, []js.Value) any {
-	if conn := a.shellConnFor(a.tree.Focus); conn != nil {
-		return conn.rendererKind
-	}
-	return ""
 }
 
 // thShellStandin returns the rect a pane's shell snapshot would draw at, the

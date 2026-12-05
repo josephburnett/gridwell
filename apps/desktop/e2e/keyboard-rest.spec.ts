@@ -52,7 +52,7 @@ test('a shell stream opening under an open rename leaves the input the typing', 
   await gw.descendCell(cx, cy);
   await gw.shellAttached();
   const before = { id: (await gw.focused()).textFocus };
-  const live = () => window.evaluate(() => (window as any).__gridwellTest.shellRenderer() as string);
+  const live = () => window.evaluate(() => (window as any).__gridwellTest.shellBuffer()?.renderer ?? '');
 
   await window.evaluate(() => {
     const c = (window as any).__gwCut;
