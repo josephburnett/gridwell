@@ -7,8 +7,6 @@ import { type Bounds, type ForwardedRightdown, type ScreenPoint, type ViewPress 
 // live url tile, so a login made in one holds in all. `persist:` keeps it on disk.
 export const SESSION_PARTITION = 'persist:gridwell';
 
-
-
 // 'openExternal' is Chromium handing a non-web protocol such as mailto: to the
 // OS default browser. Nothing else is denied.
 export function allowPermission(permission: string): boolean {
@@ -210,7 +208,6 @@ export const RIGHT_DRAG_TIME_MS = 200;
 // The distance in CSS px past which the time gate does not apply, so a fast
 // flick is a gesture and not a click.
 const RIGHT_DRAG_FAR_THRESHOLD = 24;
-
 
 // A press over a live url view arrives in screen coordinates, and the window's
 // content bounds are what put it in the renderer's canvas pixels, which are 1:1
