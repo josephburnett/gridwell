@@ -16,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	pb "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
+	"github.com/josephburnett/gridwell/api/gwerr"
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/urlnorm"
 	"github.com/josephburnett/gridwell/internal/local/store"
@@ -189,7 +190,7 @@ func (d *toolset) readTile(ctx context.Context, id string) (TileOut, error) {
 		// the link's dead state, not a failed read.
 		tr, err := d.rt.GetTile(ctx, &pb.GetTileRequest{TileId: rpc.ContentID(row)})
 		if err != nil {
-			if dead(err) {
+			if gwerr.IsDeadLink(err) {
 				out.Tile.Dead = true
 				return out, nil
 			}

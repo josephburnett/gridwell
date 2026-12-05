@@ -135,8 +135,6 @@ func gridOf(g *pb.Grid) Grid {
 		Selection: append([]string{}, g.GetSelection()...)}
 }
 
-func dead(err error) bool { return gwerr.IsDeadLink(err) }
-
 // refusal is a router answer as a tool error: its words over the router's
 // status, which status.FromError still reads.
 func refusal(err error) error { return worded{refusalWords(err), err} }
