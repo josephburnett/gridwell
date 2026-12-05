@@ -70,11 +70,9 @@ type rightDragState struct {
 	// rightDragTileResize-only. The moving corner starts at the tile's other
 	// diagonal corner and translates by (cursor cell - click cell), so a
 	// right-down with no movement leaves the tile unchanged.
-	pinX, pinY               int64
-	origMovingX, origMovingY int64
-	clickCellX, clickCellY   int64
-	tileNewX, tileNewY       int64
-	tileNewW, tileNewH       int64
+	resize             dragdrop.ResizeAnchors
+	tileNewX, tileNewY int64
+	tileNewW, tileNewH int64
 }
 
 // at starts rd at the press point, with the cursor there.
@@ -252,9 +250,8 @@ func (a *App) armTileGesture(p *pane.Pane, r pane.Rect, n *gridwellv1.Tile, sx, 
 		a.armRightCopy(p, r, n, sx, sy, intent)
 	} else {
 		common.kind = rightDragTileResize
-		common.pinX, common.pinY,
-			common.origMovingX, common.origMovingY,
-			common.clickCellX, common.clickCellY = tileResizeAnchors(n, ps, sx, sy)
+		cxF, cyF := ps.ScreenToCell(sx, sy)
+		common.resize = dragdrop.ResizeAnchorsFor(n.X, n.Y, n.W, n.H, cxF, cyF)
 		common.tileNewX = n.X
 		common.tileNewY = n.Y
 		common.tileNewW = n.W
@@ -273,28 +270,13 @@ func inTileCenter(n *gridwellv1.Tile, p *pane.Pane, r pane.Rect, sx, sy float64)
 	return dragdrop.InTileCenter(n.X, n.Y, n.W, n.H, cx, cy)
 }
 
-func tileResizeAnchors(n *gridwellv1.Tile, ps dragdrop.Pane, sx, sy float64) (
-	pinX, pinY, origMovingX, origMovingY, clickCellX, clickCellY int64,
-) {
-	cxF, cyF := ps.ScreenToCell(sx, sy)
-	a := dragdrop.ResizeAnchorsFor(n.X, n.Y, n.W, n.H, cxF, cyF)
-	return a.PinX, a.PinY, a.OrigMovingX, a.OrigMovingY, a.ClickCellX, a.ClickCellY
-}
-
 func tileResizeFromPin(rd *rightDragState, sx, sy float64) (int64, int64, int64, int64) {
 	ps, ok := rd.tilePane.Screen(rd.tilePaneR)
 	if !ok {
 		return rd.tileNode.X, rd.tileNode.Y, rd.tileNode.W, rd.tileNode.H
 	}
 	cxF, cyF := ps.ScreenToCell(sx, sy)
-	curCellX := int64(math.Round(cxF))
-	curCellY := int64(math.Round(cyF))
-	a := dragdrop.ResizeAnchors{
-		PinX: rd.pinX, PinY: rd.pinY,
-		OrigMovingX: rd.origMovingX, OrigMovingY: rd.origMovingY,
-		ClickCellX: rd.clickCellX, ClickCellY: rd.clickCellY,
-	}
-	return dragdrop.ResizeFromCursor(a, curCellX, curCellY)
+	return dragdrop.ResizeFromCursor(rd.resize, int64(math.Round(cxF)), int64(math.Round(cyF)))
 }
 
 func (a *App) finishRightDrag(sx, sy float64) {
