@@ -21,10 +21,10 @@ func NewPump(now time.Time) *Pump { return &Pump{last: now} }
 // node's answer, or nil when nothing is due yet. A failure acknowledges
 // nothing, so those records ride the next batch.
 func (p *Pump) Start(c *Client, now time.Time) (batch []byte, done func(kept bool)) {
-	if p.inFlight || !p.due(c.PendingCount(), now) {
+	if !p.due(c.PendingCount(), now) {
 		return nil, nil
 	}
-	return p.force(c, now)
+	return p.Force(c, now)
 }
 
 // Force posts what is pending whether or not it is due, for the dump, which
@@ -34,21 +34,6 @@ func (p *Pump) Force(c *Client, now time.Time) (batch []byte, done func(kept boo
 	if p.inFlight {
 		return nil, nil
 	}
-	return p.force(c, now)
-}
-
-// Unload is the page's last batch, sent as it dies with no answer to wait
-// for: everything pending, less what a post still out is carrying.
-func (p *Pump) Unload(c *Client) []byte {
-	if p.inFlight {
-		return c.UnsentBatch()
-	}
-	b, _ := c.PendingBatch()
-	return b
-}
-
-// force takes the batch with no due check of its own.
-func (p *Pump) force(c *Client, now time.Time) ([]byte, func(bool)) {
 	b, ack := c.PendingBatch()
 	if len(b) == 0 {
 		return nil, nil
@@ -62,6 +47,16 @@ func (p *Pump) force(c *Client, now time.Time) ([]byte, func(bool)) {
 			ack()
 		}
 	}
+}
+
+// Unload is the page's last batch, sent as it dies with no answer to wait
+// for: everything pending, less what a post still out is carrying.
+func (p *Pump) Unload(c *Client) []byte {
+	if p.inFlight {
+		return c.UnsentBatch()
+	}
+	b, _ := c.PendingBatch()
+	return b
 }
 
 // Wait is how long until a post is due, or false when none is owed or one is
