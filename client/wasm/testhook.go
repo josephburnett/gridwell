@@ -44,12 +44,12 @@ type e2e struct {
 	crumbsSelected []string
 	// ghostPainted is each ghost tile the last draw painted, in screen px.
 	ghostPainted []any
-	// oneShotsArmed and oneShotsLive are the evidence that no js.Func
+	// oneShotsArmed against oneShotsLive is the evidence that no js.Func
 	// outlives its call; drawsArmed separates draws, whose count is the
 	// host's to decide.
-	oneShotsArmed, oneShotsLive, drawsArmed int
-	persistPosts                            map[string]int
-	framingFlushes                          int
+	oneShotsArmed, drawsArmed int
+	persistPosts              map[string]int
+	framingFlushes            int
 	// localEchoDraws is how many times a local echo overlay was drawn with a
 	// guess in it.
 	localEchoDraws int
@@ -247,7 +247,7 @@ func (a *App) installTestHook() {
 		// animation arms one per draw, so "armed grew and live came back to
 		// zero" is the assertion; see oneShot.
 		"oneShots": js.FuncOf(func(js.Value, []js.Value) any {
-			return map[string]any{"armed": a.e2e.oneShotsArmed, "live": a.e2e.oneShotsLive, "draws": a.e2e.drawsArmed}
+			return map[string]any{"armed": a.e2e.oneShotsArmed, "live": oneShotsLive, "draws": a.e2e.drawsArmed}
 		}),
 		// The two layout persisters' settle windows, pending or not. A live
 		// mirror arms timers of its own, so oneShots cannot single them out.

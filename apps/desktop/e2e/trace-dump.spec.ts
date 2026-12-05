@@ -93,6 +93,13 @@ test('Dump logs writes one file holding both halves of the trace', async ({
   expect(mine.some((r) => r.src === 'render' && r.kind === 'schedule'), 'no draw is recorded twice')
     .toBe(false);
 
+  // The dump's hand-over carries what the page holds and has done since boot.
+  const stats = mine.find((r) => r.src === 'client' && r.kind === 'stats' && r.kv?.at === 'dump');
+  for (const k of ['wasm_bytes', 'heap_alloc', 'paints', 'calls', 'grids_n']) {
+    expect(Number(stats?.kv?.[k]), `the stats record counts ${k}: ${JSON.stringify(stats)}`).toBeGreaterThan(0);
+  }
+  console.log(`trace-dump stats ${JSON.stringify(stats?.kv)}`);
+
   const drop = mine.find((r) => r.src === 'drag' && r.kind === 'drop');
   expect(drop?.kv?.pane, `the drop record names the pane it was made in: ${JSON.stringify(drop)}`)
     .toBeTruthy();

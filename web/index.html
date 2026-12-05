@@ -244,6 +244,8 @@
           loaded = await load(true);
         }
         boot.remove();
+        // The client's stats record reads the module's linear bytes here.
+        globalThis.gridwellMem = loaded.result.instance.exports.mem;
         // wasm_exec.js logs Go's stdout and stderr alike at info, which main
         // drops (viewutil.rendererLogLine); stderr holds a panic's stack, so
         // it is logged as an error, and its first line is what the screen says.

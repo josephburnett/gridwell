@@ -41,7 +41,9 @@ type Client struct {
 	// out is the end of the last batch handed out, for UnsentBatch.
 	out     uint64
 	dropped int
-	lastCT  int64
+	// Totals is the page's since boot; see Totals.
+	totals Totals
+	lastCT int64
 }
 
 // New mints a ring of capacity records, each stamped with cid, the id that
@@ -69,6 +71,7 @@ func emit(c *Client, src, kind, msg string, kv map[string]string, ct int64) {
 		// An evicted record the node never kept is a hole the next batch tells.
 		if c.acked <= c.base {
 			c.dropped++
+			c.totals.Dropped++
 			c.acked = c.base + 1
 		}
 		c.first = (c.first + 1) % len(c.ring)
@@ -87,6 +90,13 @@ func emit(c *Client, src, kind, msg string, kv map[string]string, ct int64) {
 	}
 	c.count++
 }
+
+// Totals is what this page's calls and records came to since boot, for its
+// stats record: the calls made, those open now and the most open at once,
+// and the records dropped before the node saw them.
+type Totals struct{ Calls, Open, PeakOpen, Dropped int }
+
+func (c *Client) Totals() Totals { return c.totals }
 
 // CID is the id this client stamps on every record it makes, so a dump says
 // which page's story a line belongs to.

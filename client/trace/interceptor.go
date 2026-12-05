@@ -43,6 +43,9 @@ type span struct {
 // span opens the span; msg is the request message, nil for a stream.
 func (i interceptor) span(req, procedure string, msg any) *span {
 	s := &span{i: i, req: req, verb: procedure[strings.LastIndex(procedure, "/")+1:], start: i.now()}
+	t := &i.c.totals
+	t.Calls, t.Open = t.Calls+1, t.Open+1
+	t.PeakOpen = max(t.PeakOpen, t.Open)
 	if msg != nil {
 		s.saw(msg)
 	}
@@ -74,6 +77,7 @@ func (s *span) end(err error) {
 	}
 	s.open()
 	s.closed = true
+	s.i.c.totals.Open--
 	end := s.i.now()
 	kv := s.kv()
 	kv["ms"] = strconv.FormatInt(end.Sub(s.start).Milliseconds(), 10)

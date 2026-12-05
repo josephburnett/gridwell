@@ -215,3 +215,20 @@ func TestTheSpanNamesTheEntityTheRequestIsAbout(t *testing.T) {
 		}
 	}
 }
+
+// The totals count every call, the calls still open and the most open at
+// once, so a stats record says how much the page asked.
+func TestTotalsCountCallsAndTheMostOpenAtOnce(t *testing.T) {
+	c := New(64, "cid7abc")
+	var ms int64
+	i := interceptor{c: c, now: tick(&ms)}
+	a := i.span("k3f9x2a", "/gridwell.v1.Gridwell/GetGrid", nil)
+	b := i.span("m2p8z1b", "/gridwell.v1.Gridwell/GetGrid", nil)
+	a.end(nil)
+	a.end(nil)
+	i.span("p4q7r2c", "/gridwell.v1.Gridwell/GetGrid", nil)
+	b.end(nil)
+	if got := c.Totals(); got.Calls != 3 || got.Open != 1 || got.PeakOpen != 2 {
+		t.Errorf("totals %+v, want 3 calls, 1 open, 2 at most", got)
+	}
+}

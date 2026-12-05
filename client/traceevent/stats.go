@@ -1,0 +1,71 @@
+package traceevent
+
+import (
+	"runtime"
+	"sort"
+	"strconv"
+
+	"github.com/josephburnett/gridwell/client/trace"
+)
+
+// Totals is what the page did since boot, kept where each thing happens so
+// the stats record reads it without a walk.
+type Totals struct {
+	Paints     int
+	PaintMs    float64
+	SlowestMs  float64
+	SlowestWhy string
+	LongTasks  int
+	LongTaskMs float64
+}
+
+// Paint tallies one paint and answers its record (DrawAsks.Drawn).
+func (t *Totals) Paint(f DrawAsks, ms float64) Event {
+	t.Paints++
+	t.PaintMs += ms
+	if ms > t.SlowestMs {
+		t.SlowestMs, t.SlowestWhy = ms, f.why
+	}
+	return f.Drawn(ms)
+}
+
+// Held is one cache's entries and the bytes they hold.
+type Held struct{ N, Bytes int }
+
+// Stats is what the page holds and has done since boot, taken at a moment the
+// page is told of (a dump's hand-over, the page unloading), never on a clock.
+type Stats struct {
+	WasmBytes  int
+	Mem        runtime.MemStats
+	Held       map[string]Held
+	OneShots   int
+	URLViews   int
+	ShellViews int
+	Calls      trace.Totals
+	Totals     Totals
+}
+
+// Record is the stats record, kind stats: one key per number, a cache's
+// as <name>_n and <name>_bytes.
+func (s Stats) Record(why string) Event {
+	i := strconv.Itoa
+	u := func(v uint64) string { return strconv.FormatUint(v, 10) }
+	ms := func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) }
+	pairs := []string{"at", why, "wasm_bytes", i(s.WasmBytes),
+		"heap_alloc", u(s.Mem.HeapAlloc), "heap_sys", u(s.Mem.HeapSys),
+		"gc", u(uint64(s.Mem.NumGC)), "gc_pause_ms", ms(float64(s.Mem.PauseTotalNs) / 1e6),
+		"oneshots", i(s.OneShots), "url_views", i(s.URLViews), "shell_views", i(s.ShellViews),
+		"calls", i(s.Calls.Calls), "calls_open", i(s.Calls.Open), "calls_peak", i(s.Calls.PeakOpen),
+		"dropped", i(s.Calls.Dropped), "paints", i(s.Totals.Paints), "paint_ms", ms(s.Totals.PaintMs),
+		"slowest_ms", ms(s.Totals.SlowestMs), "slowest_why", s.Totals.SlowestWhy,
+		"longtasks", i(s.Totals.LongTasks), "longtask_ms", ms(s.Totals.LongTaskMs)}
+	names := make([]string, 0, len(s.Held))
+	for n := range s.Held {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		pairs = append(pairs, n+"_n", i(s.Held[n].N), n+"_bytes", i(s.Held[n].Bytes))
+	}
+	return Event{Src: "client", Kind: "stats", Msg: "what the page holds at " + why, KV: kv(pairs...)}
+}

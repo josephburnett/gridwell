@@ -1,0 +1,46 @@
+package traceevent
+
+import (
+	"testing"
+
+	"github.com/josephburnett/gridwell/client/trace"
+)
+
+// The totals keep the slowest paint with its reason, and every paint is still
+// its own record.
+func TestTotalsKeepTheSlowestPaintAndItsReason(t *testing.T) {
+	var tot Totals
+	tot.Paint(DrawNow(WhyPress), 4)
+	var f DrawAsks
+	f.Ask(WhyWheel)
+	e := tot.Paint(f.Take(), 9.5)
+	tot.Paint(DrawNow(WhyDrop), 2)
+	if e.Kind != "draw" || e.Msg != WhyWheel {
+		t.Errorf("the paint's record reads %+v", e)
+	}
+	if tot.Paints != 3 || tot.PaintMs != 15.5 || tot.SlowestMs != 9.5 || tot.SlowestWhy != WhyWheel {
+		t.Errorf("totals %+v, want 3 paints of 15.5 ms, the slowest the wheel's 9.5", tot)
+	}
+}
+
+// The stats record carries every number under its own key, a cache's under
+// its name, zeros included, so a reader can tell none from unknown.
+func TestStatsRecordNamesEveryNumber(t *testing.T) {
+	s := Stats{WasmBytes: 1 << 20, OneShots: 3,
+		Held:   map[string]Held{"bodies": {N: 2, Bytes: 40}, "grids": {N: 1}},
+		Calls:  trace.Totals{Calls: 9, Open: 1, PeakOpen: 4},
+		Totals: Totals{Paints: 5, SlowestWhy: WhyPress, SlowestMs: 12}}
+	s.Mem.HeapAlloc, s.Mem.PauseTotalNs = 2048, 1.5e6
+	e := s.Record("dump")
+	if e.Src != "client" || e.Kind != "stats" {
+		t.Fatalf("the record is %s/%s", e.Src, e.Kind)
+	}
+	for k, want := range map[string]string{"at": "dump", "wasm_bytes": "1048576", "heap_alloc": "2048",
+		"gc_pause_ms": "1.5", "oneshots": "3", "url_views": "0", "calls": "9", "calls_open": "1",
+		"calls_peak": "4", "paints": "5", "slowest_ms": "12.0", "slowest_why": WhyPress,
+		"bodies_n": "2", "bodies_bytes": "40", "grids_n": "1", "grids_bytes": "0", "longtasks": "0"} {
+		if e.KV[k] != want {
+			t.Errorf("kv %s = %q, want %q", k, e.KV[k], want)
+		}
+	}
+}

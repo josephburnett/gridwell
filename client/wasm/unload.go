@@ -56,6 +56,7 @@ func (a *App) flushOnUnload() {
 	a.drainOutbox()
 	a.flushURLStateOnUnload()
 	a.emit(traceevent.Unload(a.beacons))
+	a.emit(a.stats("unload"))
 	if batch := a.flush.Unload(); batch != nil {
 		a.sendBeacon(tracewire.Path, batch, traceContentType)
 	}

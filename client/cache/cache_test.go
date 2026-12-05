@@ -54,6 +54,22 @@ func TestTileContentEditDoesNotLeakToCopy(t *testing.T) {
 	}
 }
 
+// Held counts what the cache holds now: a body edited shorter, or dropped,
+// counts as it stands.
+func TestHeldCountsWhatTheCacheHolds(t *testing.T) {
+	c := seedCache(t)
+	c.PutFetchedContent("101", []byte("Hello World"), vb(1), c.AskContent("101"))
+	c.PutFetchedContent("100", []byte("abc"), vb(1), c.AskContent("100"))
+	c.PutEditedContent("101", []byte("Hi"))
+	if g, n, b, bytes := c.Held(); g != 1 || n != 2 || b != 2 || bytes != 5 {
+		t.Errorf("held %d grids, %d rows, %d bodies of %d bytes; want 1, 2, 2, 5", g, n, b, bytes)
+	}
+	c.DropTileContent("100")
+	if _, _, b, bytes := c.Held(); b != 1 || bytes != 2 {
+		t.Errorf("after a drop, %d bodies of %d bytes; want 1, 2", b, bytes)
+	}
+}
+
 // The renderer reads through TileContent and an edit writes through
 // PutEditedContent. One store, so a keystroke is visible at once.
 func TestRenderedEditVisibleThroughRenderAccessor(t *testing.T) {

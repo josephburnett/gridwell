@@ -46,6 +46,9 @@ type svgRaster struct {
 	links []markdown.RenderedLink // nil until measured
 }
 
+// Bytes is the svg and the picture decoded from it.
+func (r *svgRaster) Bytes() int { return len(r.svg) + r.JSImage.Bytes() }
+
 // renderedLinks are the line boxes of the raster's links, in its px: the svg
 // laid out once more, inline and hidden, by the engine that rasterized it,
 // on the first press that asks, since an image tells nothing of its layout.

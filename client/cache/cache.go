@@ -392,6 +392,20 @@ func (c *Cache) rowLocked(tileID string) *gridwellv1.Tile {
 	return nil
 }
 
+// Held is what the cache holds, for a page's stats record: its grids and
+// their rows, and its bodies and their bytes.
+func (c *Cache) Held() (grids, tiles, bodies, bodyBytes int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, g := range c.grids {
+		grids, tiles = grids+1, tiles+len(g.Tiles)
+	}
+	for _, e := range c.content {
+		bodies, bodyBytes = bodies+1, bodyBytes+len(e.data)
+	}
+	return grids, tiles, bodies, bodyBytes
+}
+
 // Grid returns a snapshot: the map is a copy, the rows are the cached rows.
 // A caller changing one copies it and hands it back through Apply or
 // UpdateTile, so the version interlock still decides.

@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"runtime"
 	"syscall/js"
 	"time"
 
@@ -50,6 +51,7 @@ func (a *App) postTraceBatch(batch []byte, done func(kept bool)) {
 // diagnostic.
 func (a *App) dumpTrace() {
 	go func() {
+		a.emit(a.stats("dump"))
 		halves := []trace.HandOver{{Origin: tracewire.OriginClient, Lost: a.handOverTrace()}}
 		if a.caps.HostTrace {
 			halves = append(halves, trace.HandOver{Origin: tracewire.OriginElectron, Lost: a.bridgeHandOverTrace()})
@@ -128,3 +130,34 @@ func (a *App) postTrace(path string, body []byte) ([]byte, error) {
 type httpStatusError string
 
 func (e httpStatusError) Error() string { return string(e) }
+
+// stats is the page's stats record (traceevent.Stats), taken at a moment the
+// page is told of. The caches count what they hold when asked, so nothing
+// is counted on a paint.
+func (a *App) stats(at string) traceevent.Event {
+	s := traceevent.Stats{OneShots: oneShotsLive, Calls: a.tr.Totals(), Totals: a.totals}
+	if m := js.Global().Get("gridwellMem"); m.Truthy() {
+		s.WasmBytes = m.Get("buffer").Get("byteLength").Int()
+	}
+	runtime.ReadMemStats(&s.Mem)
+	grids, rows, bodies, bodyBytes := a.c.Held()
+	previews, previewBytes := a.views.urlPreview.Held()
+	rasters, rasterBytes := a.views.renderedPrev.Held()
+	wrap := traceevent.Held{N: len(a.views.wrapCache)}
+	for _, lines := range a.views.wrapCache {
+		for _, l := range lines {
+			wrap.Bytes += len(l)
+		}
+	}
+	s.Held = map[string]traceevent.Held{"grids": {N: grids}, "rows": {N: rows}, "bodies": {N: bodies, Bytes: bodyBytes},
+		"previews": {N: previews, Bytes: previewBytes}, "rasters": {N: rasters, Bytes: rasterBytes}, "wraps": wrap}
+	for _, pl := range a.locals {
+		if pl.urlView != nil {
+			s.URLViews++
+		}
+		if pl.shellConn != nil {
+			s.ShellViews++
+		}
+	}
+	return s.Record(at)
+}

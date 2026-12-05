@@ -115,6 +115,10 @@ func TestAWrapDropsTheOldestUnackedAndSaysSo(t *testing.T) {
 	if drops != 1 {
 		t.Errorf("%d loss records in one batch, want exactly one:\n%s", drops, b)
 	}
+	// The loss record evicted one more, which the next batch tells.
+	if got := c.Totals().Dropped; got != 3 {
+		t.Errorf("the totals count %d records dropped, want the 2 evicted and the 1 the loss record evicted", got)
+	}
 }
 
 // A record the node kept is not a loss, however far the ring has moved past

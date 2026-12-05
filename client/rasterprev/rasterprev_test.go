@@ -9,6 +9,7 @@ type fakeRaster struct {
 
 func (r *fakeRaster) Truthy() bool { return !r.revoked }
 func (r *fakeRaster) Revoke()      { r.revoked = true }
+func (r *fakeRaster) Bytes() int   { return len(r.svg) }
 
 // fakeRasterizer queues calls so a test resolves them in any order. A
 // synchronous one would always resolve in call order and hide the superseded
@@ -364,5 +365,24 @@ func TestASlotsLastPictureStandsInOnlyWhileItsSuccessorIsInFlight(t *testing.T) 
 	other.Theme = "light"
 	if _, _, ok := c.Ensure(other, svgOK("light"), nil); ok {
 		t.Error("a stand-in crossed themes")
+	}
+}
+
+// Held counts the rasters loaded now and their bytes; a dropped tile holds
+// none.
+func TestHeldCountsLoadedRasters(t *testing.T) {
+	ras := &fakeRasterizer{}
+	c := NewCache(ras, nil)
+	c.Ensure(key(1, 64), svgOK("<svg/>"), nil)
+	if n, _ := c.Held(); n != 0 {
+		t.Errorf("before a raster, held %d", n)
+	}
+	ras.resolve(0)
+	if n, b := c.Held(); n != 1 || b != len("<svg/>") {
+		t.Errorf("held %d rasters of %d bytes, want 1 of %d", n, b, len("<svg/>"))
+	}
+	c.Drop("t1")
+	if n, b := c.Held(); n != 0 || b != 0 {
+		t.Errorf("after a drop, held %d rasters of %d bytes", n, b)
 	}
 }

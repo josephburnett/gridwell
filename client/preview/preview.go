@@ -157,3 +157,14 @@ func (c *Cache) at(tileID string) *resload.Entry[int64] {
 	}
 	return e
 }
+
+// Held is how many decoded images the cache holds and their bytes.
+func (c *Cache) Held() (n, bytes int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, e := range c.entries {
+		k, b := e.Held()
+		n, bytes = n+k, bytes+b
+	}
+	return n, bytes
+}

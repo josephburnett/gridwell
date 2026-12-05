@@ -107,8 +107,10 @@ type App struct {
 	errs *errsurface.Surface
 
 	// tr is this client's trace ring and flush the loop that posts it.
-	tr    *trace.Client
-	flush *trace.Flusher
+	tr *trace.Client
+	// totals is what the page did since boot, for its stats record.
+	totals traceevent.Totals
+	flush  *trace.Flusher
 
 	views viewCaches
 
@@ -311,13 +313,18 @@ func newFetchState() fetchState {
 	}
 }
 
+// oneShotsLive says no js.Func outlives its call: the stats record and the
+// e2e hook read it.
+var oneShotsLive int
+
 // oneShot hands the host a callback it calls once. An unreleased js.Func
 // stays in syscall/js's funcs map for the life of the page.
 func oneShot(fn func()) js.Func {
-	app.see(func(e *e2e) { e.oneShotsArmed++; e.oneShotsLive++ })
+	app.see(func(e *e2e) { e.oneShotsArmed++ })
+	oneShotsLive++
 	var cb js.Func
 	cb = js.FuncOf(func(js.Value, []js.Value) any {
-		app.see(func(e *e2e) { e.oneShotsLive-- })
+		oneShotsLive--
 		cb.Release()
 		fn()
 		return nil
@@ -936,7 +943,7 @@ func (a *App) paint(asks traceevent.DrawAsks) {
 	perf := js.Global().Get("performance")
 	start := perf.Call("now").Float()
 	a.paintFrame()
-	a.emit(asks.Drawn(perf.Call("now").Float() - start))
+	a.emit(a.totals.Paint(asks, perf.Call("now").Float()-start))
 }
 
 func (a *App) onDraw(asks traceevent.DrawAsks) {

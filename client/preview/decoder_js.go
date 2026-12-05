@@ -69,6 +69,11 @@ type JSImage struct {
 // Val is the HTMLImageElement for canvas.drawImage.
 func (i *JSImage) Val() js.Value { return i.val }
 
+// Bytes is the decoded picture's, four per pixel.
+func (i *JSImage) Bytes() int {
+	return i.val.Get("naturalWidth").Int() * i.val.Get("naturalHeight").Int() * 4
+}
+
 // Truthy is false after Revoke, the object URL being gone.
 func (i *JSImage) Truthy() bool {
 	if i == nil || i.revoked {

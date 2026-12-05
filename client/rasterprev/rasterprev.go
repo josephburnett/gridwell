@@ -245,3 +245,16 @@ func (c *Cache) States() map[string]State {
 	}
 	return out
 }
+
+// Held is how many rasters the cache holds and their bytes, a stand-in
+// waiting on its successor included.
+func (c *Cache) Held() (n, bytes int) {
+	for _, e := range c.entries {
+		k, b := e.Held()
+		n, bytes = n+k, bytes+b
+		if s, ok := e.prev.(resload.Sized); ok && e.prev.Truthy() {
+			n, bytes = n+1, bytes+s.Bytes()
+		}
+	}
+	return n, bytes
+}

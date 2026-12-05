@@ -15,6 +15,7 @@ type fakeImage struct {
 
 func (i *fakeImage) Truthy() bool { return !i.revoked.Load() }
 func (i *fakeImage) Revoke()      { i.revoked.Store(true) }
+func (i *fakeImage) Bytes() int   { return len(i.bytes) }
 
 // fakeDecoder buffers Decode calls so tests can resolve them in any order. A
 // synchronous decoder would always resolve in call order and hide the
@@ -428,5 +429,25 @@ func TestADecodingBlobIsNotOwed(t *testing.T) {
 	d.failNext(0)
 	if !c.Owed("43", 9) {
 		t.Error("a local capture that failed to decode answers nothing")
+	}
+}
+
+// Held counts the images loaded now and their bytes: one still decoding,
+// or dropped, holds nothing.
+func TestHeldCountsLoadedImages(t *testing.T) {
+	d := &fakeDecoder{}
+	c := NewCache(d, nil)
+	c.Put("1", 7, []byte("abcd"), nil)
+	c.Put("2", 7, []byte("xy"), nil)
+	if n, b := c.Held(); n != 0 || b != 0 {
+		t.Errorf("before a decode, held %d images of %d bytes", n, b)
+	}
+	d.resolveAll()
+	if n, b := c.Held(); n != 2 || b != 6 {
+		t.Errorf("held %d images of %d bytes, want 2 of 6", n, b)
+	}
+	c.Drop("1")
+	if n, b := c.Held(); n != 1 || b != 2 {
+		t.Errorf("after a drop, held %d images of %d bytes, want 1 of 2", n, b)
 	}
 }

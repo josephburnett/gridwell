@@ -96,3 +96,18 @@ func revoke(res Resource) {
 		res.Revoke()
 	}
 }
+
+// Sized is a resource that can say how many bytes it holds once loaded.
+type Sized interface{ Bytes() int }
+
+// Held is what an entry holds: one when ready, and the bytes its resource
+// says, for a page's stats record.
+func (e *Entry[I]) Held() (n, bytes int) {
+	if !e.Ready() {
+		return 0, 0
+	}
+	if s, ok := e.Res.(Sized); ok {
+		return 1, s.Bytes()
+	}
+	return 1, 0
+}
