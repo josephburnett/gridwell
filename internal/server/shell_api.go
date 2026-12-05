@@ -113,9 +113,10 @@ func (s *Server) shellAPI() http.Handler {
 		// leave a tmux behind.
 		trace.Emit("shellapi", "pty", "open", kv)
 		defer s.shells.hold(attach.TileID, attach.Session)()
-		msg, gone := pumpShell(ctx, cancel, conn, s.shellWriteTimeout, func(recv func() (*pb.OpenShellRequest, error), send func(*pb.OpenShellResponse) error) error {
+		msg, gone, out, in := pumpShell(ctx, cancel, conn, s.shellWriteTimeout, func(recv func() (*pb.OpenShellRequest, error), send func(*pb.OpenShellResponse) error) error {
 			return s.openShellBound(ctx, ns, local, bind, recv, send)
 		})
+		kv["out_bytes"], kv["in_bytes"] = strconv.Itoa(out), strconv.Itoa(in)
 		trace.Emit("shellapi", "pty", closeVerdict(msg, gone), kv)
 		writeShellExit(conn, s.shellWriteTimeout, shellwire.EncodeExit(msg, gone))
 	})
@@ -224,16 +225,21 @@ func writeShellExit(conn *websocket.Conn, bound time.Duration, exit []byte) {
 // connection down where it stands, so "the tmux is gone" would arrive as
 // "something broke". The caller cancels once the frame is on the wire.
 func pumpShell(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, bound time.Duration,
-	attach func(recv func() (*pb.OpenShellRequest, error), send func(*pb.OpenShellResponse) error) error) (message string, tmuxGone bool) {
+	attach func(recv func() (*pb.OpenShellRequest, error), send func(*pb.OpenShellResponse) error) error) (message string, tmuxGone bool, out, in int) {
 	// A write failure is the viewer's socket breaking, not the PTY ending, and
 	// is kept separately so it is reported as itself.
 	var writeErr error
 	err := attach(
-		func() (*pb.OpenShellRequest, error) { return shellReadFrame(ctx, cancel, conn) },
+		func() (*pb.OpenShellRequest, error) {
+			req, err := shellReadFrame(ctx, cancel, conn)
+			in += len(req.GetData())
+			return req, err
+		},
 		func(resp *pb.OpenShellResponse) error {
 			if len(resp.Data) == 0 {
 				return nil
 			}
+			out += len(resp.Data)
 			wctx, wcancel := context.WithTimeout(ctx, bound)
 			werr := conn.Write(wctx, websocket.MessageBinary, resp.Data)
 			wcancel()
@@ -243,9 +249,10 @@ func pumpShell(ctx context.Context, cancel context.CancelFunc, conn *websocket.C
 			return werr
 		})
 	if writeErr != nil {
-		return "shell output: " + writeErr.Error(), false
+		return "shell output: " + writeErr.Error(), false, out, in
 	}
-	return shellEndVerdict(err)
+	message, tmuxGone = shellEndVerdict(err)
+	return message, tmuxGone, out, in
 }
 
 // shellReadFrame reads binary as stdin and text as a shellwire control. An

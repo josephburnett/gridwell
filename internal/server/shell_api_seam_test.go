@@ -569,13 +569,19 @@ func TestShellWriteBoundsAreTheDeclaredOnes(t *testing.T) {
 
 // A shell attachment that opens and closes is a PTY's whole life on this
 // node, and the ring is where it is written down: the tile, the open, and how
-// the attachment ended.
+// the attachment ended, with the bytes it carried each way.
 func TestTheShellAPITracesAnAttachment(t *testing.T) {
 	f := newShellAPIFixture(t, Config{})
 	tile := f.createShell(t, 6, 6)
 	cs := f.clientStack()
 	cs.reg.Open(tile.Id, tile.Id, 20, 10)
 	waitAttachment(t, f.fake)
+	cs.reg.Write(tile.Id, []byte("echo me"))
+	select {
+	case <-cs.out:
+	case <-time.After(3 * time.Second):
+		t.Fatal("no PTY output within 3s")
+	}
 	cs.reg.Close(tile.Id)
 
 	deadline := time.Now().Add(3 * time.Second)
@@ -586,7 +592,12 @@ func TestTheShellAPITracesAnAttachment(t *testing.T) {
 				continue
 			}
 			opened = opened || rec.Msg == "open"
-			closed = closed || strings.HasPrefix(rec.Msg, "close")
+			if strings.HasPrefix(rec.Msg, "close") {
+				closed = true
+				if rec.KV["in_bytes"] != "7" || rec.KV["out_bytes"] != "7" {
+					t.Errorf("the close carried in %s and out %s bytes, want 7 each way", rec.KV["in_bytes"], rec.KV["out_bytes"])
+				}
+			}
 		}
 		if opened && closed {
 			return

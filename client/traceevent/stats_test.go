@@ -70,8 +70,8 @@ func TestMirrorFramesAreTallied(t *testing.T) {
 	var m Mirror
 	m.Add(3, 1000)
 	m.Add(7.5, 2000)
-	e := ShellClose("p1", "t7abcde", false, m)
-	for k, want := range map[string]string{"mirror_frames": "2", "mirror_ms": "10.5", "mirror_max_ms": "7.5", "mirror_bytes": "3000"} {
+	e := ShellClose("p1", "t7abcde", false, ShellWork{Mirror: m, Written: 512})
+	for k, want := range map[string]string{"written_bytes": "512", "mirror_frames": "2", "mirror_ms": "10.5", "mirror_max_ms": "7.5", "mirror_bytes": "3000"} {
 		if e.KV[k] != want {
 			t.Errorf("close kv %s = %q, want %q", k, e.KV[k], want)
 		}

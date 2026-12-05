@@ -725,7 +725,8 @@ refused, and its transaction's `kv.ms`), every publish, delivery and coalesce in
 namespace's own id), and the router's `router/event` as it qualifies each
 event (`key`, `local`, `ns`, one record holding both forms); each dial and
 connection health transition, the shell API's refusals, opens and closes (`shellapi/pty`, with
-`tile`, `session` and `tmux`) and its join of a shell key to the session
+`tile`, `session` and `tmux`, a close adding the PTY's bytes out to the
+socket and in from it, `out_bytes` and `in_bytes`) and its join of a shell key to the session
 holding it (`shellapi/holder`); each session's view as it arrives
 (`view/set`), its streams opening and closing, going away, expiring after
 `AwayFor` and being forgotten (`view/session`, `state`, `streams`),
@@ -768,7 +769,8 @@ their total ms and the slowest with its reason (`paints`, `paint_ms`,
 (`shell_mirror_*` encoded on the page, `url_mirror_*` in Electron main, told
 with each frame). A live surface's end record carries its own mirror frames
 the same way (`mirror_frames`, `mirror_ms`, `mirror_max_ms`,
-`mirror_bytes`): a shell's `shell/close` or `shell/exit`, a url view's
+`mirror_bytes`): a shell's `shell/close` or `shell/exit`, which add the
+bytes written to its terminal (`written_bytes`), a url view's
 `webview/destroy` or `webview/gone`, its ms from the capture asked to the
 JPEG in hand (`capture.MirrorTally`). At the same hand-over Electron main
 writes, from Electron's app metrics (`mainstats.statsRecords`), one
