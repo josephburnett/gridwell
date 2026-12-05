@@ -89,6 +89,12 @@ export function viewShown(paneId: string, tileId: string, hidden: boolean): Trac
   return view(hidden ? 'hide' : 'show', paneId, tileId);
 }
 
+// The frame a park asked for, ms after the hide: how long the pane drew an
+// older preview where the view had been.
+export function viewParkFrame(paneId: string, tileId: string, ms: number): TraceEvent {
+  return view('park-frame', paneId, tileId, { ms: String(ms) });
+}
+
 // A right-drag forwarded from a live view (forwardeddrag.ts): when main starts
 // following it, when the view says the pointer left it and main starts reading
 // the cursor, and how it ended, with the moves the view told and the clock told.

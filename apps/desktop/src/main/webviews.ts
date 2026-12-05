@@ -46,6 +46,7 @@ import {
   viewOpenRequested,
   viewRevived,
   viewShown,
+  viewParkFrame,
 } from './viewtrace';
 
 // The live view's pane menu, as a trace record names it; register.ts names the
@@ -410,7 +411,8 @@ export class WebviewRegistry {
     const e = this.entries.get(paneId);
     if (!e || e.hidden === hidden) return;
     // Before the flip, because capture reads hidden before its first await.
-    if (hidden) void this.mirror(paneId);
+    const asked = Date.now();
+    if (hidden) void this.mirror(paneId).then(() => this.trace(viewParkFrame(paneId, e.tileId, Date.now() - asked)));
     e.hidden = hidden;
     this.trace(viewShown(paneId, e.tileId, hidden));
     this.applyKeyboard(hidden ? 'park' : 'unpark');

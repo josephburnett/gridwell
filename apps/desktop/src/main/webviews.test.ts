@@ -391,6 +391,11 @@ test('a park moves the view off screen at once and still sends the frame it aske
   await settle();
   await settle();
   assert.deepEqual(r.frames.map((f) => [f.paneId, f.tileId]), [['p1', 'u1/9']], 'the park sent no frame');
+  // A dump says how long the pane drew an older preview where the view was.
+  const parked = kinds(r, 'park-frame');
+  assert.equal(parked.length, 1);
+  assert.equal(parked[0].kv?.view, 'p1');
+  assert.ok(Number(parked[0].kv?.ms) >= 0, `ms ${parked[0].kv?.ms}`);
 });
 
 const applied = (r: Rig) => kinds(r, 'keyboard').map((ev) => ({ view: ev.kv?.view, cause: ev.msg, took: ev.kv?.took }));
