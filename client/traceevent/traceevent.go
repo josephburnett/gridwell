@@ -195,10 +195,7 @@ func f(v float64) string { return strconv.FormatFloat(v, 'g', 6, 64) }
 // EventsOpen is the event stream opening; resync says a gap came before it,
 // so every held grid is read again (EventsResync).
 func EventsOpen(resync bool) Event {
-	msg := "stream opens"
-	if resync {
-		msg = "stream reopens after a gap"
-	}
+	msg := map[bool]string{true: "stream reopens after a gap", false: "stream opens"}[resync]
 	return Event{Src: "events", Kind: "open", Msg: msg, KV: kv("resync", strconv.FormatBool(resync))}
 }
 
@@ -295,7 +292,7 @@ func URLOpen(paneID, tileID, address string) Event {
 }
 
 func URLClose(paneID, tileID string, freeze bool) Event {
-	return Event{Src: SrcURL, Kind: "close", Msg: closeMsg(freeze), KV: kv("pane", paneID, "tile", tileID)}
+	return Event{Src: SrcURL, Kind: "close", Msg: closeMsg[freeze], KV: kv("pane", paneID, "tile", tileID)}
 }
 
 // URLReload is a live view loading its page again because its source changed
@@ -333,7 +330,7 @@ func (w ShellWork) pairs(paneID, tileID string) []string {
 
 // ShellClose is this client closing the stream, with the terminal's work.
 func ShellClose(paneID, tileID string, freeze bool, w ShellWork) Event {
-	return Event{Src: SrcShell, Kind: "close", Msg: closeMsg(freeze), KV: kv(w.pairs(paneID, tileID)...)}
+	return Event{Src: SrcShell, Kind: "close", Msg: closeMsg[freeze], KV: kv(w.pairs(paneID, tileID)...)}
 }
 
 // ShellExit is the far end going away, which is not this client closing the
@@ -372,14 +369,10 @@ func LocalEcho(paneID, tileID string, s shellconn.LocalEchoStats, flip bool) Eve
 	return Event{Src: SrcShell, Kind: "local-echo", Msg: msg, KV: m}
 }
 
-// closeMsg: a frozen surface keeps its preview and its address, a closed one is
-// gone, and which happened is the whole question when a tile comes back blank.
-func closeMsg(freeze bool) string {
-	if freeze {
-		return "frozen"
-	}
-	return "closed"
-}
+// closeMsg is keyed by freeze: a frozen surface keeps its preview and its
+// address, a closed one is gone, and which happened is the whole question when
+// a tile comes back blank.
+var closeMsg = map[bool]string{true: "frozen", false: "closed"}
 
 // BodyRead is one id of a list read answered (rpc.Client.ReadContents),
 // spelled as an rpc span's exit record is, since the list's own span names
@@ -456,11 +449,7 @@ func PaneSwap(fromID, toID string) Event {
 }
 
 func PaneZoom(paneID string, zoomed bool) Event {
-	msg := "unzoom"
-	if zoomed {
-		msg = "zoom"
-	}
-	return Event{Src: "pane", Kind: "zoom", Msg: msg, KV: kv("pane", paneID)}
+	return Event{Src: "pane", Kind: "zoom", Msg: map[bool]string{true: "zoom", false: "unzoom"}[zoomed], KV: kv("pane", paneID)}
 }
 
 // Keyboard is the keyboard's owner the page applied: the kind of surface
