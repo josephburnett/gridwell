@@ -495,13 +495,12 @@ func (m Mods) String() string {
 // Press is a mouse button going down, in the pane under it. forwarded says a
 // live view's native layer heard it and relayed it, without the modifiers.
 func Press(paneID string, button int, mods Mods, forwarded bool) Event {
-	via := ""
-	if forwarded {
-		via = "live view"
-	}
 	return Event{Src: "gesture", Kind: "press", Msg: buttonName(button),
-		KV: kv("pane", paneID, "mods", mods.String(), "via", via)}
+		KV: kv("pane", paneID, "mods", mods.String(), "via", via(forwarded))}
 }
+
+// via is the kv a gesture record carries when a live view relayed it.
+func via(relayed bool) string { return map[bool]string{true: "live view"}[relayed] }
 
 // Release is a mouse button coming up. What it became is the drop record's.
 func Release(paneID string, button int) Event {
@@ -511,11 +510,7 @@ func Release(paneID string, button int) Event {
 // Cancel is Esc letting go of the drag armed in paneID; what it put back is
 // gesture.Escape's.
 func Cancel(paneID string, relayed bool) Event {
-	via := ""
-	if relayed {
-		via = "live view"
-	}
-	return Event{Src: "gesture", Kind: "cancel", Msg: "escape", KV: kv("pane", paneID, "via", via)}
+	return Event{Src: "gesture", Kind: "cancel", Msg: "escape", KV: kv("pane", paneID, "via", via(relayed))}
 }
 
 // Select is a selection gesture: how (toggle, band, clear), the pane, the grid
