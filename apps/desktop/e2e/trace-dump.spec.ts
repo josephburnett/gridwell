@@ -123,15 +123,18 @@ test('Dump logs writes one file holding both halves of the trace', async ({
   ).toBeGreaterThan(0);
 
   // Seq is the node's stamp and the one total order a reader follows. The
-  // node's server.yaml ends the file as config records, which are not the
-  // ring's and carry no seq.
-  const ring = lines.filter((r) => r.src !== 'config');
+  // node's stats record and its server.yaml, as config records, end the file;
+  // they are not the ring's and carry no seq.
+  const ring = lines.filter((r) => r.seq !== undefined);
   const seqs = ring.map((r) => r.seq ?? 0);
   expect(seqs, "the dump is written in the node's own order").toEqual(
     [...seqs].sort((a, b) => a - b),
   );
   expect(
     lines.slice(ring.length).map((r) => r.src),
-    'the config records come after every record of the ring',
-  ).toEqual(Array(lines.length - ring.length).fill('config'));
+    'the node stats and config records come after every record of the ring',
+  ).toEqual(['node', ...Array(lines.length - ring.length - 1).fill('config')]);
+  const node = lines[ring.length];
+  console.log(`[trace-dump] node stats ${JSON.stringify(node.kv)}`);
+  expect(Number(node.kv?.db_bytes), 'the node stats record sizes gridwell.db').toBeGreaterThan(0);
 });

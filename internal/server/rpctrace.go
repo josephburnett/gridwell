@@ -91,6 +91,16 @@ func (s *span) open() {
 	}
 }
 
+// answered adds a unary answer's size in bytes, and a grid read's tile count.
+func (s *span) answered(resp any) {
+	if m, ok := resp.(proto.Message); ok && m != nil {
+		s.add("bytes", strconv.Itoa(proto.Size(m)))
+	}
+	if g, ok := resp.(*pb.GetGridResponse); ok {
+		s.add("tiles", strconv.Itoa(len(g.GetTiles())))
+	}
+}
+
 // end emits the exit record, under the API's own spelling of the error code.
 func (s *span) end(err error, code string) {
 	s.open()
@@ -137,6 +147,9 @@ func (traceInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		s := rpcSpan("web", req.Header().Get(tracewire.RequestHeader), req.Spec().Procedure, req.Any())
 		resp, err := next(trace.WithRequest(ctx, s.reqID), req)
+		if err == nil {
+			s.answered(resp.Any())
+		}
 		s.end(err, connectCode(err))
 		return resp, err
 	}
@@ -205,6 +218,7 @@ func grpcCode(err error) string {
 func traceUnary(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 	s := rpcSpan("connection", requestIDOf(ctx), info.FullMethod, req)
 	resp, err := handler(trace.WithRequest(ctx, s.reqID), req)
+	s.answered(resp)
 	s.end(err, grpcCode(err))
 	return resp, gwerr.Answered(err)
 }

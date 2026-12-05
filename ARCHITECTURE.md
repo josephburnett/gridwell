@@ -702,12 +702,18 @@ lines and answers 204; a send clock it cannot read is a 400; a malformed line is
 good lines before it stay. `POST /trace/dump` writes the ring in seq order to
 `~/.gridwell/dumps/trace-<UTC yyyymmdd-hhmmss>.jsonl`, 0600 in a 0700 directory,
 and answers the path and the count. A dump is a reading: it clears nothing.
+After the ring, with no seq, come one `node/stats` record (`trace.NodeStats`):
+`goroutines`, `heap_alloc`, `heap_sys`, `gc`, the sizes of `gridwell.db`,
+its WAL and `cache.db` (`db_bytes`, `wal_bytes`, `cache_bytes`, 0 when
+absent), the event streams open (`streams`) and the sessions held
+(`sessions`); then `server.yaml`'s `config` records.
 
 `kv["req"]` is the join. The client stamps `Gridwell-Request` on the calls a
 gesture makes, and both APIs' interceptors emit a start and an end record
 carrying it and `kv.id`, the tile or grid the request names (`rpc.EntityOf`,
 one form for both; a stream's entry record waits for the request it
-sends), with the duration and, on a failure, the code; a request naming a
+sends), with the duration and, on a failure, the code; a unary answer's end record
+adds its protobuf size (`bytes`) and a `GetGrid`'s its tiles (`tiles`); a request naming a
 client session carries it as `kv.session`, and a select its `add`, `remove`,
 `clear`, `recurse` and `all`. The MCP API's tool calls are the same pair,
 verb `mcp/<tool>`, carrying the agent's shell key as `kv.shell_key`; a list's
@@ -715,7 +721,7 @@ every item is an `mcp/item` record (`tool`, `i`, `id`, `verdict`), and the end
 record counts `items` and `refused`. What emits: every
 store write (one record at `withMutation`, the transaction every mutation runs
 in, naming its rows as `kv.keys` whether it wrote, changed nothing or was
-refused), every publish, delivery and coalesce in `eventhub` (keyed by the
+refused, and its transaction's `kv.ms`), every publish, delivery and coalesce in `eventhub` (keyed by the
 namespace's own id), and the router's `router/event` as it qualifies each
 event (`key`, `local`, `ns`, one record holding both forms); each dial and
 connection health transition, the shell API's refusals, opens and closes (`shellapi/pty`, with

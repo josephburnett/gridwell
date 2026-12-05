@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -310,4 +311,26 @@ func (w lineWriter) Write(p []byte) (int, error) {
 		}
 	}
 	return len(p), nil
+}
+
+// NodeStats is what the node holds at a dump: its goroutines and heap, the
+// sizes of its files by name, and the event streams and sessions open.
+type NodeStats struct {
+	Goroutines        int
+	Mem               runtime.MemStats
+	Files             map[string]int64
+	Streams, Sessions int
+}
+
+// Record is the node's stats record, node/stats, appended after the ring's as
+// server.yaml is; a file's size is <name>_bytes, 0 when it is absent.
+func (s NodeStats) Record() tracewire.Record {
+	i := func(v int64) string { return strconv.FormatInt(v, 10) }
+	kv := map[string]string{"goroutines": strconv.Itoa(s.Goroutines),
+		"heap_alloc": strconv.FormatUint(s.Mem.HeapAlloc, 10), "heap_sys": strconv.FormatUint(s.Mem.HeapSys, 10),
+		"gc": i(int64(s.Mem.NumGC)), "streams": strconv.Itoa(s.Streams), "sessions": strconv.Itoa(s.Sessions)}
+	for name, size := range s.Files {
+		kv[name+"_bytes"] = i(size)
+	}
+	return tracewire.Record{Origin: tracewire.OriginNode, Src: "node", Kind: "stats", Msg: "what the node holds at dump", KV: kv}
 }

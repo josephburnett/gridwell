@@ -247,3 +247,42 @@ func TestTraceDumpCarriesServerYAML(t *testing.T) {
 		t.Error("the dump changed server.yaml")
 	}
 }
+
+// A dump carries what the node holds, after the ring and before server.yaml:
+// its goroutines and heap, the sizes of its files, and its open streams.
+func TestTraceDumpCarriesTheNodesStats(t *testing.T) {
+	cl, base, dir := traceServer(t)
+	if err := os.WriteFile(config.DBFile(dir), make([]byte, 100), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := cl.Post(base+tracewire.DumpPath, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var out tracewire.DumpResponse
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	records := readDump(t, out.Path)
+	var stats *tracewire.Record
+	for i, rec := range records {
+		if rec.Src == "node" && rec.Kind == "stats" {
+			stats = &records[i]
+			if next := records[i+1:]; len(next) == 0 || next[0].Src != tracewire.SrcConfig {
+				t.Errorf("the stats record is not just before server.yaml")
+			}
+		}
+	}
+	if stats == nil {
+		t.Fatal("the dump has no node/stats record")
+	}
+	for k, want := range map[string]string{"db_bytes": "100", "wal_bytes": "0", "cache_bytes": "0", "streams": "0", "sessions": "0"} {
+		if stats.KV[k] != want {
+			t.Errorf("kv %s = %q, want %q", k, stats.KV[k], want)
+		}
+	}
+	if n, _ := strconv.Atoi(stats.KV["goroutines"]); n < 1 || stats.KV["heap_alloc"] == "" {
+		t.Errorf("no goroutines or heap in %v", stats.KV)
+	}
+}

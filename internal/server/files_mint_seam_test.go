@@ -19,14 +19,17 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
+	"github.com/josephburnett/gridwell/api/tracewire"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/internal/claimtest"
 	"github.com/josephburnett/gridwell/internal/files"
 	"github.com/josephburnett/gridwell/internal/local/store"
 	"github.com/josephburnett/gridwell/internal/local/store/storetest"
+	"github.com/josephburnett/gridwell/internal/trace"
 )
 
 // filesServer is a node with home and the files over one fresh root, both
@@ -427,5 +430,24 @@ func TestURLDescentToAKeyFormLeafResolves(t *testing.T) {
 	body, _, _, err := cl.ReadContent(ctx, tile.Id)
 	if err != nil || string(body) != "deep" {
 		t.Fatalf("boot read %q (%v)", body, err)
+	}
+}
+
+// A unary rpc's end record says how big its answer was, and a grid read how
+// many tiles it held, so a dump shows what a far read carried.
+func TestAnRPCEndSaysHowBigItsAnswerWas(t *testing.T) {
+	f := newFilesServer(t)
+	pg, err := f.cl.GetGrid(context.Background(), filesGrid(t, f, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var end tracewire.Record
+	for _, rec := range trace.Default().Snapshot() {
+		if rec.Src == "router" && rec.Msg == "GetGrid ok" && rec.KV["id"] == pg.Grid.Id {
+			end = rec
+		}
+	}
+	if end.KV["tiles"] != strconv.Itoa(len(pg.Tiles)) || end.KV["bytes"] != strconv.Itoa(proto.Size(pg)) {
+		t.Errorf("GetGrid's end record %v, want %d tiles in %d bytes", end.KV, len(pg.Tiles), proto.Size(pg))
 	}
 }

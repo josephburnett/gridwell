@@ -49,6 +49,10 @@ func TestAStoreWriteSaysWhatItTouched(t *testing.T) {
 	if rec.KV["kind"] != tile.Kind || rec.KV["v"] != strconv.FormatInt(tile.Version, 10) {
 		t.Errorf("record kv = %v, want the tile's kind %q at version %d", rec.KV, tile.Kind, tile.Version)
 	}
+	// How long its transaction took, so a slow write is read off the dump.
+	if ms, err := strconv.ParseFloat(rec.KV["ms"], 64); err != nil || ms < 0 {
+		t.Errorf("record ms %q is not a duration", rec.KV["ms"])
+	}
 }
 
 // A write that rolls back is the interesting one: nothing changed, and the

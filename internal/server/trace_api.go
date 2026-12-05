@@ -2,13 +2,15 @@ package server
 
 // The /trace API: the node's diagnostic ring, on the gated browser mux
 // beside /shell. A client posts its own records as JSON lines and a dump
-// writes the whole ring, then server.yaml, to ~/.gridwell/dumps. Nothing here
+// writes the whole ring, then the node's stats and server.yaml, to ~/.gridwell/dumps. Nothing here
 // is a node fact — the ring answers no read, survives no restart, and dumping
 // does not clear it.
 
 import (
 	"encoding/json"
 	"net/http"
+	"os"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -47,8 +49,8 @@ func (s *Server) traceAPI() http.Handler {
 	})
 }
 
-// traceDumpAPI writes the ring out, then server.yaml as it is on disk, and
-// answers where it went.
+// traceDumpAPI writes the ring out, then the node's stats record and
+// server.yaml as it is on disk, and answers where it went.
 func (s *Server) traceDumpAPI() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -59,7 +61,8 @@ func (s *Server) traceDumpAPI() http.Handler {
 			http.Error(w, "trace: this server was built with no directory to dump into", http.StatusInternalServerError)
 			return
 		}
-		path, n, err := trace.Default().Dump(config.DumpsDir(s.cfg.Dir), time.Now(), trace.ConfigRecords(config.File(s.cfg.Dir))...)
+		tail := append([]tracewire.Record{s.nodeStats()}, trace.ConfigRecords(config.File(s.cfg.Dir))...)
+		path, n, err := trace.Default().Dump(config.DumpsDir(s.cfg.Dir), time.Now(), tail...)
 		if err != nil {
 			http.Error(w, "trace: "+err.Error(), http.StatusInternalServerError)
 			return
@@ -70,4 +73,20 @@ func (s *Server) traceDumpAPI() http.Handler {
 			http.Error(w, "trace: "+err.Error(), http.StatusInternalServerError)
 		}
 	})
+}
+
+// nodeStats is what the node holds now, read at the dump's moment.
+func (s *Server) nodeStats() tracewire.Record {
+	st := trace.NodeStats{Goroutines: runtime.NumGoroutine(), Files: map[string]int64{}}
+	runtime.ReadMemStats(&st.Mem)
+	db := config.DBFile(s.cfg.Dir)
+	for name, path := range map[string]string{"db": db, "wal": db + "-wal", "cache": config.CacheFile(s.cfg.Dir)} {
+		if fi, err := os.Stat(path); err == nil {
+			st.Files[name] = fi.Size()
+		} else {
+			st.Files[name] = 0
+		}
+	}
+	st.Streams, st.Sessions = s.subscription.Streams()
+	return st.Record()
 }

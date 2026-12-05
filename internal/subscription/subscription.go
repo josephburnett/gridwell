@@ -136,6 +136,17 @@ func (b *Book) Sessions() []Session {
 	return out
 }
 
+// Streams is the event streams open now and the sessions the book holds,
+// open, away or idle, for the node's stats record.
+func (b *Book) Streams() (streams, sessions int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, s := range b.sessions {
+		streams += s.streams
+	}
+	return streams, len(b.sessions)
+}
+
 func (b *Book) at(id string) *session {
 	s, ok := b.sessions[id]
 	if !ok {

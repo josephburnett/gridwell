@@ -394,16 +394,19 @@ func (s *Store) readSnapshot(ctx context.Context, fn func(*sql.Tx) error) error 
 // from its events, or from rows for a write that has none (Namespace.write).
 func (s *Store) withMutation(ctx context.Context, verb string, fn func(tx *sql.Tx, events *[]*gridwellv1.Event) error, rows ...string) error {
 	var events []*gridwellv1.Event
+	start := time.Now()
 	err := s.withTx(ctx, func(tx *sql.Tx) error { return fn(tx, &events) })
+	kv := touched(events, rows)
+	kv["ms"] = strconv.FormatFloat(float64(time.Since(start).Microseconds())/1000, 'f', 1, 64)
 	if errors.Is(err, errUnchanged) {
-		trace.Emit("store", "write", verb+" unchanged", touched(events, rows))
+		trace.Emit("store", "write", verb+" unchanged", kv)
 		return nil
 	}
 	if err != nil {
-		trace.Emit("store", "write", verb+" error: "+err.Error(), touched(events, rows))
+		trace.Emit("store", "write", verb+" error: "+err.Error(), kv)
 		return err
 	}
-	trace.Emit("store", "write", verb, touched(events, rows))
+	trace.Emit("store", "write", verb, kv)
 	for _, ev := range events {
 		s.publish(ev)
 	}
@@ -505,7 +508,7 @@ func rowImage(ctx context.Context, tx *sql.Tx, table string, id int64) (string, 
 // left behind.
 func touched(events []*gridwellv1.Event, rows []string) map[string]string {
 	if len(events) == 0 && len(rows) == 0 {
-		return nil
+		return map[string]string{}
 	}
 	keys := append([]string(nil), rows...)
 	for _, ev := range events {
