@@ -18,14 +18,9 @@ import (
 // machinery, exposed by the preload as window.gridwell. In a plain browser it
 // is absent and URL tiles show their frozen preview.
 
-// bridge returns the window.gridwell object, zero on a non-Electron host.
-func bridge() js.Value {
-	g := js.Global().Get("gridwell")
-	if !g.Truthy() {
-		return js.Value{}
-	}
-	return g
-}
+// bridge returns the window.gridwell object, not Truthy on a non-Electron
+// host.
+func bridge() js.Value { return js.Global().Get("gridwell") }
 
 // bridgeCaps reads the host's own declaration of which bridge halves it
 // implements. A missing bridge, or one declaring nothing, is a plain browser.
