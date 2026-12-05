@@ -263,11 +263,10 @@ func (a *App) commitMove(d *dragState, t *dropTarget, dropX, dropY int64) {
 // postPlacement is the one placement writeback, MoveTile: an id plus the
 // full (grid, x, y, w, h) fact, claiming the placement the press saw, so a
 // move that landed during the drag is refused rather than undone. The cache
-// holds the placement from the release
-// (cache.Place), so the tile is where the user put it before any event. A
-// failure puts it back, and snapBack is the caller's animation of that; a
-// conflict also re-reads the grid, so the tile lands where the node holds it.
-// A placement parks nothing.
+// holds the placement from the release (cache.Move), so the tile is where the
+// user put it before any event. A failure puts it back, and snapBack is the
+// caller's animation of that; a conflict also re-reads the grid, so the tile
+// lands where the node holds it. A placement parks nothing.
 func (a *App) postPlacement(gid string, req *gridwellv1.MoveTileRequest, snapBack func()) {
 	a.post(a.placementWrite(gid, req, snapBack))
 }
