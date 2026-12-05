@@ -416,22 +416,10 @@ func (a *App) postCopy(row *gridwellv1.Tile, src, dest string, x, y int64, undo 
 	a.post(w)
 }
 
-// runDeleteTile deletes every carried tile, each its own DeleteTile. It takes
-// a nil t from the button path; it only names a second grid.
-func (a *App) runDeleteTile(d *dragState, t *dropTarget) {
-	var dstGridID string
-	if t != nil {
-		dstGridID = t.gridID
-	}
-	// No snapback: the row leaves the grid at the drop (cache.Remove), so a
-	// failed delete putting it back on screen is the reconcile.
-	srcGrid, dst := d.srcGridID, dstGridID
-	refetch := func() {
-		a.refetchGrid(srcGrid)
-		if dst != "" && dst != srcGrid {
-			a.refetchGrid(dst)
-		}
-	}
+// runDeleteTile deletes every carried tile, each its own DeleteTile. No
+// snapback: the row leaves the grid at the drop (cache.Remove), so a failed
+// delete putting it back on screen is the reconcile.
+func (a *App) runDeleteTile(d *dragState) {
 	for _, src := range d.carried {
 		// It claims the row as the press saw it: a tile edited or moved since
 		// is refused and its grid re-read, never deleted blind.
@@ -443,12 +431,12 @@ func (a *App) runDeleteTile(d *dragState, t *dropTarget) {
 		a.forgetShellAlive(src.Id)
 		gone := a.c.Remove(src.Id)
 		a.post(write{
-			label: "DeleteTile", gid: srcGrid, optimistic: gone != nil,
+			label: "DeleteTile", gid: d.srcGridID, optimistic: gone != nil,
 			call: a.deleteCall(req),
 			then: func() { gone.Landed(nil) },
 			undo: func() {
 				gone.Failed()
-				refetch()
+				a.refetchGrid(d.srcGridID)
 				a.scheduleDraw(traceevent.WhyDrag)
 			},
 		})

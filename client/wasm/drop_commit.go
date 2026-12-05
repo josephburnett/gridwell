@@ -134,7 +134,7 @@ func (a *App) crumbBare(d *dragState) {
 func (a *App) commitShared(verdict dragdrop.DropAction, d *dragState, t *dropTarget, dropX, dropY int64) bool {
 	switch verdict {
 	case dragdrop.DropDelete:
-		a.runDeleteTile(d, nil)
+		a.runDeleteTile(d)
 		a.ghost = nil
 		a.draw(traceevent.WhyDrop)
 	case dragdrop.DropRejected:
