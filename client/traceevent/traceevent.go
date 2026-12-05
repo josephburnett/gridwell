@@ -37,11 +37,21 @@ func kv(pairs ...string) map[string]string {
 	return m
 }
 
+// Startup is the page's way to its first record, each in ms since the page's
+// time origin: the module's fetch started, its bytes in, it compiled and
+// instantiated, and Go began. web/index.html marks the first three.
+type Startup struct {
+	FetchMs, ReadyMs, GoMs float64
+	Bytes                  int
+}
+
 // Boot is the client's first record: the build it runs (see
-// tracewire.BuildCommit) and the browser running it.
-func Boot(commit, goVersion, userAgent string) Event {
+// tracewire.BuildCommit), the browser running it and its startup.
+func Boot(commit, goVersion, userAgent string, s Startup) Event {
+	ms := func(v float64) string { return strconv.FormatFloat(v, 'f', 0, 64) }
 	return Event{Src: "client", Kind: tracewire.KindBoot, Msg: "client boots",
-		KV: kv("commit", commit, "go", goVersion, "ua", userAgent)}
+		KV: kv("commit", commit, "go", goVersion, "ua", userAgent, "fetch_ms", ms(s.FetchMs),
+			"fetched_bytes", strconv.Itoa(s.Bytes), "ready_ms", ms(s.ReadyMs), "go_ms", ms(s.GoMs))}
 }
 
 // Unload is the page going away, a reload or a quit: beacons is how many

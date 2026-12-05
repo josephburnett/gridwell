@@ -100,6 +100,13 @@ test('Dump logs writes one file holding both halves of the trace', async ({
   }
   console.log(`trace-dump stats ${JSON.stringify(stats?.kv)}`);
 
+  // The boot record says how the page started, and the first paint when.
+  const boot = mine.find((r) => r.kind === 'boot');
+  const first = mine.find((r) => r.src === 'render' && r.kv?.first_ms);
+  console.log(`trace-dump startup ${JSON.stringify({ ...boot?.kv, ua: undefined, first_ms: first?.kv?.first_ms })}`);
+  expect(Number(boot?.kv?.fetched_bytes), `the boot record counts the module's bytes: ${JSON.stringify(boot)}`).toBeGreaterThan(0);
+  expect(Number(first?.kv?.first_ms), 'the first paint ends after Go began').toBeGreaterThanOrEqual(Number(boot?.kv?.go_ms));
+
   const drop = mine.find((r) => r.src === 'drag' && r.kind === 'drop');
   expect(drop?.kv?.pane, `the drop record names the pane it was made in: ${JSON.stringify(drop)}`)
     .toBeTruthy();

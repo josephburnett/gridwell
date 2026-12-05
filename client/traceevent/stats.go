@@ -17,6 +17,9 @@ type Totals struct {
 	SlowestWhy string
 	LongTasks  int
 	LongTaskMs float64
+	// FirstPaintMs is when the first paint ended, in ms since the page's
+	// time origin, the end of the startup Boot begins.
+	FirstPaintMs float64
 	// ShellMirror is the page's own encodes; URLMirror is main's, told with
 	// each frame it sends.
 	ShellMirror, URLMirror Mirror
@@ -45,14 +48,20 @@ func (m Mirror) pairs(prefix string) []string {
 		prefix + "max_ms", ms(m.MaxMs), prefix + "bytes", strconv.Itoa(m.Bytes)}
 }
 
-// Paint tallies one paint and answers its record (DrawAsks.Drawn).
-func (t *Totals) Paint(f DrawAsks, ms float64) Event {
+// Paint tallies one paint, ended at at, and answers its record
+// (DrawAsks.Drawn); the first's carries first_ms, when it ended.
+func (t *Totals) Paint(f DrawAsks, ms, at float64) Event {
 	t.Paints++
 	t.PaintMs += ms
 	if ms > t.SlowestMs {
 		t.SlowestMs, t.SlowestWhy = ms, f.why
 	}
-	return f.Drawn(ms)
+	e := f.Drawn(ms)
+	if t.Paints == 1 {
+		t.FirstPaintMs = at
+		e.KV["first_ms"] = strconv.FormatFloat(at, 'f', 0, 64)
+	}
+	return e
 }
 
 // LongTask tallies one task the browser says blocked the page past 50 ms and
@@ -94,7 +103,8 @@ func (s Stats) Record(why string) Event {
 		"calls", i(s.Calls.Calls), "calls_open", i(s.Calls.Open), "calls_peak", i(s.Calls.PeakOpen),
 		"dropped", i(s.Calls.Dropped), "paints", i(s.Totals.Paints), "paint_ms", ms(s.Totals.PaintMs),
 		"slowest_ms", ms(s.Totals.SlowestMs), "slowest_why", s.Totals.SlowestWhy,
-		"longtasks", i(s.Totals.LongTasks), "longtask_ms", ms(s.Totals.LongTaskMs)}
+		"longtasks", i(s.Totals.LongTasks), "longtask_ms", ms(s.Totals.LongTaskMs),
+		"first_paint_ms", ms(s.Totals.FirstPaintMs)}
 	pairs = append(pairs, s.Totals.ShellMirror.pairs("shell_mirror_")...)
 	pairs = append(pairs, s.Totals.URLMirror.pairs("url_mirror_")...)
 	names := make([]string, 0, len(s.Held))

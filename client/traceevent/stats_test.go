@@ -10,13 +10,16 @@ import (
 // its own record.
 func TestTotalsKeepTheSlowestPaintAndItsReason(t *testing.T) {
 	var tot Totals
-	tot.Paint(DrawNow(WhyPress), 4)
+	first := tot.Paint(DrawNow(WhyPress), 4, 812)
 	var f DrawAsks
 	f.Ask(WhyWheel)
-	e := tot.Paint(f.Take(), 9.5)
-	tot.Paint(DrawNow(WhyDrop), 2)
+	e := tot.Paint(f.Take(), 9.5, 900)
+	tot.Paint(DrawNow(WhyDrop), 2, 950)
 	if e.Kind != "draw" || e.Msg != WhyWheel {
 		t.Errorf("the paint's record reads %+v", e)
+	}
+	if first.KV["first_ms"] != "812" || e.KV["first_ms"] != "" || tot.FirstPaintMs != 812 {
+		t.Errorf("the first paint reads %v and the second %v", first.KV, e.KV)
 	}
 	if tot.Paints != 3 || tot.PaintMs != 15.5 || tot.SlowestMs != 9.5 || tot.SlowestWhy != WhyWheel {
 		t.Errorf("totals %+v, want 3 paints of 15.5 ms, the slowest the wheel's 9.5", tot)

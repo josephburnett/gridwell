@@ -652,7 +652,7 @@ func main() {
 	// from here the flush loop posts it.
 	app.flush = trace.NewFlusher(tr, time.Now, setTimeoutMs, app.postTraceBatch)
 	app.emit(traceevent.Boot(gate.Build(), runtime.Version(),
-		jsString(js.Global().Get("navigator").Get("userAgent"))))
+		jsString(js.Global().Get("navigator").Get("userAgent")), startup()))
 	app.views = newViewCaches(app.previewDecodeFailed, app.renderedRasterFailed, app.paneLayoutUnreadable)
 	app.trans = transition.New(app.enterSegment, app.landTransition)
 	app.nav = nav.New()
@@ -944,7 +944,8 @@ func (a *App) paint(asks traceevent.DrawAsks) {
 	perf := js.Global().Get("performance")
 	start := perf.Call("now").Float()
 	a.paintFrame()
-	a.emit(a.totals.Paint(asks, perf.Call("now").Float()-start))
+	end := perf.Call("now").Float()
+	a.emit(a.totals.Paint(asks, end-start, end))
 }
 
 func (a *App) onDraw(asks traceevent.DrawAsks) {
@@ -1371,4 +1372,14 @@ func (a *App) reportSourceHealth(h *gridwellv1.EventSourceHealth) {
 	if r.Resync != "" {
 		a.persist.sched.healthResync.Transition(r.Resync)
 	}
+}
+
+// startup is web/index.html's marks of the module's load, read once at boot;
+// a page that made none reads zeros.
+func startup() traceevent.Startup {
+	s := traceevent.Startup{GoMs: js.Global().Get("performance").Call("now").Float()}
+	if m := js.Global().Get("gridwellBoot"); m.Truthy() {
+		s.FetchMs, s.ReadyMs, s.Bytes = m.Get("fetch").Float(), m.Get("ready").Float(), m.Get("bytes").Int()
+	}
+	return s
 }

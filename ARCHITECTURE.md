@@ -740,8 +740,12 @@ bad credential, content token, trace batch or shell attach
 
 Each origin writes one `boot` record when it starts (`tracewire.KindBoot`):
 the node its version, commit, go version and home; the client its commit,
-go version and user agent; Electron main its app, Electron and Chrome
-versions. The commit is the go toolchain's stamp (`tracewire.BuildCommit`),
+go version and user agent, and its startup in ms since the page's time
+origin (`traceevent.Startup`, marked by `web/index.html`): the module's fetch
+began (`fetch_ms`), its bytes (`fetched_bytes`), compiled and instantiated
+(`ready_ms`), and Go began (`go_ms`); the first paint's `render/draw` record
+says when it ended (`first_ms`), as the stats record does (`first_paint_ms`).
+Electron main its app, Electron and Chrome versions. The commit is the go toolchain's stamp (`tracewire.BuildCommit`),
 absent from a build with none — a `go test`, or a build in a git worktree.
 
 On the client, a draw is one record, `render/draw`: its msg is the

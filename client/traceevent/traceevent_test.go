@@ -356,14 +356,17 @@ func TestStreamClosesSayWhichKind(t *testing.T) {
 // The client's first record names the build it runs and the browser running
 // it, so a dump from a stale tab or an odd browser says so on its own.
 func TestTheBootRecordNamesTheBuildAndTheBrowser(t *testing.T) {
-	e := Boot("8c779f0", "go1.26.6", "Mozilla/5.0 (X11)")
+	e := Boot("8c779f0", "go1.26.6", "Mozilla/5.0 (X11)", Startup{FetchMs: 12.4, Bytes: 9 << 20, ReadyMs: 310, GoMs: 320})
 	if e.Src != "client" || e.Kind != tracewire.KindBoot {
 		t.Errorf("the boot record is %s/%s", e.Src, e.Kind)
 	}
 	if e.KV["commit"] != "8c779f0" || e.KV["go"] != "go1.26.6" || e.KV["ua"] != "Mozilla/5.0 (X11)" {
 		t.Errorf("the boot record's kv is %v", e.KV)
 	}
-	if _, ok := Boot("", "go1.26.6", "ua").KV["commit"]; ok {
+	if e.KV["fetch_ms"] != "12" || e.KV["fetched_bytes"] != "9437184" || e.KV["ready_ms"] != "310" || e.KV["go_ms"] != "320" {
+		t.Errorf("the boot record's startup is %v", e.KV)
+	}
+	if _, ok := Boot("", "go1.26.6", "ua", Startup{}).KV["commit"]; ok {
 		t.Error("an unstamped build claims a commit")
 	}
 }

@@ -170,7 +170,10 @@
       // load fetches, counts, and instantiates once. bust adds a cache-busting
       // query and bypasses the HTTP cache, so a retry cannot be answered from
       // the same truncated cache entry that failed.
+      // The client's boot record reads these marks (traceevent.Startup).
+      const marks = (globalThis.gridwellBoot = { fetch: 0, bytes: 0, ready: 0 });
       async function load(bust) {
+        marks.fetch = performance.now();
         const resp = await fetch("/gridwell.wasm" + (bust ? "?retry=" + Date.now() : ""),
           bust ? { cache: "reload" } : undefined);
         if (!resp.ok) throw new Error("wasm fetch failed: HTTP " + resp.status);
@@ -212,7 +215,10 @@
         try {
           // short wins over whatever WebAssembly says about the fragment: the
           // download is the fault, and the parse error is the symptom.
-          return { go, result: await WebAssembly.instantiateStreaming(counted, go.importObject) };
+          const result = await WebAssembly.instantiateStreaming(counted, go.importObject);
+          marks.bytes = received;
+          marks.ready = performance.now();
+          return { go, result };
         } catch (e) {
           throw short || e;
         }
