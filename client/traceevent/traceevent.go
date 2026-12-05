@@ -531,15 +531,12 @@ func SelectClearAll(paneID string) Event {
 	return Event{Src: "gesture", Kind: "select", Msg: "clear all", KV: kv("pane", paneID)}
 }
 
-// buttonName is the table over MouseEvent.button.
+// buttonNames is the table over MouseEvent.button.
+var buttonNames = []string{"left", "middle", "right"}
+
 func buttonName(b int) string {
-	switch b {
-	case 0:
-		return "left"
-	case 1:
-		return "middle"
-	case 2:
-		return "right"
+	if b >= 0 && b < len(buttonNames) {
+		return buttonNames[b]
 	}
 	return "button " + strconv.Itoa(b)
 }
