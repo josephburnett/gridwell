@@ -212,42 +212,29 @@ func (a *App) previewDrop(d *dragState, sx, sy float64) {
 // dragging door X cannot drop X into its own child grid.
 func (a *App) dropTargetAt(sx, sy float64, carried dragdrop.Carry) (*dropTarget, bool) {
 	p, r, ok := a.paneAtScreen(sx, sy)
-	if !ok {
-		return nil, false
-	}
-	if p.ContentID() != "" {
+	if !ok || p.ContentID() != "" {
 		return nil, false
 	}
 	ps, ok := p.Screen(r)
 	if !ok {
 		return nil, false
 	}
-	parentCell := ps.Cell()
-	parentOriginX, parentOriginY := ps.CellToScreen(0, 0)
-
 	// An open door under the cursor takes the drop into its child grid.
 	// The rule is dragdrop.DropsIntoDoor's.
 	cellX, cellY := ps.CellAt(sx, sy)
 	if n := a.tileAtCell(p, cellX, cellY); n != nil &&
 		dragdrop.DropsIntoDoor(rpc.IsDoorKind(n.Kind), n.ChildGridId, n.Id, carried) {
 		cp := doorPreviewFor(ps, n)
-		return &dropTarget{
-			pane:     p,
-			gridID:   n.ChildGridId,
-			cellSize: cp.CellPx,
-			originX:  cp.OriginX,
-			originY:  cp.OriginY,
-			door:     n.Id,
-		}, true
+		return &dropTarget{pane: p, gridID: n.ChildGridId, cellSize: cp.CellPx,
+			originX: cp.OriginX, originY: cp.OriginY, door: n.Id}, true
 	}
+	return a.gridTarget(p, ps), true
+}
 
-	return &dropTarget{
-		pane:     p,
-		gridID:   a.gridIDForPane(p),
-		cellSize: parentCell,
-		originX:  parentOriginX,
-		originY:  parentOriginY,
-	}, true
+// gridTarget is a drop onto the grid pane p shows at ps.
+func (a *App) gridTarget(p *pane.Pane, ps dragdrop.Pane) *dropTarget {
+	x, y := ps.CellToScreen(0, 0)
+	return &dropTarget{pane: p, gridID: a.gridIDForPane(p), cellSize: ps.Cell(), originX: x, originY: y}
 }
 
 // pasteTargetAt is what a release at the cursor pastes into, and why it
@@ -285,8 +272,9 @@ func (a *App) pasteTargetAt(sx, sy float64, d *dragState) (*dropTarget, string, 
 	if n == nil || !rpc.KindOf(n.Kind).Tmux || d.carry().Has(n.Id) {
 		return nil, "", false
 	}
-	x, y := ps.CellToScreen(0, 0)
-	return &dropTarget{pane: p, gridID: a.gridIDForPane(p), cellSize: ps.Cell(), originX: x, originY: y, tile: n}, paste.Refusal(d.carried, n), true
+	t := a.gridTarget(p, ps)
+	t.tile = n
+	return t, paste.Refusal(d.carried, n), true
 }
 
 // tileTargetAt is the tile under the cursor as the copy swatch's drop sees
