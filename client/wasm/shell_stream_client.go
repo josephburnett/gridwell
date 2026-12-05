@@ -596,7 +596,7 @@ func (a *App) mirrorShell(conn *shellStreamConn) {
 	if conn.closed {
 		return
 	}
-	a.e2e.shellMirrorPasses++
+	a.see(func(e *e2e) { e.shellMirrorPasses++ })
 	if jpeg := snapshotShellCanvas(conn.container); jpeg != nil {
 		a.views.urlPreview.PutWildcard(conn.tileID, jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
 	}

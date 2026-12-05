@@ -113,7 +113,7 @@ func (a *App) drawLocalEcho(conn *shellStreamConn) {
 	}
 	conn.echoShown = ov
 	if len(ov.Cells) > 0 {
-		a.e2e.localEchoDraws++
+		a.see(func(e *e2e) { e.localEchoDraws++ })
 	}
 	a.placeLocalEcho(conn)
 }

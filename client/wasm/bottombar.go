@@ -105,7 +105,7 @@ func (a *App) drawBottomBar() {
 			a.drawChainCrumb(nc.Crumb, shifted, top, selected)
 		}
 	}
-	a.e2e.crumbsSelected = picked
+	a.see(func(e *e2e) { e.crumbsSelected = picked })
 	a.drawBarTitle(top)
 	a.drawCachedChip(bx, top, bw)
 	a.drawBarSlot()

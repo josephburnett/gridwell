@@ -26,7 +26,8 @@ import (
 )
 
 // e2e is what a spec reads to attribute a behaviour to its stage, and this
-// file is its only reader: the shim writes it and decides nothing from it.
+// file is its only reader: the shim writes it through App.see and decides
+// nothing from it.
 type e2e struct {
 	shellMirrorPasses  int
 	zoomKeyRelays      int            // brackets the IPC hop a zoom chord takes
@@ -54,6 +55,23 @@ type e2e struct {
 	localEchoDraws int
 }
 
+// newE2E is nil on a page without ?e2e=1, so a production page keeps none
+// of the attribution (test/boundary TestE2EIsWrittenOnlyThroughSee).
+func newE2E() *e2e {
+	if !strings.Contains(js.Global().Get("location").Get("search").String(), "e2e=1") {
+		return nil
+	}
+	return &e2e{renderedPanePaints: map[string]int{}, textPreviews: map[string]textPreview{},
+		paintedText: map[string]string{}, selectionPainted: map[string][]string{}, persistPosts: map[string]int{}}
+}
+
+// see is the one writer of e2e: f runs only when the hook is installed.
+func (a *App) see(f func(*e2e)) {
+	if a.e2e != nil {
+		f(a.e2e)
+	}
+}
+
 // shellHold holds the node's shell output back until a spec releases it, the
 // slow link a local echo spec needs.
 var shellHold struct {
@@ -74,8 +92,7 @@ type heldOutput struct {
 // independent oracle for what was created. shellVisitURL, the set* hooks and
 // the shell output hold mutate, and panic ends the program.
 func (a *App) installTestHook() {
-	query := js.Global().Get("location").Get("search").String()
-	if !strings.Contains(query, "e2e=1") {
+	if a.e2e == nil {
 		return
 	}
 	js.Global().Set("__gridwellTest", js.ValueOf(map[string]any{

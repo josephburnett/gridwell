@@ -130,7 +130,7 @@ func (a *App) drawRenderedPreview(n *gridwellv1.Tile, frame markdown.PreviewFram
 	if !ok {
 		return nil
 	}
-	a.e2e.lastRasterSVG = sr.svg
+	a.see(func(e *e2e) { e.lastRasterSVG = sr.svg })
 	d, ok := markdown.PreviewRasterDraw(frame, made.Bucket, renderedPreviewMaxH, made.Scale, x, y, w, h, topInset)
 	if !ok {
 		return nil
@@ -150,14 +150,16 @@ type textPreview struct {
 }
 
 func (a *App) noteTextPreview(tileID string, d *markdown.RasterDraw, rasterW float64) {
-	f := a.e2e.textPreviews[tileID]
-	f.draw, f.rasterW = d, rasterW
-	if d != nil {
-		f.sawRaster = true
-	} else if f.sawRaster {
-		f.rawAfterRaster++
-	}
-	a.e2e.textPreviews[tileID] = f
+	a.see(func(e *e2e) {
+		f := e.textPreviews[tileID]
+		f.draw, f.rasterW = d, rasterW
+		if d != nil {
+			f.sawRaster = true
+		} else if f.sawRaster {
+			f.rawAfterRaster++
+		}
+		e.textPreviews[tileID] = f
+	})
 }
 
 // renderedRasterFailed is rasterprev.Cache's verdict on a document that never

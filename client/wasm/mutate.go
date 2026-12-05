@@ -287,7 +287,7 @@ func jsonBeacon(build func() (string, []byte)) func() (string, []byte, string) {
 // chain is the write's save chain: a content tile's row id, so an ephemeral
 // visit's retire follows it (see deleteEphemeralTile), or empty.
 func (a *App) postFramingPersist(w write) {
-	a.e2e.persistPosts[w.label]++
+	a.see(func(e *e2e) { e.persistPosts[w.label]++ })
 	w.optimistic = true
 	a.post(w)
 }

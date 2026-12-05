@@ -64,8 +64,8 @@ func (a *App) drawMarkdownInPane(p *pane.Pane, n *gridwellv1.Tile, x, y, w, h fl
 		if textedit.FileView(mode) {
 			// The view is the focused pane's overlay; any other pane shows
 			// the file's preview, which reads nothing.
-			a.e2e.paintedText["pane:"+p.ID] = strings.Join(a.drawMarkdownText(a.cctx, filePreview(row), x, y,
-				a.textContentWidth(p), h, scale, 0, markdown.WrapRawText), "\n")
+			lines := a.drawMarkdownText(a.cctx, filePreview(row), x, y, a.textContentWidth(p), h, scale, 0, markdown.WrapRawText)
+			a.see(func(e *e2e) { e.paintedText["pane:"+p.ID] = strings.Join(lines, "\n") })
 			return
 		}
 		ready := a.overlays.textareaReady
@@ -87,8 +87,10 @@ func (a *App) drawMarkdownInPane(p *pane.Pane, n *gridwellv1.Tile, x, y, w, h fl
 					ContentW: a.renderedContentWidth(p),
 				}
 				if a.drawRenderedPreview(n, frame, x, y, w, h, 0) != nil {
-					a.e2e.renderedPanePaints[n.Id]++
-					a.e2e.paintedText["pane:"+p.ID] = "raster:" + a.e2e.lastRasterSVG
+					a.see(func(e *e2e) {
+						e.renderedPanePaints[n.Id]++
+						e.paintedText["pane:"+p.ID] = "raster:" + e.lastRasterSVG
+					})
 					return
 				}
 			}
@@ -96,7 +98,7 @@ func (a *App) drawMarkdownInPane(p *pane.Pane, n *gridwellv1.Tile, x, y, w, h fl
 				lines := a.drawMarkdownText(a.cctx, string(body), originX, originY,
 					a.textContentWidth(p), h+p.TextScrollY*scale, scale, 0, a.memoWrap(n))
 				a.noteTextPreview(n.Id, nil, 0)
-				a.e2e.paintedText["pane:"+p.ID] = strings.Join(lines, "\n")
+				a.see(func(e *e2e) { e.paintedText["pane:"+p.ID] = strings.Join(lines, "\n") })
 			}
 		} else {
 			a.tileBody(n) // warm the cache so the overlay has content when shown
@@ -128,13 +130,14 @@ func (a *App) drawMarkdownNode(n *gridwellv1.Tile, x, y, w, h float64, selected 
 		if row, _ := a.contentRow(n); row.GetTextPresentation() == rpc.TextPresentationInfo {
 			// A file that renders as nothing has no body to read: its preview is
 			// what its row says.
-			a.e2e.paintedText[n.Id] = strings.Join(a.drawMarkdownText(a.cctx, fileinfo.Preview(row), x, y+topInset,
-				frame.ContentW, h-topInset, scale, 0, markdown.WrapRawText), "\n")
+			lines := a.drawMarkdownText(a.cctx, fileinfo.Preview(row), x, y+topInset,
+				frame.ContentW, h-topInset, scale, 0, markdown.WrapRawText)
+			a.see(func(e *e2e) { e.paintedText[n.Id] = strings.Join(lines, "\n") })
 		} else if markdown.PreviewContentVisible(h-topInset, scale) {
 			if n.TextMode == rpc.TextModeRendered {
 				drawn = a.drawRenderedPreview(n, frame, x, y, w, h, topInset)
 				if drawn != nil {
-					a.e2e.paintedText[n.Id] = "raster:" + a.e2e.lastRasterSVG
+					a.see(func(e *e2e) { e.paintedText[n.Id] = "raster:" + e.lastRasterSVG })
 				}
 			}
 			if drawn == nil {
@@ -143,7 +146,7 @@ func (a *App) drawMarkdownNode(n *gridwellv1.Tile, x, y, w, h float64, selected 
 						x-scrollX*scale, y+topInset-scrollY*scale,
 						frame.ContentW, h-topInset+scrollY*scale, scale, 0, a.memoWrap(n))
 					a.noteTextPreview(n.Id, nil, 0)
-					a.e2e.paintedText[n.Id] = strings.Join(lines, "\n")
+					a.see(func(e *e2e) { e.paintedText[n.Id] = strings.Join(lines, "\n") })
 				}
 			}
 		}

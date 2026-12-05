@@ -200,7 +200,7 @@ type App struct {
 	// writes counts dispatched mutations that have not settled.
 	writes inflight.Writes
 
-	e2e e2e
+	e2e *e2e
 
 	// backstop is the outbox re-post cadence, retry.Backstop until the e2e
 	// lowers it to bound one.
@@ -314,11 +314,10 @@ func newFetchState() fetchState {
 // oneShot hands the host a callback it calls once. An unreleased js.Func
 // stays in syscall/js's funcs map for the life of the page.
 func oneShot(fn func()) js.Func {
-	app.e2e.oneShotsArmed++
-	app.e2e.oneShotsLive++
+	app.see(func(e *e2e) { e.oneShotsArmed++; e.oneShotsLive++ })
 	var cb js.Func
 	cb = js.FuncOf(func(js.Value, []js.Value) any {
-		app.e2e.oneShotsLive--
+		app.see(func(e *e2e) { e.oneShotsLive-- })
 		cb.Release()
 		fn()
 		return nil
@@ -637,14 +636,8 @@ func main() {
 		shellAlive:        map[string]bool{},
 		shellAliveProbing: map[string][]func(bool){},
 		traces:            map[string]traceState{},
-		e2e: e2e{
-			renderedPanePaints: map[string]int{},
-			textPreviews:       map[string]textPreview{},
-			paintedText:        map[string]string{},
-			selectionPainted:   map[string][]string{},
-			persistPosts:       map[string]int{},
-		},
-		backstop: retry.NewInterval(retry.Backstop),
+		e2e:               newE2E(),
+		backstop:          retry.NewInterval(retry.Backstop),
 	}
 	// Before anything can draw: the settle timers close over the App.
 	app.persist = newPersistState(app)
@@ -928,7 +921,7 @@ func (a *App) scheduleDraw(why string) {
 	if !a.persist.sched.drawAsks.Ask(why) {
 		return
 	}
-	a.e2e.drawsArmed++
+	a.see(func(e *e2e) { e.drawsArmed++ })
 	js.Global().Call("requestAnimationFrame", oneShot(func() {
 		a.onDraw(a.persist.sched.drawAsks.Take())
 	}))

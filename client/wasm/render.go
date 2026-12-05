@@ -398,7 +398,7 @@ func (a *App) paintFrame() {
 	}
 
 	fillRectC(a.cctx, 0, 0, a.width, a.height, a.pal.Bg)
-	a.e2e.ghostPainted = a.e2e.ghostPainted[:0]
+	a.see(func(e *e2e) { e.ghostPainted = e.ghostPainted[:0] })
 
 	a.adoptPendingViews()
 	clear(a.views.previewDraws)
@@ -602,7 +602,7 @@ func (a *App) drawPane(p *pane.Pane, r pane.Rect) {
 						painted = append(painted, n.Id)
 					}
 				}
-				a.e2e.selectionPainted[p.ID] = painted
+				a.see(func(e *e2e) { e.selectionPainted[p.ID] = painted })
 				a.drawBand(pscreen, p)
 				// The fading outline on the tile this pane most recently ascended out of.
 				if tr, ok := a.traces[p.ID]; ok {
@@ -1038,7 +1038,9 @@ func (a *App) drawGhost() {
 // cells of parentCellSize.
 func (a *App) drawGhostTile(n *gridwellv1.Tile, x, y, parentCellSize float64, frag float64) {
 	w, h := float64(n.W)*parentCellSize, float64(n.H)*parentCellSize
-	a.e2e.ghostPainted = append(a.e2e.ghostPainted, map[string]any{"id": n.Id, "x": x, "y": y, "w": w, "h": h})
+	a.see(func(e *e2e) {
+		e.ghostPainted = append(e.ghostPainted, map[string]any{"id": n.Id, "x": x, "y": y, "w": w, "h": h})
+	})
 	fam := pane.TileFamily(n)
 	// Dashed means this is, or becomes, a link: it shows mid-drag which
 	// right-button mode is armed.
