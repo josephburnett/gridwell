@@ -150,7 +150,7 @@ func (traceInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		if err == nil {
 			s.answered(resp.Any())
 		}
-		s.end(err, connectCode(err))
+		s.end(err, connect.CodeOf(err).String())
 		return resp, err
 	}
 }
@@ -164,7 +164,7 @@ func (traceInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) 
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		s := rpcSpan("web", conn.RequestHeader().Get(tracewire.RequestHeader), conn.Spec().Procedure, nil)
 		err := next(trace.WithRequest(ctx, s.reqID), sawConn{conn, s})
-		s.end(err, connectCode(err))
+		s.end(err, connect.CodeOf(err).String())
 		return err
 	}
 }
@@ -199,34 +199,20 @@ func (st sawStream) RecvMsg(msg any) error {
 	return err
 }
 
-func connectCode(err error) string {
-	if err == nil {
-		return ""
-	}
-	return connect.CodeOf(err).String()
-}
-
-func grpcCode(err error) string {
-	if err == nil {
-		return ""
-	}
-	return status.Code(err).String()
-}
-
 // traceUnary and traceStream are the connection API's half, and stamp what it
 // returns as this node's answer (gwerr.Answered).
 func traceUnary(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 	s := rpcSpan("connection", requestIDOf(ctx), info.FullMethod, req)
 	resp, err := handler(trace.WithRequest(ctx, s.reqID), req)
 	s.answered(resp)
-	s.end(err, grpcCode(err))
+	s.end(err, status.Code(err).String())
 	return resp, gwerr.Answered(err)
 }
 
 func traceStream(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 	s := rpcSpan("connection", requestIDOf(ss.Context()), info.FullMethod, nil)
 	err := handler(srv, sawStream{ss, s, trace.WithRequest(ss.Context(), s.reqID)})
-	s.end(err, grpcCode(err))
+	s.end(err, status.Code(err).String())
 	return gwerr.Answered(err)
 }
 
