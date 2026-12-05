@@ -99,8 +99,8 @@ func (a *App) placeURLView(paneID string, t *gridwellv1.Tile) {
 	if p == nil || !a.engage(a.urlSurface(), p, t.Id, t.Id) {
 		return
 	}
-	v := a.urlViewIn(p, t.Id, a.ownsURLRow(t), rpc.PageContent(t))
-	v.gen = a.urlGens.Next()
+	v := &urlView{tileID: t.Id, owns: a.ownsURLRow(t), page: rpc.PageContent(t), gen: a.urlGens.Next()}
+	v.placeIn(p)
 	a.local(p.ID).urlView = v
 	if !v.page {
 		a.seedURLAddress(t)
@@ -114,11 +114,10 @@ func (a *App) placeURLView(paneID string, t *gridwellv1.Tile) {
 	a.draw(traceevent.WhyLive)
 }
 
-// urlViewIn is the handle for tileID live in pane p.
-func (a *App) urlViewIn(p *pane.Pane, tileID string, owns, page bool) *urlView {
-	v := &urlView{tileID: tileID, paneID: p.ID, descentID: p.ContentID(), anchor: p.Anchor(),
-		path: slices.Clone(p.Path()), owns: owns, page: page}
-	return v
+// placeIn is the handle's place, as shellStreamConn.placeIn is a terminal's.
+func (v *urlView) placeIn(p *pane.Pane) {
+	v.paneID, v.descentID = p.ID, p.ContentID()
+	v.anchor, v.path = p.Anchor(), slices.Clone(p.Path())
 }
 
 // ownsURLRow is urlview.Owns for row t.
@@ -166,8 +165,9 @@ func (a *App) moveURLView(fromID string, to *pane.Pane) {
 	}
 	old := from.urlView
 	from.urlView = nil
-	v := a.urlViewIn(to, old.tileID, old.owns, old.page)
-	v.navDirty, v.lastTitle, v.gen, v.reloadOwed = old.navDirty, old.lastTitle, old.gen, old.reloadOwed
+	moved := *old
+	v := &moved
+	v.placeIn(to)
 	a.local(to.ID).urlView = v
 	a.emit(traceevent.URLMove(fromID, to.ID, v.tileID))
 	urlConsole("move pane=%s→%s tile=%s", fromID, to.ID, v.tileID)
