@@ -663,20 +663,15 @@ func main() {
 	app.applyTheme(app.storedTheme())
 	app.resize()
 
-	app.win.Call("addEventListener", "resize", js.FuncOf(func(this js.Value, args []js.Value) any {
+	onResize := js.FuncOf(func(this js.Value, args []js.Value) any {
 		app.resize()
 		app.draw(traceevent.WhyResize)
 		return nil
-	}))
-
+	})
+	app.win.Call("addEventListener", "resize", onResize)
 	// Mobile browsers resize the visual viewport without a layout resize.
 	if vv := app.win.Get("visualViewport"); vv.Truthy() {
-		vvCb := js.FuncOf(func(this js.Value, args []js.Value) any {
-			app.resize()
-			app.draw(traceevent.WhyResize)
-			return nil
-		})
-		vv.Call("addEventListener", "resize", vvCb)
+		vv.Call("addEventListener", "resize", onResize)
 	}
 
 	// Close every URL stream so the server's final preview write is not missed.
