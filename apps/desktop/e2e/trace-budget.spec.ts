@@ -140,4 +140,7 @@ test('ordinary use does no work nobody asked for', async ({ gw, home, window }, 
 
   const recorded = (JSON.parse(fs.readFileSync(BUDGET, 'utf8')) as { unattributed: number }).unattributed;
   expect(budgetVerdict(left.length, recorded)).toBeNull();
+  // An audit of a session that lost records audits less than happened.
+  const lost = lines.filter((r) => r.src === 'trace' && r.kind === 'drop');
+  expect(lost.map((r) => `${r.origin} ${r.kv?.n}`), 'no trace record dropped in the session').toEqual([]);
 });
