@@ -16,9 +16,13 @@ each, so the session stays responsive and judges by the ledger diff.
 1. **Pick a row.** `git status` is clean and `make check` is green at HEAD.
    Check for work already in flight: `git worktree list` and
    `git branch --list`; a branch named for a row is that row's, so review
-   and land it (step 4) rather than start it again. Otherwise take the row
-   with the largest distance to its floor. A row at its floor is deleted,
-   its count kept as a permanent test, in a commit of its own.
+   and land it (step 4) rather than start it again. Otherwise rotate: a
+   run starts with a row other than the one the last run started with, the
+   `debt` row taking its turn like any other and never first twice in a row
+   (Joe, 2026-12-06: "have it *rotate* which it starts with").
+   `git log --format=%s -- test/boundary/ratchet.txt` says which rows the
+   last runs moved. A row at its floor is deleted, its count kept as a
+   permanent test, in a commit of its own.
 
 2. **Brief one agent.** Opus, in a worktree off main
    (`git -C /home/joe/gridwell worktree add .worktrees/<row> -b <row> main`).
@@ -51,9 +55,9 @@ each, so the session stays responsive and judges by the ledger diff.
    tail: a red commit was pushed once by misreading a log. Push green.
    Remove the worktree and branch. Dismiss the agent.
 
-5. **Pay the debt.** While the `debt` row is above zero, the next row is
-   paying it back, by the ways the lines row names, not a new row
-   (CLAUDE.md How to work 10).
+5. **Pay the debt in its turn.** While the `debt` row is above zero it is
+   a row of the rotation, paid back by the ways the lines row names
+   (CLAUDE.md How to work 10); it does not hold the class rows back.
 
 6. **Find the next row.** When no row is above its floor, run
    `/assessment`. It adds rows or notes; the loop continues with the rows.
