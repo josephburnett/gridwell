@@ -25,6 +25,8 @@ func TestClassifyWheel(t *testing.T) {
 		// wheel wherever it is, alt or not.
 		{"over the menu scrolls its strip", WheelInput{OverMenu: true, OverEnterableDoor: true, Zone: wsbar.ZoneBar}, WheelScrollMenu},
 		{"alt over the menu scrolls its strip", WheelInput{OverMenu: true, Alt: true}, WheelScrollMenu},
+		{"over no pane, the notice row, nothing", WheelInput{OffPane: true}, WheelIgnore},
+		{"alt over no pane, nothing", WheelInput{OffPane: true, Alt: true}, WheelIgnore},
 		// The bar is under no pane, so a wheel there zooms the focused pane
 		// about its centre, or nothing when that pane is inside a document or
 		// alt is held, since alt zooms no grid.

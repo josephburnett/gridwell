@@ -270,26 +270,20 @@ func (a *App) onWheel(this js.Value, args []js.Value) any {
 		}
 	}
 	p, r, ok := a.paneAtScreen(sx, sy)
-	if !ok {
-		return nil
-	}
 	// gesture.ClassifyWheel routes; this handler only resolves the impure facts.
+	in := gesture.WheelInput{OffPane: !ok, Alt: alt}
 	var hoverDoor *gridwellv1.Tile
-	ps, shown := p.Screen(r)
-	if shown && p.ContentID() == "" {
-		if t := a.tileAtScreen(p, r, sx, sy); t != nil && rpc.IsDoorKind(t.Kind) && t.ChildGridId != "" {
-			hoverDoor = t
+	if ok {
+		if _, shown := p.Screen(r); shown && p.ContentID() == "" {
+			if t := a.tileAtScreen(p, r, sx, sy); t != nil && rpc.IsDoorKind(t.Kind) && t.ChildGridId != "" {
+				hoverDoor = t
+			}
 		}
+		in.TextFocused, in.URLDescent = p.ContentID() != "", a.isURLDescent(p)
+		in.LiveURLView, in.InContentBox = a.urlViewFor(p.ID) != nil, pointInPaneContent(r, sx, sy)
+		in.TextModeRendered, in.OverEnterableDoor = p.TextMode == rpc.TextModeRendered, hoverDoor != nil
 	}
-	switch gesture.ClassifyWheel(gesture.WheelInput{
-		TextFocused:       p.ContentID() != "",
-		URLDescent:        a.isURLDescent(p),
-		LiveURLView:       a.urlViewFor(p.ID) != nil,
-		InContentBox:      pointInPaneContent(r, sx, sy),
-		TextModeRendered:  p.TextMode == rpc.TextModeRendered,
-		OverEnterableDoor: hoverDoor != nil,
-		Alt:               alt,
-	}) {
+	switch gesture.ClassifyWheel(in) {
 	case gesture.WheelSwallow:
 		// A live URL view scrolls itself; a stray wheel must not zoom the pane.
 		args[0].Call("preventDefault")
@@ -303,6 +297,7 @@ func (a *App) onWheel(this js.Value, args []js.Value) any {
 		return nil
 	case gesture.WheelZoomDoor:
 		// The settle persister posts one framing write per tile at flush.
+		ps, _ := p.Screen(r)
 		x0, y0 := ps.CellToScreen(float64(hoverDoor.X), float64(hoverDoor.Y))
 		x1, _ := ps.CellToScreen(float64(hoverDoor.X)+1, float64(hoverDoor.Y))
 		parentCell := x1 - x0

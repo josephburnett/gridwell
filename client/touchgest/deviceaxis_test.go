@@ -237,13 +237,7 @@ func deviceSurfaces() []surface {
 	grid := gesture.Input{InGridView: true}
 	shown := gesture.PressInput{OverPane: true, Shown: true}
 	return []surface{
-		// A wheel over no pane is the shim's.
-		{"notice row", "input.go", func(r record) (string, bool) {
-			if r.button < 0 {
-				return "", false
-			}
-			return onCanvas(gesture.PressInput{OverNotices: true}, grid, nil, gesture.WheelInput{})(r)
-		}, "", true},
+		{"notice row", "input.go", onCanvas(gesture.PressInput{OverNotices: true}, grid, nil, gesture.WheelInput{OffPane: true}), "", true},
 		{"bar: + circle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true},
 		{"bar: title", "input.go", barRegion(wsbar.ZoneBar, 210), "", true},
 		{"bar: name beside the title", "input.go", barRegion(wsbar.ZoneBar, 190), "", true},

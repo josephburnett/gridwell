@@ -27,6 +27,8 @@ const (
 type WheelInput struct {
 	// OverMenu is the wheel over the open + menu's popover.
 	OverMenu bool
+	// OffPane is no pane under the wheel and no bar: the notice row.
+	OffPane bool
 	// Zone is where the wheel is in the bar's band, which no pane is under;
 	// on the bar every other field describes the FOCUSED pane.
 	Zone wsbar.Zone
@@ -55,6 +57,8 @@ func ClassifyWheel(in WheelInput) WheelAction {
 		return WheelIgnore
 	case in.Zone == wsbar.ZoneBar:
 		return WheelZoomFocused
+	case in.OffPane:
+		return WheelIgnore
 	case in.TextFocused:
 	case in.Alt && in.OverEnterableDoor:
 		return WheelZoomDoor
