@@ -16,6 +16,10 @@ func TestRoutePress(t *testing.T) {
 	}{
 		{"a gesture owns the pointer", with(grid, func(in *PressInput) { in.Act = PressNothing }), RouteNothing},
 		{"mid-transition", with(grid, func(in *PressInput) { in.Act = PressFocuses }), RouteFocus},
+		// A right press on a workspace tile's outline is the pane it borders
+		// (pane.GutterPane), and a press's focus lands while a transition
+		// animates, only its gesture waiting.
+		{"mid-transition, right on the outline", PressInput{Act: PressFocuses, Button: 2, OverPane: true}, RouteFocus},
 		{"notice, left", PressInput{OverNotices: true, OverPane: true}, RouteNotice},
 		{"notice, right", PressInput{OverNotices: true, Button: 2}, RouteNoticeDismiss},
 		{"bar", PressInput{Bar: wsbar.ZoneBar, OverPane: true}, RouteBar},
