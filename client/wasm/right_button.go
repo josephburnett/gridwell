@@ -165,7 +165,7 @@ func (a *App) onViewPress(vp viewPress, button int) {
 	switch {
 	case act == gesture.PressFocuses:
 	case button == 0 && vp.at:
-		a.armLeftResize(a.paneRect(p.ID), vp.sx, vp.sy)
+		a.armLeftResize(a.leftResizeAxes(a.paneRect(p.ID), vp.sx, vp.sy), vp.sx, vp.sy)
 	case button == 1:
 		a.menu.Close()
 		a.ascendPane(p)
@@ -512,13 +512,13 @@ type leftResizeState struct {
 	planted pane.Planted
 }
 
-// armLeftResize arms one resize per axis grabbed, true when anything armed.
-func (a *App) armLeftResize(r pane.Rect, sx, sy float64) bool {
+// leftResizeAxes is one resize per axis a left press at (sx, sy) grabs, none
+// off a divider.
+func (a *App) leftResizeAxes(r pane.Rect, sx, sy float64) []leftResizeAxis {
 	grab, divs := a.dividerGrab(r, sx, sy)
 	// dividerResizeCursor shares this gating, so the cursor cannot disagree.
-	arm, _ := gesture.ResizeAffordance(grab)
-	if !arm {
-		return false
+	if arm, _ := gesture.ResizeAffordance(grab); !arm {
+		return nil
 	}
 	var axes []leftResizeAxis
 	add := func(d pane.Divider) {
@@ -534,15 +534,19 @@ func (a *App) armLeftResize(r pane.Rect, sx, sy float64) bool {
 	if grab.HasVert {
 		add(divs[grab.Vert])
 	}
+	return axes
+}
+
+// armLeftResize arms the resizes of axes, if any.
+func (a *App) armLeftResize(axes []leftResizeAxis, sx, sy float64) {
 	if len(axes) == 0 {
-		return false
+		return
 	}
 	a.leftResize = &leftResizeState{axes: axes, curX: sx, curY: sy,
 		press: pane.RatiosOf(a.tree.Root), planted: a.tree.Plant(a.rootLayoutRect())}
 	// Park live surfaces now; canvasGesture reads leftResize. Half the
 	// grab band can sit over a view that would eat the next mousemove.
 	a.draw(traceevent.WhyPress)
-	return true
 }
 
 // dividerResizeCursor goes through the same gesture.ResizeAffordance

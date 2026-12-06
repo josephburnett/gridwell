@@ -189,50 +189,61 @@ func barRegion(zone wsbar.Zone, x float64) verdict {
 
 var barActions = map[wsbar.Action]bool{}
 
-// inGrid routes the right press through gesture.Classify, a shift + left
-// press through gesture.ClassifySelect, a left press that does not move
-// through click (a click verdict) and a wheel through gesture.ClassifyWheel;
-// a left drag and the middle button are the shim's.
-func inGrid(in gesture.Input, click func() (string, bool), wheel gesture.WheelInput) verdict {
+// onCanvas routes a press through gesture.RoutePress at the surface's facts,
+// a right press it gives the pane on through gesture.Classify at right, and a
+// wheel through gesture.ClassifyWheel; left, when not nil, takes a left
+// press's route on to the verdict its release or landing reads.
+func onCanvas(at gesture.PressInput, right gesture.Input, left func(r record, route gesture.Route) string, wheel gesture.WheelInput) verdict {
 	return func(r record) (string, bool) {
-		switch {
-		case r.button < 0:
+		if r.button < 0 {
 			return fmt.Sprint("wheel ", gesture.ClassifyWheel(wheel)), true
-		case r.button == 2:
-			return fmt.Sprint("right ", gesture.Classify(in)), true
-		case r.button == 0 && r.shift:
-			return fmt.Sprint("select ", gesture.ClassifySelect(gesture.SelectInput{
-				Shift: true, GridPlace: in.InGridView, OverTile: in.OverTile})), true
-		case r.button == 0 && !r.moved && click != nil:
-			return click()
 		}
-		return "", false
+		at.Button, at.Shift = r.button, r.shift
+		route := gesture.RoutePress(at)
+		switch {
+		case route == gesture.RouteRight:
+			return fmt.Sprint("right ", gesture.Classify(right)), true
+		case r.button == 0 && left != nil:
+			return left(r, route), true
+		}
+		return fmt.Sprint("press ", route), true
 	}
 }
 
-// tileDrag routes a left drag of a tile through dragdrop.DecideDrop: a
-// Gridwell door and a directory's door, each onto another directory's grid
-// and onto the trashcan.
-func tileDrag(next verdict) verdict {
-	return func(r record) (string, bool) {
-		if r.button != 0 || !r.moved {
-			return next(r)
-		}
-		var out []string
-		for _, file := range []bool{false, true} {
-			for _, trash := range []bool{false, true} {
-				out = append(out, fmt.Sprint(dragdrop.DecideDrop(dragdrop.DropInput{Started: true, TileID: "7",
-					HasTarget: !trash, OverDelete: trash, Touch: r.touch, CarriesFile: file})))
-			}
-		}
-		return "drag " + strings.Join(out, "/"), true
+// tileLeft takes a left drag of a tile through dragdrop.DecideDrop, a
+// Gridwell door and a directory's door each onto another directory's grid and
+// onto the trashcan, and its release in place through gesture.DecideTileClick.
+func tileLeft(r record, route gesture.Route) string {
+	switch {
+	case route != gesture.RouteDrag:
+		return fmt.Sprint("press ", route)
+	case !r.moved:
+		// A text's click on a link its rendered preview draws opens it below.
+		return fmt.Sprint("click ", gesture.DecideTileClick(gesture.ClickInput{Door: true}), " ",
+			gesture.DecideTileClick(gesture.ClickInput{ContentDescent: true, RenderedLink: true}))
 	}
+	var out []string
+	for _, file := range []bool{false, true} {
+		for _, trash := range []bool{false, true} {
+			out = append(out, fmt.Sprint(dragdrop.DecideDrop(dragdrop.DropInput{Started: true, TileID: "7",
+				HasTarget: !trash, OverDelete: trash, Touch: r.touch, CarriesFile: file})))
+		}
+	}
+	return "drag " + strings.Join(out, "/")
 }
 
 func deviceSurfaces() []surface {
 	door := gesture.WheelInput{OverEnterableDoor: true}
+	grid := gesture.Input{InGridView: true}
+	shown := gesture.PressInput{OverPane: true, Shown: true}
 	return []surface{
-		{"notice row", "input.go", shimOnly, "", false},
+		// A wheel over no pane is the shim's.
+		{"notice row", "input.go", func(r record) (string, bool) {
+			if r.button < 0 {
+				return "", false
+			}
+			return onCanvas(gesture.PressInput{OverNotices: true}, grid, nil, gesture.WheelInput{})(r)
+		}, "", true},
 		{"bar: + circle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true},
 		{"bar: title", "input.go", barRegion(wsbar.ZoneBar, 210), "", true},
 		{"bar: name beside the title", "input.go", barRegion(wsbar.ZoneBar, 190), "", true},
@@ -240,19 +251,15 @@ func deviceSurfaces() []surface {
 		{"bar: crumb", "input.go", barRegion(wsbar.ZoneBar, wsbar.BoundaryW+2), "", true},
 		{"bar: current crumb", "input.go", barRegion(wsbar.ZoneBar, wsbar.BoundaryW+wsbar.RowH+2), "", true},
 		{"band beside the bar", "input.go", barRegion(wsbar.ZoneBand, 0), "", true},
-		{"+ menu", "input.go", shimOnly, "", false},
-		{"pane edge", "input.go", inGrid(gesture.Input{InGridView: true, Region: pane.RegionSplitTop},
-			func() (string, bool) {
-				arm, _ := gesture.ResizeAffordance(pane.DividerGrab{HasVert: true})
-				return fmt.Sprint("resize ", arm), true
-			}, gesture.WheelInput{}), "", false},
-		{"door tile", "input.go", tileDrag(inGrid(gesture.Input{InGridView: true, OverTile: true, InTileCenter: true},
-			func() (string, bool) {
-				// A text's click on a link its rendered preview draws opens it below.
-				return fmt.Sprint("click ", gesture.DecideTileClick(gesture.ClickInput{Door: true}), " ",
-					gesture.DecideTileClick(gesture.ClickInput{ContentDescent: true, RenderedLink: true})), true
-			}, door)), `"on touch a long-press lifted in place toggles" (2026-10-15)`, true},
-		{"grid background", "input.go", inGrid(gesture.Input{InGridView: true}, nil, gesture.WheelInput{}), "", false},
+		// A swatch of the open menu, over a grid.
+		{"+ menu", "input.go", onCanvas(gesture.PressInput{InMenu: true, OverSwatch: true, OverPane: true, Shown: true},
+			grid, nil, gesture.WheelInput{OverMenu: true}), "", true},
+		{"pane edge", "input.go", onCanvas(gesture.PressInput{OverPane: true, Shown: true, OnDivider: true},
+			gesture.Input{InGridView: true, Region: pane.RegionSplitTop}, nil, gesture.WheelInput{}), "", true},
+		{"door tile", "input.go", onCanvas(gesture.PressInput{OverPane: true, Shown: true, OverTile: true},
+			gesture.Input{InGridView: true, OverTile: true, InTileCenter: true}, tileLeft, door),
+			`"on touch a long-press lifted in place toggles" (2026-10-15)`, true},
+		{"grid background", "input.go", onCanvas(shown, grid, nil, gesture.WheelInput{}), "", true},
 		// Any press lands its focus alone while a transition animates; touch's
 		// Select there finds no armed drag, as the mouse's shift press arms none.
 		{"any pane mid-transition", "input.go", func(r record) (string, bool) {
@@ -261,15 +268,10 @@ func deviceSurfaces() []surface {
 			}
 			return fmt.Sprint("press focuses, gesture ", gesture.PressStartsGesture(true)), true
 		}, "", true},
-		{"live content", "input.go", func(r record) (string, bool) {
-			switch {
-			case r.button < 0:
-				return fmt.Sprint("wheel ", gesture.ClassifyWheel(gesture.WheelInput{TextFocused: true, InContentBox: true})), true
-			case r.button == 0 && !r.moved:
-				return fmt.Sprint("land ", gesture.Land(gesture.SurfaceRawText, true)), true
-			}
-			return "", false
-		}, "", false},
+		{"live content", "input.go", onCanvas(gesture.PressInput{OverPane: true, Content: true}, gesture.Input{},
+			func(r record, route gesture.Route) string {
+				return fmt.Sprint("press ", route, " land ", gesture.Land(gesture.SurfaceRawText, true))
+			}, gesture.WheelInput{TextFocused: true, InContentBox: true}), "", true},
 		{"circle menu", "circle_menu.go", shimOnly, "", false},
 		{"editing textarea", "overlay_mouse.go", shimOnly, "", false},
 		{"text mode toggle", "text_overlay.go", shimOnly, "", false},

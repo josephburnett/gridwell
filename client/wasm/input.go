@@ -372,32 +372,90 @@ func (d *dragState) grabTile(n *gridwellv1.Tile, cursorCellX, cursorCellY, tlX, 
 	d.originScreenY = tlY
 }
 
-func (a *App) onMouseDown(this js.Value, args []js.Value) any {
-	sx, sy := mouseXY(args[0], a.canvas)
-	a.emit(traceevent.Press(a.paneIDAt(sx, sy), args[0].Get("button").Int(), modsOf(args[0]), false))
-	switch gesture.Press(a.trans.Any(), a.armed()) {
-	case gesture.PressNothing:
-		return nil
-	case gesture.PressFocuses:
-		if a.bottomBarClick(sx, sy, args[0].Get("button").Int(), modsOf(args[0]), false) {
-			return nil
+// pressSite is a press's facts and what they were read from, which its route
+// acts on.
+type pressSite struct {
+	in           gesture.PressInput
+	menu         *pane.Pane
+	menuRect     pane.Rect
+	template     *gridwellv1.Tile
+	item         int
+	p            *pane.Pane
+	r            pane.Rect
+	cellX, cellY int64
+	tile         *gridwellv1.Tile
+	resize       []leftResizeAxis
+}
+
+// pressSite resolves the facts gesture.RoutePress reads at (sx, sy), for a
+// mouse's press and a finger's Select alike.
+func (a *App) pressSite(sx, sy float64, button int, mods traceevent.Mods) pressSite {
+	s := pressSite{item: -1, in: gesture.PressInput{Button: button, Shift: mods.Shift, Ctrl: mods.Ctrl, Meta: mods.Meta}}
+	noticesH := errsurface.NoticesHeight(a.errs.Len())
+	s.in.OverNotices = noticesH > 0 && sy >= a.height-noticesH
+	if bx, top, bw, ok := a.bottomBarRect(); ok {
+		s.in.Bar = wsbar.Where(sx, sy, bx, top, bw)
+	}
+	if mp, mr, ok := a.menuPaneForPointer(); ok {
+		s.menu, s.menuRect = mp, mr
+		s.template, s.item = a.menuTemplateAt(mp, sx, sy)
+		s.in.OverTemplate = s.template != nil
+		s.in.InMenu = a.pointInMenu(mp, sx, sy)
+		s.in.OverMenuToggle = a.pointInMenuToggle(mp, sx, sy)
+		if s.template == nil {
+			s.item = a.menuTileIndexAt(mp, sx, sy)
 		}
-		if p, _, ok := a.paneAtScreen(sx, sy); ok {
+		s.in.OverSwatch = s.item >= 0
+		s.in.OverStrip = a.menuLayoutFor(mp).StripRect().Contains(sx, sy)
+	}
+	var ok bool
+	s.p, s.r, ok = a.paneAtScreen(sx, sy)
+	if !ok && button == 2 {
+		s.p, s.r, ok = a.paneAtGutter(sx, sy)
+	}
+	s.in.OverPane = ok
+	if !ok || button != 0 {
+		return s
+	}
+	s.resize = a.leftResizeAxes(s.r, sx, sy)
+	s.in.OnDivider = len(s.resize) > 0
+	s.in.Content = s.p.ContentID() != ""
+	if ps, shown := s.p.Screen(s.r); shown {
+		s.in.Shown = true
+		s.cellX, s.cellY = ps.CellAt(sx, sy)
+		s.tile = a.tileAtCell(s.p, s.cellX, s.cellY)
+		s.in.OverTile = s.tile != nil
+	}
+	return s
+}
+
+// onMouseDown gathers the press's facts and does what gesture.RoutePress
+// routes it to.
+func (a *App) onMouseDown(this js.Value, args []js.Value) any {
+	ev := args[0]
+	sx, sy := mouseXY(ev, a.canvas)
+	button, mods := ev.Get("button").Int(), modsOf(ev)
+	a.emit(traceevent.Press(a.paneIDAt(sx, sy), button, mods, false))
+	s := a.pressSite(sx, sy, button, mods)
+	s.in.Act = gesture.Press(a.trans.Any(), a.armed())
+	// A landing ghost parks every live surface, and its drop has already
+	// committed, so a press ends the landing rather than missing a surface.
+	if s.in.Act == gesture.PressStarts {
+		a.ghost = nil
+	}
+	p, route := s.p, gesture.RoutePress(s.in)
+	switch route {
+	case gesture.RouteNothing:
+		return nil
+	case gesture.RouteFocus:
+		if !a.bottomBarClick(sx, sy, button, mods, false) && p != nil {
 			a.focusToPane(p)
 		}
 		return nil
-	}
-	// A landing ghost parks every live surface, and its drop has already
-	// committed, so a press ends the landing rather than missing a surface.
-	if a.ghost != nil {
-		a.ghost = nil
-	}
-	// The notice row occupies the band layoutPanes reserved below every pane,
-	// so a click there cannot be meant for a pane; errsurface owns the geometry
-	// and says what the press did. A button answers the left button only.
-	if noticesH := errsurface.NoticesHeight(a.errs.Len()); noticesH > 0 && sy >= a.height-noticesH {
-		press := a.errs.PressAt(sx, sy, a.height-noticesH, a.width)
-		if args[0].Get("button").Int() == 0 {
+	case gesture.RouteNotice, gesture.RouteNoticeDismiss:
+		// errsurface owns the row's geometry and says what the press did.
+		press := a.errs.PressAt(sx, sy, a.height-errsurface.NoticesHeight(a.errs.Len()), a.width)
+		if route == gesture.RouteNotice {
 			switch press.Action {
 			case errsurface.Reload:
 				a.reloadPage()
@@ -410,151 +468,108 @@ func (a *App) onMouseDown(this js.Value, args []js.Value) any {
 			a.draw(traceevent.WhyPress)
 		}
 		return nil
-	}
-	// A left-click on a workspace tile crumb goes there, closing everything deeper,
-	// the one gesture that crosses the level boundary; a right-click renames.
-	if a.bottomBarClick(sx, sy, args[0].Get("button").Int(), modsOf(args[0]), true) {
-		args[0].Call("preventDefault")
+	case gesture.RouteBar:
+		a.bottomBarClick(sx, sy, button, mods, true)
+		ev.Call("preventDefault")
 		return nil
-	}
-	// Routed before pane resolution: resolving the pane under the popover first
-	// would close the very menu being used. Missing a swatch swallows the click.
-	// A right press on a template copies it out, as on any tile; elsewhere
-	// over the popover it is the canvas's, as it always was.
-	if mp, _, ok := a.menuPaneForPointer(); ok && args[0].Get("button").Int() == 2 {
-		if t, idx := a.menuTemplateAt(mp, sx, sy); t != nil {
-			args[0].Call("preventDefault")
-			a.setRightDrag((&rightDragState{kind: rightDragCarry}).at(sx, sy))
-			a.startTemplateDrag(mp, idx, t, sx, sy, rightDragIntent(modsOf(args[0]).Ctrl))
-			return nil
+	case gesture.RouteTemplate:
+		ev.Call("preventDefault")
+		a.setRightDrag((&rightDragState{kind: rightDragCarry}).at(sx, sy))
+		a.startTemplateDrag(s.menu, s.item, s.template, sx, sy, rightDragIntent(mods.Ctrl))
+		return nil
+	case gesture.RouteMenuToggle:
+		// The templates are read for an open strip alone: nothing for nobody.
+		if a.menu.ToggleStrip() {
+			a.runGesture(nav.Gesture{Kind: nav.GestureShowStrip, GridID: a.templates})
 		}
-	}
-	if mp, mr, ok := a.menuPaneForPointer(); ok && args[0].Get("button").Int() == 0 {
-		if a.pointInMenu(mp, sx, sy) {
-			// Not a swatch, so no drag arms; it changes only the menu.
-			if a.pointInMenuToggle(mp, sx, sy) {
-				// The templates are read for an open strip alone: nothing
-				// for nobody.
-				if a.menu.ToggleStrip() {
-					a.runGesture(nav.Gesture{Kind: nav.GestureShowStrip, GridID: a.templates})
-				}
-				a.draw(traceevent.WhyPress)
-				return nil
-			}
-			if idx := a.menuTileIndexAt(mp, sx, sy); idx >= 0 {
-				a.startMenuDrag(mp, mr, idx, sx, sy)
-			} else if a.menuLayoutFor(mp).StripRect().Contains(sx, sy) {
-				a.stripScroll = &sy
-			}
-			return nil
-		}
-	}
-	button := args[0].Get("button").Int()
-	p, r, ok := a.paneAtScreen(sx, sy)
-	if !ok && button == 2 {
-		p, r, ok = a.paneAtGutter(sx, sy)
-	}
-	if !ok {
+		a.draw(traceevent.WhyPress)
+		return nil
+	case gesture.RouteMenuSwatch:
+		a.startMenuDrag(s.menu, s.menuRect, s.item, sx, sy)
+		return nil
+	case gesture.RouteMenuStrip:
+		a.stripScroll = &sy
+		return nil
+	case gesture.RouteMenuSwallow:
 		return nil
 	}
 	a.focusToPane(p)
-	if button == 2 {
-		args[0].Call("preventDefault")
+	switch route {
+	case gesture.RouteRight:
+		ev.Call("preventDefault")
 		// The modifiers are read at the press and never again; see
 		// rightDragIntent and gesture.RightClickIsSplitNav.
-		a.onRightDown(p, r, sx, sy, rightDragIntent(modsOf(args[0]).Ctrl),
-			gesture.SplitNav(args[0].Get("ctrlKey").Truthy(), args[0].Get("metaKey").Truthy()))
+		a.onRightDown(p, s.r, sx, sy, rightDragIntent(mods.Ctrl), gesture.SplitNav(mods.Ctrl, mods.Meta))
 		return nil
-	}
-	if button == 1 {
-		// The in-pane shortcut for the bar's crumb ascent. preventDefault
-		// suppresses the browser's middle-click autoscroll.
-		args[0].Call("preventDefault")
+	case gesture.RouteAscend:
+		// preventDefault suppresses the browser's middle-click autoscroll.
+		ev.Call("preventDefault")
 		a.menu.Close()
 		a.ascendPane(p)
 		return nil
-	}
-	if button != 0 {
+	case gesture.RouteLeftResize:
+		// preventDefault because native selection engages past the OS drag
+		// threshold and steals the pointer; that steal is invisible to
+		// synthetic input, so the e2e pins the prevented flag instead.
+		ev.Call("preventDefault")
+		a.armLeftResize(s.resize, sx, sy)
 		return nil
 	}
-
-	// Checked first, so a grab near the edge wins over content interactions.
-	// preventDefault because native selection engages past the OS drag threshold
-	// and steals the pointer; that steal is invisible to synthetic input, so the
-	// e2e pins the prevented flag instead.
-	if a.armLeftResize(r, sx, sy) {
-		args[0].Call("preventDefault")
-		return nil
-	}
-
-	// A surface that was not there to take the press gets it from here.
-	if p.ContentID() != "" {
-		// Held off so the canvas does not take the keyboard from the
-		// surface the press lands on; see applyKeyboard.
-		args[0].Call("preventDefault")
-		if a.menu.OpenOn(p.ID) {
-			a.menu.Close()
-		}
-		a.draw(traceevent.WhyPress) // un-parks the surface the press lands on
-		a.landPress(p, r, sx, sy, args[0])
-		return nil
-	}
-
-	// A click inside the popover was claimed above, so this one is outside it.
 	if a.menu.OpenOn(p.ID) {
 		a.menu.Close()
 		a.draw(traceevent.WhyPress)
-		// fall through so the click also pans / selects
 	}
+	switch route {
+	case gesture.RouteLand:
+		// Held off so the canvas does not take the keyboard from the surface
+		// the press lands on; see applyKeyboard.
+		ev.Call("preventDefault")
+		a.draw(traceevent.WhyPress) // un-parks the surface the press lands on
+		a.landPress(p, s.r, sx, sy, ev)
+	case gesture.RouteSelectToggle:
+		a.toggleSelected(p, s.tile)
+	case gesture.RouteSelectBand:
+		a.armBand(p, s.cellX, s.cellY)
+	case gesture.RouteDrag:
+		a.armLeftDrag(s, sx, sy, mods)
+	}
+	return nil
+}
 
-	ps, ok := p.Screen(r)
-	if !ok {
-		return nil
-	}
-	cellX, cellY := ps.CellAt(sx, sy)
-	n := a.tileAtCell(p, cellX, cellY)
-	switch gesture.ClassifySelect(gesture.SelectInput{
-		Shift: args[0].Get("shiftKey").Truthy(), Ctrl: args[0].Get("ctrlKey").Truthy(),
-		Meta: args[0].Get("metaKey").Truthy(), GridPlace: p.ContentID() == "", OverTile: n != nil,
-	}) {
-	case gesture.SelectToggle:
-		a.toggleSelected(p, n)
-		return nil
-	case gesture.SelectBand:
-		a.armBand(p, cellX, cellY)
-		return nil
-	}
-	parentCell := ps.Cell()
+// armLeftDrag arms a left drag from the press s: the tile under it, or a child
+// preview tile inside a door there, or with neither a pan.
+func (a *App) armLeftDrag(s pressSite, sx, sy float64, mods traceevent.Mods) {
+	p, r, n := s.p, s.r, s.tile
+	ps, _ := p.Screen(r)
 	a.dragging = (&dragState{
 		originPaneID: p.ID,
-		splitNav:     gesture.SplitNav(args[0].Get("ctrlKey").Truthy(), args[0].Get("metaKey").Truthy()),
+		splitNav:     gesture.SplitNav(mods.Ctrl, mods.Meta),
 		touch:        a.fingerPress,
-		tileID:       "",
 		// Overridden below if the drag lands on a child preview tile.
 		srcGridID:    a.gridIDForPane(p),
-		srcCellSize:  parentCell,
+		srcCellSize:  ps.Cell(),
 		snapshotTile: &gridwellv1.Tile{},
 		pressView:    p.View,
 	}).at(sx, sy)
-	if n != nil {
-		// Pull out of door: when a child preview tile sits at the cursor, that
-		// is the drag source, not the door.
-		if child := a.childTileAtScreen(p, r, n, sx, sy); child != nil {
-			cp := doorPreviewFor(ps, n)
-			cxF, cyF := cp.ChildCellAtScreen(sx, sy)
-			tlX, tlY := cp.CellToScreen(float64(child.X), float64(child.Y))
-			a.dragging.grabTile(child, cxF, cyF, tlX, tlY)
-			a.dragging.srcGridID = n.ChildGridId
-			a.dragging.srcCellSize = cp.CellPx
-			a.dragging.carried = a.carryRows(n.ChildGridId, child)
-			return nil
-		}
-		cx, cy := ps.ScreenToCell(sx, sy)
-		tlX, tlY := ps.CellToScreen(float64(n.X), float64(n.Y))
-		a.dragging.grabTile(n, cx, cy, tlX, tlY)
-		a.dragging.carried = a.carryRows(a.dragging.srcGridID, n)
+	if n == nil {
+		return
 	}
-	return nil
+	// Pull out of door: when a child preview tile sits at the cursor, that
+	// is the drag source, not the door.
+	if child := a.childTileAtScreen(p, r, n, sx, sy); child != nil {
+		cp := doorPreviewFor(ps, n)
+		cxF, cyF := cp.ChildCellAtScreen(sx, sy)
+		tlX, tlY := cp.CellToScreen(float64(child.X), float64(child.Y))
+		a.dragging.grabTile(child, cxF, cyF, tlX, tlY)
+		a.dragging.srcGridID = n.ChildGridId
+		a.dragging.srcCellSize = cp.CellPx
+		a.dragging.carried = a.carryRows(n.ChildGridId, child)
+		return
+	}
+	cx, cy := ps.ScreenToCell(sx, sy)
+	tlX, tlY := ps.CellToScreen(float64(n.X), float64(n.Y))
+	a.dragging.grabTile(n, cx, cy, tlX, tlY)
+	a.dragging.carried = a.carryRows(a.dragging.srcGridID, n)
 }
 
 func (a *App) onMouseMove(this js.Value, args []js.Value) any {

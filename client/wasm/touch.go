@@ -113,13 +113,17 @@ func (a *App) dispatchTouchActions(actions []touchgest.Action) {
 			a.dispatchWheel(act.Pos.X, act.Pos.Y, act.DeltaY)
 		case touchgest.Cancel: // Esc's undo; a finger owns no key, so no selection clears
 			a.cancelGesture(false, false)
-		case touchgest.Select: // the mouse's shift + left press, in the bar or on its tile
-			if sx, sy := canvasXY(act.Pos.X, act.Pos.Y, a.canvas); a.bottomBarClick(sx, sy, 0, traceevent.Mods{Shift: true}, true) {
-				continue
-			}
-			if rd := a.rightDrag; rd != nil && gesture.ClassifySelect(gesture.SelectInput{Shift: true, OverTile: rd.tileNode != nil,
-				GridPlace: rd.tilePane != nil && rd.tilePane.ContentID() == ""}) == gesture.SelectToggle {
-				a.toggleSelected(rd.tilePane, rd.tileNode)
+		case touchgest.Select:
+			sx, sy := canvasXY(act.Pos.X, act.Pos.Y, a.canvas)
+			shift := traceevent.Mods{Shift: true}
+			s := a.pressSite(sx, sy, 0, shift)
+			// The long-press's own right press is what is armed.
+			s.in.Act = gesture.Press(a.trans.Any(), gesture.Armed{})
+			switch gesture.LiftSelects(gesture.RoutePress(s.in)) {
+			case gesture.RouteBar:
+				a.bottomBarClick(sx, sy, 0, shift, true)
+			case gesture.RouteSelectToggle:
+				a.toggleSelected(s.p, s.tile)
 			}
 		}
 	}
