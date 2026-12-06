@@ -94,6 +94,12 @@ type Machine struct {
 
 func New() *Machine { return &Machine{} }
 
+// OverlayClaims is whether a touch of fingers reaches the machine over an
+// overlay that keeps one finger the browser's, a text shown raw or a live
+// shell: one finger places the caret, selects or scrolls, and has no right
+// button (Joe, 2026-12-06, "Browser's").
+func OverlayClaims(fingers int) bool { return fingers >= 2 }
+
 func dist(a, b Point) float64 { return math.Hypot(a.X-b.X, a.Y-b.Y) }
 
 func midpoint(a, b Point) Point { return Point{X: (a.X + b.X) / 2, Y: (a.Y + b.Y) / 2} }

@@ -7,7 +7,8 @@ package touchgest_test
 // the one action it gives the mouse, or the other one a decision on differs
 // names. A cell no pure verdict can run, or one
 // whose events carry Select on a surface whose Select arm is
-// client/wasm/touch.go's, is not same. The count, the cells not same, the mouse gestures with no touch form
+// client/wasm/touch.go's, is not same, unless a decision leaves that finger
+// gesture there to the browser (browsers). The count, the cells not same, the mouse gestures with no touch form
 // and no decision, and the surfaces and bar actions no row names, is
 // recorded by test/boundary off TestDeviceAxis/count.
 
@@ -33,11 +34,12 @@ import (
 var at = tg.Point{X: 100, Y: 100}
 
 // deviceGesture is one gesture: the events a mouse sends for it, and the
-// finger's form of it played into a fresh machine.
+// finger's form of it, made with fingers, played into a fresh machine.
 type deviceGesture struct {
-	name  string
-	mouse []tg.Action
-	touch func(m *tg.Machine) []tg.Action
+	name    string
+	fingers int
+	mouse   []tg.Action
+	touch   func(m *tg.Machine) []tg.Action
 }
 
 func down(b int) tg.Action { return tg.Action{Kind: tg.MouseDown, Pos: at, Button: b} }
@@ -76,14 +78,14 @@ var (
 )
 
 var deviceGestures = []deviceGesture{
-	{"click", []tg.Action{down(0), up(0)}, plays(press(at), quickLift)},
-	{"drag", []tg.Action{down(0), move(0), up(0)}, plays(press(at), drag(away), lift)},
-	{"right-click", []tg.Action{down(2), up(2)}, plays(press(at), hold, lift)},
-	{"right-drag", []tg.Action{down(2), move(2), up(2)}, plays(press(at), hold, drag(away), lift)},
-	{"middle-click", []tg.Action{down(1), up(1)}, plays(press(left, right), quickLift)},
-	{"wheel in", []tg.Action{wheel(-1)}, plays(press(left, right),
+	{"click", 1, []tg.Action{down(0), up(0)}, plays(press(at), quickLift)},
+	{"drag", 1, []tg.Action{down(0), move(0), up(0)}, plays(press(at), drag(away), lift)},
+	{"right-click", 1, []tg.Action{down(2), up(2)}, plays(press(at), hold, lift)},
+	{"right-drag", 1, []tg.Action{down(2), move(2), up(2)}, plays(press(at), hold, drag(away), lift)},
+	{"middle-click", 2, []tg.Action{down(1), up(1)}, plays(press(left, right), quickLift)},
+	{"wheel in", 2, []tg.Action{wheel(-1)}, plays(press(left, right),
 		drag(tg.Point{X: 80, Y: 100}, tg.Point{X: 120, Y: 100}), quickLift)},
-	{"wheel out", []tg.Action{wheel(1)}, plays(press(left, right),
+	{"wheel out", 2, []tg.Action{wheel(1)}, plays(press(left, right),
 		drag(tg.Point{X: 90, Y: 80}, tg.Point{X: 110, Y: 80}), quickLift)},
 }
 
@@ -91,10 +93,47 @@ var deviceGestures = []deviceGesture{
 // CLAUDE.md decides for each, "" where it decides none.
 var mouseOnly = []struct{ gesture, decision string }{
 	{"shift + click on a tile toggles it", `"on touch a long-press lifted in place toggles" (2026-10-15)`},
-	{"shift + left-drag on the background sweeps a band", ""},
-	{"ctrl or cmd + click descends in a split", ""},
-	{"ctrl + right-drag links", ""},
+	{"shift + left-drag on the background sweeps a band", noFingerForm},
+	{"ctrl or cmd + click descends in a split", noFingerForm},
+	{"ctrl + right-drag links", noFingerForm},
 	{"alt + wheel over a door zooms its inside", `"a finger has no alt, so a pinch always zooms the pane" (2026-11-20)`},
+}
+
+const noFingerForm = `"a finger has no form for the band, the split below or the link" (Joe, 2026-12-06, "None")`
+
+// browsers is the CLAUDE.md line, per surface, leaving the finger gestures it
+// names there to the browser, which no pure verdict routes. Each is held true
+// where it can be seen: the surface's claim (surface.claim) takes none of
+// them into the machine, and web-touch.spec.ts's "a finger is the browser's"
+// presses each with a finger and sees no pane gesture start.
+var browsers = map[string]struct {
+	decision string
+	gestures []string
+}{
+	"editing textarea": {oneFingerBrowsers, oneFinger},
+	"shell terminal":   {oneFingerBrowsers, oneFinger},
+	"circle menu":      {tapsBrowsers, tapAndRight},
+	"url prompt":       {tapsBrowsers, tapAndRight},
+	"rendered view":    {tapsBrowsers, tapAndRight},
+}
+
+const (
+	oneFingerBrowsers = `"in a text shown raw and a live shell one finger is the browser's, with no right-button form" (Joe, 2026-12-06, "Browser's")`
+	tapsBrowsers      = `"on the circle menu, the entry modal and a rendered text a finger taps, and has no right-button form" (Joe, 2026-12-06, "Browser's")`
+)
+
+var (
+	oneFinger   = []string{"click", "drag", "right-click", "right-drag"}
+	tapAndRight = []string{"click", "right-click", "right-drag"}
+)
+
+// browsersHole is why the browser's cell g over s is not held: "" when the
+// surface's claim leaves the finger's gesture to the browser.
+func browsersHole(s surface, g deviceGesture) string {
+	if s.claim != nil && s.claim(g.fingers) {
+		return "decided the browser's, and the surface takes the finger into the machine"
+	}
+	return ""
 }
 
 // record is what a verdict reads of a gesture: the button of its press,
@@ -140,14 +179,16 @@ type verdict func(r record) (action string, ok bool)
 
 // surface is one place a press lands: listener is the client/wasm file whose
 // listener takes it, selects the CLAUDE.md line deciding what Select does
-// there, if any, and selectRouted whether the shim hands touch's Select to
-// route as the mouse's shift + left press.
+// there, if any, selectRouted whether the shim hands touch's Select to
+// route as the mouse's shift + left press, and claim the count of fingers its
+// touch install takes into the machine, nil where it has none.
 type surface struct {
 	name         string
 	listener     string
 	route        verdict
 	selects      string
 	selectRouted bool
+	claim        func(fingers int) bool
 }
 
 // differs is the CLAUDE.md line, per surface, deciding that its pure verdict
@@ -157,6 +198,10 @@ var differs = map[string]string{
 }
 
 func shimOnly(record) (string, bool) { return "", false }
+
+// every is the canvas's claim, and a bar button's: it takes every touch into
+// the machine (installOverlayTouch with no claim).
+func every(int) bool { return true }
 
 // barRegion routes through wsbar.RouteClick at x on a 400-wide bar holding a
 // workspace tile crumb, two chain crumbs, each standing for a tile, and
@@ -237,23 +282,23 @@ func deviceSurfaces() []surface {
 	grid := gesture.Input{InGridView: true}
 	shown := gesture.PressInput{OverPane: true, Shown: true}
 	return []surface{
-		{"notice row", "input.go", onCanvas(gesture.PressInput{OverNotices: true}, grid, nil, gesture.WheelInput{OffPane: true}), "", true},
-		{"bar: + circle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true},
-		{"bar: title", "input.go", barRegion(wsbar.ZoneBar, 210), "", true},
-		{"bar: name beside the title", "input.go", barRegion(wsbar.ZoneBar, 190), "", true},
-		{"bar: workspace tile crumb", "input.go", barRegion(wsbar.ZoneBar, 10), "", true},
-		{"bar: crumb", "input.go", barRegion(wsbar.ZoneBar, wsbar.BoundaryW+2), "", true},
-		{"bar: current crumb", "input.go", barRegion(wsbar.ZoneBar, wsbar.BoundaryW+wsbar.RowH+2), "", true},
-		{"band beside the bar", "input.go", barRegion(wsbar.ZoneBand, 0), "", true},
+		{"notice row", "input.go", onCanvas(gesture.PressInput{OverNotices: true}, grid, nil, gesture.WheelInput{OffPane: true}), "", true, every},
+		{"bar: + circle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true, every},
+		{"bar: title", "input.go", barRegion(wsbar.ZoneBar, 210), "", true, every},
+		{"bar: name beside the title", "input.go", barRegion(wsbar.ZoneBar, 190), "", true, every},
+		{"bar: workspace tile crumb", "input.go", barRegion(wsbar.ZoneBar, 10), "", true, every},
+		{"bar: crumb", "input.go", barRegion(wsbar.ZoneBar, wsbar.BoundaryW+2), "", true, every},
+		{"bar: current crumb", "input.go", barRegion(wsbar.ZoneBar, wsbar.BoundaryW+wsbar.RowH+2), "", true, every},
+		{"band beside the bar", "input.go", barRegion(wsbar.ZoneBand, 0), "", true, every},
 		// A swatch of the open menu, over a grid.
 		{"+ menu", "input.go", onCanvas(gesture.PressInput{InMenu: true, OverSwatch: true, OverPane: true, Shown: true},
-			grid, nil, gesture.WheelInput{OverMenu: true}), "", true},
+			grid, nil, gesture.WheelInput{OverMenu: true}), "", true, every},
 		{"pane edge", "input.go", onCanvas(gesture.PressInput{OverPane: true, Shown: true, OnDivider: true},
-			gesture.Input{InGridView: true, Region: pane.RegionSplitTop}, nil, gesture.WheelInput{}), "", true},
+			gesture.Input{InGridView: true, Region: pane.RegionSplitTop}, nil, gesture.WheelInput{}), "", true, every},
 		{"door tile", "input.go", onCanvas(gesture.PressInput{OverPane: true, Shown: true, OverTile: true},
 			gesture.Input{InGridView: true, OverTile: true, InTileCenter: true}, tileLeft, door),
-			`"on touch a long-press lifted in place toggles" (2026-10-15)`, true},
-		{"grid background", "input.go", onCanvas(shown, grid, nil, gesture.WheelInput{}), "", true},
+			`"on touch a long-press lifted in place toggles" (2026-10-15)`, true, every},
+		{"grid background", "input.go", onCanvas(shown, grid, nil, gesture.WheelInput{}), "", true, every},
 		// Any press lands its focus alone while a transition animates; touch's
 		// Select there finds no armed drag, as the mouse's shift press arms none.
 		{"any pane mid-transition", "input.go", func(r record) (string, bool) {
@@ -261,23 +306,26 @@ func deviceSurfaces() []surface {
 				return fmt.Sprint("wheel ", gesture.ClassifyWheel(gesture.WheelInput{})), true
 			}
 			return fmt.Sprint("press focuses, gesture ", gesture.PressStartsGesture(true)), true
-		}, "", true},
+		}, "", true, every},
 		{"live content", "input.go", onCanvas(gesture.PressInput{OverPane: true, Content: true}, gesture.Input{},
 			func(r record, route gesture.Route) string {
 				return fmt.Sprint("press ", route, " land ", gesture.Land(gesture.SurfaceRawText, true))
-			}, gesture.WheelInput{TextFocused: true, InContentBox: true}), "", true},
-		{"circle menu", "circle_menu.go", shimOnly, "", false},
-		{"editing textarea", "overlay_mouse.go", shimOnly, "", false},
-		{"text mode toggle", "text_overlay.go", shimOnly, "", false},
-		{"rendered view", "rendered_overlay.go", shimOnly, "", false},
-		{"shell terminal", "shell_stream_client.go", shimOnly, "", false},
-		{"url prompt", "url_modal.go", shimOnly, "", false},
+			}, gesture.WheelInput{TextFocused: true, InContentBox: true}), "", true, every},
+		{"circle menu", "circle_menu.go", shimOnly, "", false, nil},
+		{"editing textarea", "overlay_mouse.go", shimOnly, "", false, tg.OverlayClaims},
+		{"text mode toggle", "text_overlay.go", shimOnly, "", false, every},
+		{"rendered view", "rendered_overlay.go", shimOnly, "", false, nil},
+		{"shell terminal", "shell_stream_client.go", shimOnly, "", false, tg.OverlayClaims},
+		{"url prompt", "url_modal.go", shimOnly, "", false, nil},
 	}
 }
 
 // cell is the verdict on one gesture over one surface: "" when touch yields
 // the mouse's one action through the same pure verdict.
 func cell(s surface, g deviceGesture) string {
+	if b, ok := browsers[s.name]; ok && slices.Contains(b.gestures, g.name) {
+		return browsersHole(s, g)
+	}
 	mr, err := recordOf(g.mouse)
 	if err != nil {
 		return "the mouse's events: " + err.Error()
@@ -372,6 +420,27 @@ func listenerFiles(t *testing.T) []string {
 	return out
 }
 
+// installsTouch reports whether the client/wasm file installs a touch
+// listener of its own or the shared translation.
+func installsTouch(t *testing.T, file string) bool {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join("..", "wasm", file), nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.SelectorExpr:
+			found = found || n.Sel.Name == "installOverlayTouch" || n.Sel.Name == "installTextareaTouch"
+		case *ast.BasicLit:
+			found = found || strings.HasPrefix(n.Value, `"touch`)
+		}
+		return !found
+	})
+	return found
+}
+
 // TestDeviceAxis runs every cell; a cell not same is counted, not failed,
 // since the count is the ledger's.
 func TestDeviceAxis(t *testing.T) {
@@ -385,6 +454,9 @@ func TestDeviceAxis(t *testing.T) {
 		}
 	}
 	for _, s := range surfaces {
+		if _, ok := browsers[s.name]; ok && s.claim == nil && installsTouch(t, s.listener) {
+			holes = append(holes, s.name+": decided the browser's, and client/wasm/"+s.listener+" installs touch")
+		}
 		if differs[s.name] != "" && !touchDiffers(s) {
 			holes = append(holes, s.name+": decided to differ on touch, and no gesture does")
 		}

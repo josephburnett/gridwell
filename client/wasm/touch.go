@@ -167,21 +167,11 @@ func (a *App) dispatchWheel(clientX, clientY, deltaY float64) {
 	a.canvas.Call("dispatchEvent", ev)
 }
 
-// installTextareaTouch forwards multi-finger touches from the editing
-// textarea into the same gesture machine the canvas feeds, so two-finger tap
-// and pinch work over a text descent. Single-finger touches stay native for
-// caret placement, selection and the OS keyboard.
+// installTextareaTouch forwards the touches touchgest.OverlayClaims takes from
+// the editing textarea into the machine the canvas feeds.
 func (a *App) installTextareaTouch(ta js.Value) {
-	a.installOverlayTouch(ta, func(pts []touchgest.Point) bool {
-		return len(pts) >= 2
-	})
+	a.installOverlayTouch(ta, overlayTouchClaim)
 }
 
-// shellTouchClaim routes multi-finger gestures to the shared translation and
-// leaves single fingers native to the terminal. The ascend handle lives in
-// the bottom bar, outside the container, so no single-finger claim remains.
-func shellTouchClaim() func(pts []touchgest.Point) bool {
-	return func(pts []touchgest.Point) bool {
-		return len(pts) >= 2
-	}
-}
+// overlayTouchClaim is touchgest.OverlayClaims for installOverlayTouch.
+func overlayTouchClaim(pts []touchgest.Point) bool { return touchgest.OverlayClaims(len(pts)) }

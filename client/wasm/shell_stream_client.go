@@ -311,7 +311,7 @@ func (a *App) openShellStream(p *pane.Pane, tileID, key string) {
 	term.Call("open", container)
 	renderAddon, rendererKind := attachShellRenderer(term)
 
-	touchFns := a.installOverlayTouch(container, shellTouchClaim())
+	touchFns := a.installOverlayTouch(container, overlayTouchClaim)
 
 	cols := term.Get("cols").Int()
 	rows := term.Get("rows").Int()

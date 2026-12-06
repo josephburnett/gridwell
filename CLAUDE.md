@@ -1072,6 +1072,15 @@ These were decided deliberately. Do not reverse one without a new decision.
   resizes a file within its grid, copies or links it, creates from the +
   menu, and does anything to a Gridwell tile wherever it sits; a mouse does
   all of it (`dragdrop.FingerNoFile`, the press's `DropInput.Touch`).
+- A finger is the browser's where the browser has the press (Joe,
+  2026-12-06). In a text shown raw and a live shell one finger places the
+  caret, selects or scrolls, with no right-button form ("Browser's"); two
+  fingers still reach the gesture machine (`touchgest.OverlayClaims`). On
+  the circle menu, the entry modal and a rendered text a finger taps, and
+  has no right-button form ("Browser's"). Shift + left-drag's band, ctrl or
+  cmd + click's split below and ctrl + right-drag's link have no finger
+  form ("None"). The device axis enters each as decided
+  (`client/touchgest/deviceaxis_test.go`, `browsers`).
 - A link is a path, and a link broken at any hop — a namespace this node
   does not declare, one a node further along the chain does not declare, or
   a target its namespace says is gone — is dead: greyed, inert, still

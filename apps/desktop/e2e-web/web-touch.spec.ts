@@ -320,3 +320,119 @@ test('touch: a cancelled touch commits nothing', async ({ gw, window }) => {
   expect((g.tiles ?? []).filter((n) => n.kind === 'text').length, 'no copy was made').toBe(1);
   expect(g.grid?.selection ?? [], 'nothing was selected').toEqual([]);
 });
+
+// A finger on a text shown raw, a live shell, the circle menu, the entry modal
+// and a rendered text is the browser's (Joe, 2026-12-06, "Browser's"): no
+// touch there reaches client/touchgest, so a tap, a long-press and a
+// long-press drag, and on the raw text and the shell a one-finger drag, make
+// no mouse event of touch.go's and start no pane gesture. The device axis
+// (client/touchgest/deviceaxis_test.go, browsers) counts on this.
+test("touch: a finger is the browser's on a raw text, a live shell, the circle menu, the entry modal and a rendered text", async ({
+  gw,
+  window,
+}) => {
+  test.setTimeout(120_000);
+  // touch.go dispatches its mouse events itself, so they are the untrusted ones.
+  await window.evaluate(() => {
+    const w = window as any;
+    w.__fingerPresses = [];
+    document.addEventListener('mousedown', (e: MouseEvent) => !e.isTrusted && w.__fingerPresses.push(e.button), true);
+  });
+  const fingerDrag = async (at: { x: number; y: number }) => {
+    const c = await window.context().newCDPSession(window);
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    for (let i = 1; i <= 6; i++) {
+      await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + 5 * i }] });
+    }
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await c.detach();
+  };
+  // place brings the surface on screen, again if a gesture took it down, and
+  // answers the point to press.
+  type Pt = { x: number; y: number };
+  const browsers = async (what: string, place: () => Promise<Pt>, oneFinger: boolean) => {
+    const panes = (await gw.panes()).length;
+    const f = await gw.focused();
+    const gestures: [string, (at: Pt) => Promise<void>][] = [
+      ['a long-press', (at) => longPress(window, at)],
+      ['a long-press drag', (at) => longPressDrag(window, at, { x: at.x, y: at.y + 30 })],
+      ['a tap', (at) => window.touchscreen.tap(at.x, at.y)],
+    ];
+    if (oneFinger) gestures.push(['a drag', fingerDrag]);
+    for (const [name, run] of gestures) {
+      const at = await place();
+      await window.evaluate(() => (window as any).__fingerPresses.splice(0));
+      await run(at);
+      await gw.waitIdle();
+      expect(
+        await window.evaluate(() => (window as any).__fingerPresses.splice(0)),
+        `${name} on ${what} reached the touch machine`,
+      ).toEqual([]);
+      expect(
+        await window.evaluate(() => {
+          const d = (window as any).__gridwellTest.idleDetail();
+          return [d.dragging, d.leftResize, d.rightDrag];
+        }),
+        `${name} on ${what} armed no gesture`,
+      ).toEqual([false, false, false]);
+      expect((await gw.panes()).length, `${name} on ${what} split or closed no pane`).toBe(panes);
+      const p = await gw.focused();
+      expect([p.id, p.gridID, p.placeDepth], `${name} on ${what} moved no pane`).toEqual([f.id, f.gridID, f.placeDepth]);
+    }
+  };
+  const middle = (sel: string) => async () => {
+    const b = (await window.locator(sel).first().boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+
+  await gw.enterSource('home');
+  const f = await gw.focused();
+  const cx = Math.round(f.cx);
+  const cy = Math.round(f.cy);
+
+  // A finger's press on a row picks it, as the browser's tap and long-press
+  // both fire its mousedown; the row is the theme already on.
+  const row = middle('#gw-circle-menu [data-gw-choice="dark"]');
+  await browsers('the circle menu', async () => {
+    if ((await window.locator('#gw-circle-menu').count()) === 0) {
+      await longPress(window, await gw.circleCenter());
+      await window.locator('#gw-circle-menu').waitFor({ timeout: 5_000 });
+      await gw.waitIdle();
+    }
+    return row();
+  }, false);
+  await window.keyboard.press('Escape');
+  await expect(window.locator('#gw-circle-menu')).toHaveCount(0);
+  expect(await gw.theme()).toBe('dark');
+
+  await gw.openMenu();
+  await gw.dragCreate('markdown', cx, cy);
+  await gw.descendCell(cx, cy);
+  await expect.poll(async () => (await gw.focused()).textMode).toBe('text');
+  await browsers('a raw text', middle('#gw-text-editor'), true);
+  await gw.toggleTextMode();
+  await expect.poll(async () => (await gw.focused()).textMode).toBe('rendered');
+  await browsers('a rendered text', middle('#gw-rendered-view'), false);
+  await gw.ascendViaCrumb();
+  await expect.poll(async () => (await gw.focused()).textFocus).toBe('');
+
+  await gw.openMenu();
+  await gw.dragCreate('url', cx + 1, cy);
+  await gw.descendCell(cx + 1, cy);
+  await window.locator('#gw-url-modal.open').waitFor({ timeout: 5_000 });
+  await browsers('the entry modal', middle('#gw-url-form'), false);
+  await window.click('#gw-url-cancel');
+  await expect(window.locator('#gw-url-modal.open')).toHaveCount(0);
+  await gw.waitIdle();
+  if ((await gw.focused()).textFocus !== '') await gw.ascendViaCrumb();
+
+  await gw.openMenu();
+  await gw.dragCreate('shell', cx + 2, cy);
+  await gw.descendCell(cx + 2, cy);
+  await gw.shellAttached();
+  await browsers('a live shell', middle('.gw-shell-host'), true);
+  // The tile goes, so its tmux dies before teardown.
+  await gw.ascendViaCrumb();
+  await expect.poll(async () => (await gw.focused()).textFocus).toBe('');
+  await gw.deleteTileCell(cx + 2, cy);
+});
