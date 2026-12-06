@@ -74,9 +74,20 @@ func TestDecide(t *testing.T) {
 			ModeFreeze,
 		},
 		{
-			"a markdown descent shows nothing",
+			"a text with one mode shows nothing",
 			Input{Descent: true},
 			ModeNothing,
+		},
+		{
+			"a text with two modes toggles them",
+			Input{Descent: true, TextToggle: true},
+			ModeTextToggle,
+		},
+		{
+			// A url's or a shell's own button wins over a fact left below.
+			"a frozen url descent on a browser host opens a tab, whatever the text says",
+			Input{Descent: true, Content: rpc.DescentURL, TextToggle: true},
+			ModeURLOpenTab,
 		},
 		{
 			"a descent is never the + menu, whatever else is false",
@@ -120,7 +131,7 @@ func TestDecideGridIgnoresDescentFacts(t *testing.T) {
 // read there as another mode's affordance.
 func TestModeNames(t *testing.T) {
 	seen := map[string]bool{}
-	for m := ModeNothing; m <= ModeTrashcan; m++ {
+	for m := ModeNothing; m <= ModeTextToggle; m++ {
 		name := m.String()
 		if name == "" || (name == "nothing" && m != ModeNothing) {
 			t.Errorf("mode %d has no name of its own (%q)", int(m), name)

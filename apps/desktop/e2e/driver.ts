@@ -255,8 +255,15 @@ export class GridwellDriver {
       closeOnly?: boolean;
       selected?: boolean;
     }>;
+    // The file information button's circle, on a descent that offers it.
+    info?: { x: number; y: number; r: number };
   }> {
     return this.win.evaluate(() => (window as any).__gridwellTest.bar());
+  }
+
+  // The bar circle's mode by barslot's name: texttoggle on a text with two modes.
+  barSlot(): Promise<string> {
+    return this.win.evaluate(() => (window as any).__gridwellTest.barSlot());
   }
 
   async barName(): Promise<{

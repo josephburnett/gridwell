@@ -204,8 +204,8 @@ func shimOnly(record) (string, bool) { return "", false }
 func every(int) bool { return true }
 
 // barRegion routes through wsbar.RouteClick at x on a 400-wide bar holding a
-// workspace tile crumb, two chain crumbs, each standing for a tile, and
-// a title at 200..280; a wheel in the band is gesture.ClassifyWheel's. Every
+// workspace tile crumb, two chain crumbs, each standing for a tile, a title
+// at 200..280 and the file information button at 300..328; a wheel in the band is gesture.ClassifyWheel's. Every
 // bar surface's Select is routed (bottomBarSelect).
 func barRegion(zone wsbar.Zone, x float64) verdict {
 	return func(r record) (string, bool) {
@@ -225,6 +225,7 @@ func barRegion(zone wsbar.Zone, x float64) verdict {
 				{Crumb: pane.Crumb{TileID: "w2", ParentAnchor: "g/1", ParentPath: []string{"w1"}}},
 			},
 			TitleX: 200, TitleW: 80, TitleOK: true, SlotMenu: true,
+			InfoX: 300, InfoW: 28, InfoOK: true,
 		})
 		// A crumb drag's bare release is the click it would be.
 		barActions[h.Action], barActions[h.Bare] = true, true
@@ -284,6 +285,7 @@ func deviceSurfaces() []surface {
 	return []surface{
 		{"notice row", "input.go", onCanvas(gesture.PressInput{OverNotices: true}, grid, nil, gesture.WheelInput{OffPane: true}), "", true, every},
 		{"bar: + circle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true, every},
+		{"bar: file information button", "input.go", barRegion(wsbar.ZoneBar, 310), "", true, every},
 		{"bar: title", "input.go", barRegion(wsbar.ZoneBar, 210), "", true, every},
 		{"bar: name beside the title", "input.go", barRegion(wsbar.ZoneBar, 190), "", true, every},
 		{"bar: workspace tile crumb", "input.go", barRegion(wsbar.ZoneBar, 10), "", true, every},
@@ -313,7 +315,7 @@ func deviceSurfaces() []surface {
 			}, gesture.WheelInput{TextFocused: true, InContentBox: true}), "", true, every},
 		{"circle menu", "circle_menu.go", shimOnly, "", false, nil},
 		{"editing textarea", "overlay_mouse.go", shimOnly, "", false, tg.OverlayClaims},
-		{"text mode toggle", "text_overlay.go", shimOnly, "", false, every},
+		{"bar: text mode toggle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true, every},
 		{"rendered view", "rendered_overlay.go", shimOnly, "", false, nil},
 		{"shell terminal", "shell_stream_client.go", shimOnly, "", false, tg.OverlayClaims},
 		{"url prompt", "url_modal.go", shimOnly, "", false, nil},
@@ -471,7 +473,7 @@ func TestDeviceAxis(t *testing.T) {
 			holes = append(holes, "client/wasm/"+file+": a press listener no surface names")
 		}
 	}
-	for a := wsbar.ActionNone; a <= wsbar.ActionSelect; a++ {
+	for a := wsbar.ActionNone; a <= wsbar.ActionInfo; a++ {
 		// Pass hands the press to the surfaces under the bar, which are rows.
 		if a != wsbar.ActionPass && !barActions[a] {
 			holes = append(holes, fmt.Sprintf("wsbar action %d: no cell reaches it", a))

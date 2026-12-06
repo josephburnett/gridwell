@@ -1129,6 +1129,10 @@ func (a *App) thBar(js.Value, []js.Value) any {
 			"x": x, "w": w, "label": label, "editable": editable, "muted": muted,
 		}
 	}
+	// The file information button's circle, which wsbar.RouteClick presses.
+	if cx, cy, ok := a.infoButton(); ok {
+		res["info"] = map[string]any{"x": cx, "y": cy, "r": plusButtonRadius}
+	}
 	return res
 }
 

@@ -240,7 +240,12 @@ const cases: Record<string, Case> = {
   'text toggle': {
     async run(c) {
       await newText(c, '');
+      await expect.poll(() => c.gw.barSlot()).toBe('texttoggle');
+      // Where the DOM button stood before the bar drew it: 28 wide, centered
+      // 24 from the bar's right end, mid-row.
+      const b = await c.gw.bar();
       const m = await c.gw.menu();
+      expect([m.plusX, m.plusY], 'the toggle sits where it stood').toEqual([b.left + b.width - 24, b.top + b.height / 2]);
       await c.press({ x: m.plusX, y: m.plusY });
       await expect.poll(async () => (await c.gw.focused()).textMode).toBe('rendered');
       await c.press({ x: m.plusX, y: m.plusY });
@@ -253,11 +258,16 @@ const cases: Record<string, Case> = {
     async run(c) {
       await openFile(c, 'main.go');
       await expect.poll(() => c.gw.textareaValue(), { timeout: 10_000 }).toBe('package main\n');
-      const btn = c.window.locator('#gw-info-toggle');
-      await c.pressOn(btn);
+      await expect.poll(async () => (await c.gw.bar()).info).toBeTruthy();
+      const b = await c.gw.bar();
+      const info = b.info!;
+      // Where the DOM button stood: 35 left of the circle's center, 28 wide.
+      expect([info.x, info.y, info.r], 'the i sits where it stood').toEqual([b.left + b.width - 59, b.top + b.height / 2, 14]);
+      const btn = { x: info.x, y: info.y };
+      await c.press(btn);
       await expect.poll(async () => (await c.gw.focused()).textMode).toBe('info');
       await expect.poll(() => shown(c.window, 'gw-file-info')).toBe(true);
-      await c.pressOn(btn);
+      await c.press(btn);
       await expect.poll(async () => (await c.gw.focused()).textMode).not.toBe('info');
       await expect.poll(() => shown(c.window, 'gw-file-info')).toBe(false);
     },

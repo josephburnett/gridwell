@@ -48,7 +48,7 @@ test('a descent whose row is deleted under it says so on the notice row', async 
   // The previews stay with it. Every text overlay gates on the one resolved row,
   // so a row the pane's own grid no longer holds cannot leave the doc showing
   // rendered with no toggle and no editor.
-  await expect(window.locator('#gw-text-toggle'), 'the toggle follows the row').toBeVisible();
+  await expect.poll(() => gw.barSlot(), { message: 'the toggle follows the row' }).toBe('texttoggle');
   await expect(window.locator('#gw-text-editor'), 'the editor follows the row').toBeVisible();
 
   // Deleting it out of the trash is the verdict: the id routes, the node

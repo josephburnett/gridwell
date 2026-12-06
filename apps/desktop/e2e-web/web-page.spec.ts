@@ -41,11 +41,10 @@ test('an image file tile: the circle opens the /content/ page in a new tab', asy
   // Nothing fetches a body for it at all now, but poll a window rather than
   // sampling once: an overlay that filled late would still be a failure.
   const rendered = window.locator('#gw-rendered-view');
-  const toggle = window.locator('#gw-text-toggle');
   const until = Date.now() + 3_000;
   while (Date.now() < until) {
     await expect(rendered, 'no rendered overlay over a page tile').toBeHidden();
-    await expect(toggle, 'no rendered/raw toggle over a page tile').toBeHidden();
+    expect(await gw.barSlot(), 'no rendered/raw toggle over a page tile').not.toBe('texttoggle');
     await window.waitForTimeout(100);
   }
 

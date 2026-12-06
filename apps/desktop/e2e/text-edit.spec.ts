@@ -24,15 +24,9 @@ test('typing into a descended text tile persists to the server', async ({ gw, wi
   const themed = await window.evaluate(() => (window as any).__gridwellTest.bar());
   expect(themed.band, 'text-family band').toBe('#1b2213');
   expect(themed.button, 'text-family button').toBe('#8aa05a');
-  // The rendered and raw toggle is a DOM element in the same slot, and it must
-  // wear the same family shades as the canvas buttons. Baking a color into its
-  // style at creation would be a second copy of the theme fact.
-  const toggle = window.locator('#gw-text-toggle');
-  await expect(toggle).toBeVisible();
-  await expect
-    .poll(async () =>
-      toggle.evaluate((el: HTMLElement) => getComputedStyle(el).backgroundColor))
-    .toBe('rgb(138, 160, 90)'); // #8aa05a, the text-family button hue
+  // The rendered and raw toggle is the bar's circle, drawn in the button shade
+  // above (drawCircleButtonChrome).
+  await expect.poll(() => gw.barSlot()).toBe('texttoggle');
   // The save is debounced, and nothing can reach the server before that wait
   // elapses, so one keystroke times it from below off the client's own value.
   const c = await gw.cadences();

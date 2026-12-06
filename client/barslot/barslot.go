@@ -10,8 +10,7 @@ import "github.com/josephburnett/gridwell/api/rpc"
 type Mode int
 
 const (
-	// ModeNothing leaves the center to whatever else claims it: a markdown
-	// descent hangs the DOM text-mode toggle there.
+	// ModeNothing leaves the slot empty.
 	ModeNothing Mode = iota
 	// ModeURLBack runs history.back().
 	ModeURLBack
@@ -34,6 +33,9 @@ const (
 	// the bar (Joe, 2026-11-19); its release there is still refused
 	// (dragdrop.CrumbNoDelete).
 	ModeTrashcan
+	// ModeTextToggle flips a text descent between raw and rendered; its glyph
+	// names the mode a click shows.
+	ModeTextToggle
 )
 
 // Input is the world state the slot's mode reads. The caller resolves every
@@ -57,10 +59,13 @@ type Input struct {
 	// TileDrag is a started drag carrying a tile, FromCrumb one from a
 	// crumb in the bar.
 	TileDrag, FromCrumb bool
+	// TextToggle is textedit.Descent.Toggle for the descent, laid out.
+	TextToggle bool
 }
 
 var modeNames = [...]string{ModeNothing: "nothing", ModeURLBack: "back", ModeGoLive: "golive",
-	ModeURLOpenTab: "opentab", ModeFreeze: "freeze", ModePlus: "plus", ModeTrashcan: "trashcan"}
+	ModeURLOpenTab: "opentab", ModeFreeze: "freeze", ModePlus: "plus", ModeTrashcan: "trashcan",
+	ModeTextToggle: "texttoggle"}
 
 // String is the mode's name, the one spelling of it outside this package.
 func (m Mode) String() string {
@@ -95,6 +100,9 @@ func Decide(in Input) Mode {
 		case in.ShellRefreshVisible:
 			return ModeGoLive
 		}
+	}
+	if in.TextToggle {
+		return ModeTextToggle
 	}
 	return ModeNothing
 }

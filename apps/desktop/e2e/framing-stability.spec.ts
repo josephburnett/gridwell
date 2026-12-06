@@ -237,7 +237,7 @@ for (const mode of ['text', 'rendered'] as const) {
     await gw.descendCell(cx, cy);
     await expect.poll(async () => (await gw.focused()).textFocus).toBe(doc.id);
     const el = mode === 'text' ? 'gw-text-editor' : 'gw-rendered-view';
-    if (mode === 'rendered') await window.locator('#gw-text-toggle').click();
+    if (mode === 'rendered') await gw.toggleTextMode();
     await expect
       .poll(() => window.evaluate((id) => document.getElementById(id)!.scrollHeight, el))
       .toBeGreaterThan(2000);

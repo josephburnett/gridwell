@@ -219,63 +219,10 @@ func (a *App) ensureFileTextarea() {
 	a.overlays.textTextarea = ta
 }
 
-// ensureFileToggle creates, once, the floating rendered/raw toggle button.
-func (a *App) ensureFileToggle() {
-	if !a.overlays.textToggleBtn.IsUndefined() && !a.overlays.textToggleBtn.IsNull() {
-		return
-	}
-	btn := a.newBarButton("gw-text-toggle", "a", "18px", func() {
-		if p := a.tree.FocusedPane(); p != nil && p.ContentID() != "" {
-			a.onToggleFileMode(p)
-		}
-	})
-	a.overlays.textToggleBtn = btn
-}
-
-// refreshFileToggle shows the toggle for a markdown descent in either mode and
-// hides it otherwise. A url tile uses a canvas back button instead, and a page
-// tile has no document body to show a second mode of.
-func (a *App) refreshFileToggle() {
-	a.ensureFileToggle()
-	style := a.overlays.textToggleBtn.Get("style")
-	hide := func() { style.Set("display", "none") }
-
-	_, _, r, d := a.focusedTextDescent()
-	if !d.Toggle || r.W <= 0 || r.H <= 0 {
-		hide()
-		return
-	}
-	placeBarButton(a, style, 1)
-	// The glyph names the target mode: an italic serif "a" renders, a
-	// monospace "a" edits the source.
-	if d.Mode == rpc.TextModeRendered {
-		style.Set("fontFamily", `ui-monospace, "SF Mono", Menlo, Consolas, monospace`)
-		style.Set("fontStyle", "normal")
-	} else {
-		style.Set("fontFamily", `ui-serif, "Times New Roman", Georgia, serif`)
-		style.Set("fontStyle", "italic")
-	}
-	style.Set("display", "flex")
-}
-
-// placeBarButton puts a DOM button in the bar, its left edge left radii left
-// of the + button's center, in the family shades and rim of the canvas slot
-// buttons.
-func placeBarButton(a *App, style js.Value, left float64) {
-	cx, cy := a.plusButtonCenter()
-	style.Set("left", pxf(cx-left*plusButtonRadius))
-	style.Set("top", pxf(cy-plusButtonRadius))
-	band, button := a.barTheme()
-	style.Set("border", "1px solid "+a.pal.CircleRim)
-	style.Set("background", button)
-	style.Set("color", band)
-}
-
 // refreshFileOverlay shows or hides the textarea for the focused pane,
 // whenever pane state changes: a descent, a mode toggle, an ascent, a fetch.
 // It never moves the keyboard; see applyKeyboard.
 func (a *App) refreshFileOverlay() {
-	a.refreshFileToggle()
 	a.refreshRenderedOverlay()
 	a.refreshFileView()
 	a.ensureFileTextarea()
@@ -344,7 +291,6 @@ func (a *App) refreshFileOverlay() {
 // it tracks the focused pane, and rebinds it when the focused pane's raw text
 // is not the tile it holds: pane focus moved under it, as a crush moves it.
 func (a *App) syncTextOverlayPosition() {
-	a.refreshFileToggle()
 	if !a.hasTextarea() {
 		return
 	}
@@ -425,57 +371,6 @@ func (a *App) applyTextareaEdit(ta js.Value, e textedit.ListEdit) bool {
 	}
 	ta.Call("setSelectionRange", e.Caret, e.Caret)
 	return true
-}
-
-// ensureInfoToggle creates the floating "i" button beside the rendered/raw
-// toggle, which opens a file's file information and closes it.
-func (a *App) ensureInfoToggle() js.Value {
-	btn := a.newBarButton("gw-info-toggle", "i", "16px", a.onInfoToggle)
-	btn.Get("style").Set("fontFamily", bannerFontFamily)
-	return btn
-}
-
-// newBarButton makes a round DOM button for the bar, hidden until placed. A
-// left press or a tap runs onLeft; a right press does nothing and pops no
-// menu. Its zIndex 6 layers it above the text overlays' 5. The rim, background
-// and color come from the palette on every placeBarButton, so there is no
-// second, frozen copy of the theme fact.
-func (a *App) newBarButton(id, glyph, fontSize string, onLeft func()) js.Value {
-	btn := a.element("div", id, map[string]string{"position": "absolute", "display": "none", "boxSizing": "border-box",
-		"borderRadius": "50%", "cursor": "pointer", "alignItems": "center", "justifyContent": "center",
-		"zIndex": "6", "userSelect": "none", "fontSize": fontSize,
-		"width": pxf(2 * plusButtonRadius), "height": pxf(2 * plusButtonRadius)})
-	btn.Set("textContent", glyph)
-	btn.Call("addEventListener", "mousedown", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		ev := args[0]
-		ev.Call("preventDefault")
-		ev.Call("stopPropagation")
-		if ev.Get("button").Int() == 0 {
-			onLeft()
-		}
-		return nil
-	}))
-	btn.Call("addEventListener", "contextmenu", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		args[0].Call("preventDefault")
-		return nil
-	}))
-	// The shared translation routes a tap here as a left mousedown.
-	a.installOverlayTouch(btn, nil)
-	a.doc.Get("body").Call("appendChild", btn)
-	return btn
-}
-
-// refreshInfoToggle shows the "i" button for a descent that offers it
-// (textedit.Descent.Info), left of the rendered/raw toggle.
-func (a *App) refreshInfoToggle(v *fileView) {
-	style := v.toggle.Get("style")
-	_, _, r, d := a.focusedTextDescent()
-	if !d.Info || r.W <= 0 || r.H <= 0 {
-		style.Set("display", "none")
-		return
-	}
-	placeBarButton(a, style, 3.5)
-	style.Set("display", "flex")
 }
 
 // onInfoToggle opens the focused file's file information, its typing saved

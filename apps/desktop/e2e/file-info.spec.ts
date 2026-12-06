@@ -67,7 +67,9 @@ test('a file that renders as nothing shows its file information and its bytes in
   const go = tiles.find((t) => t.altText === 'main.go')!;
   await gw.descendCell(Number(go.x ?? 0), Number(go.y ?? 0));
   await expect.poll(async () => gw.textareaValue(), { timeout: 10_000 }).toBe('package main\n');
-  await window.click('#gw-info-toggle');
+  await expect.poll(async () => (await gw.bar()).info, { timeout: 10_000 }).toBeTruthy();
+  const info = (await gw.bar()).info!;
+  await window.mouse.click(info.x, info.y);
   await expect.poll(table, { timeout: 10_000 }).toContain('text/plain; charset=utf-8');
   expect(await shown(window, 'gw-text-editor'), 'the editor gives way to the file information').toBe('');
 });

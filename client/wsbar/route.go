@@ -43,6 +43,8 @@ const (
 	// ActionSelect toggles Segment's tile in its grid's selection; see
 	// pane.NavCrumb.SelectTarget.
 	ActionSelect
+	// ActionInfo opens or closes the focused file's file information.
+	ActionInfo
 )
 
 // Click is the world state a press reads. X is relative to the bar's left
@@ -65,6 +67,10 @@ type Click struct {
 	// SlotMenu is whether the slot's mode has a right-click menu at all; see
 	// circlemenu.For.
 	SlotMenu bool
+	// InfoX and InfoW are the file information button's span beside the
+	// slot, ok=false when the descent offers none (textedit.Descent.Info).
+	InfoX, InfoW float64
+	InfoOK       bool
 }
 
 // Hit's Segment is the crumb the action names, for the crumb actions; Bare
@@ -105,6 +111,14 @@ func RouteClick(in Click) Hit {
 		return Hit{Action: ActionNone}
 	}
 	inSlot := in.X >= in.BarW-SlotW
+	if in.InfoOK && in.X >= in.InfoX && in.X < in.InfoX+in.InfoW {
+		// The button sits over the title's space, and only the left button
+		// presses it.
+		if in.Button == 0 {
+			return Hit{Action: ActionInfo}
+		}
+		return Hit{Action: ActionNone}
+	}
 	inTitle := in.TitleOK && in.X >= in.TitleX && in.X < in.TitleX+in.TitleW
 	inNameArea := in.TitleOK && in.X >= CrumbsEnd(in.Segments)
 	if in.Button == 2 {

@@ -25,7 +25,7 @@ test('ascending in rendered mode persists it, renders the preview, and restores 
   // A descent starts in text mode.
   await gw.descendCell(cx, cy);
   await gw.typeText('# Big Heading\n\nbody text');
-  await window.locator('#gw-text-toggle').click();
+  await gw.toggleTextMode();
   await expect(window.locator('#gw-rendered-view')).toBeVisible();
 
   // Ascend: the mode is a durable tile fact...

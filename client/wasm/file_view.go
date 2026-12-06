@@ -25,14 +25,14 @@ import (
 // file in an info or hex mode (textedit.FileView), holding the file
 // information table, the see more row and, in hex mode, the hex view, which
 // loads fileinfo.PageBytes at a time through the content API as it is
-// scrolled; and the "i" button that opens it on any other file. Every
-// decision is fileinfo's or textedit's.
+// scrolled. The "i" button that opens it on any other file is the bar's
+// (wsbar.ActionInfo). Every decision is fileinfo's or textedit's.
 
 // fileView is the overlay and what it shows: the file and the reset it was
 // read under, its FileInfo, and the bytes loaded so far, one text node per
 // page.
 type fileView struct {
-	root, table, more, header, hex, toggle js.Value
+	root, table, more, header, hex js.Value
 
 	shown    fileinfo.View
 	info     *gridwellv1.FileInfo
@@ -73,7 +73,6 @@ func (a *App) ensureFileView() *fileView {
 	})
 	a.installTextareaTouch(v.root)
 	a.doc.Get("body").Call("appendChild", v.root)
-	v.toggle = a.ensureInfoToggle()
 	a.overlays.fileView = v
 	return v
 }
@@ -82,7 +81,6 @@ func (a *App) ensureFileView() *fileView {
 // or hides it.
 func (a *App) refreshFileView() {
 	v := a.ensureFileView()
-	a.refreshInfoToggle(v)
 	p, t, r, d := a.focusedTextDescent()
 	if t == nil || !textedit.FileView(d.Mode) || r.W <= 0 || r.H <= 0 {
 		v.root.Get("style").Set("display", "none")

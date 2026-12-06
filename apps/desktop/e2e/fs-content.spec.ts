@@ -45,7 +45,7 @@ test('the bar says which directory a grid lists, at its root and a level down', 
   expect(await label(), 'the grid is named before its path').toMatch(/^sub — /);
 });
 
-test('a source file shows as plain text and refreshes each open', async ({ gw, window }) => {
+test('a source file shows as plain text and refreshes each open', async ({ gw }) => {
   // The freshness half of this test mutates the file and the module-scoped dir
   // persists across runs, so rewrite it first.
   fs.writeFileSync(path.join(ROOT, 'notes.go'), '# not a heading\nplain body v1\n');
@@ -61,10 +61,7 @@ test('a source file shows as plain text and refreshes each open', async ({ gw, w
   // The '#' line is the file's own bytes in the editor, and no toggle offers
   // a markdown flip.
   await expect.poll(async () => gw.textareaValue()).toBe('# not a heading\nplain body v1\n');
-  expect(
-    await window.evaluate(() => (document.getElementById('gw-text-toggle') as HTMLElement)?.style.display),
-    'no rendered/raw toggle for a plain declaration',
-  ).toBe('none');
+  expect(await gw.barSlot(), 'no rendered/raw toggle for a plain declaration').toBe('nothing');
 
   // Bytes changed on disk while the file is closed show on the next descent:
   // the row's stamp moved past the body's.

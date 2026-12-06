@@ -234,7 +234,21 @@ func (a *App) barSlotMode(p *pane.Pane) barslot.Mode {
 			in.ShellRefreshVisible = a.shellRefreshButtonVisible(t)
 		}
 	}
+	if fp, _, r, d := a.focusedTextDescent(); fp == p {
+		in.TextToggle = d.Toggle && r.W > 0 && r.H > 0
+	}
 	return barslot.Decide(in)
+}
+
+// infoButton is the file information button's center, left of the slot's,
+// ok=false when the focused descent offers none (textedit.Descent.Info).
+func (a *App) infoButton() (cx, cy float64, ok bool) {
+	_, _, r, d := a.focusedTextDescent()
+	if !d.Info || r.W <= 0 || r.H <= 0 {
+		return 0, 0, false
+	}
+	cx, cy = a.plusButtonCenter()
+	return cx - 2.5*plusButtonRadius, cy, true
 }
 
 // slotGlyphs is what each mode but the + and the trashcan draws inside the
@@ -246,15 +260,25 @@ var slotGlyphs = map[barslot.Mode]func(c js.Value, cx, cy float64, band string){
 	barslot.ModeFreeze:     drawFreezeGlyph,
 }
 
-// drawBarSlot paints the bar's right-end circle. barslot.Decide says which
-// mode, so the glyph drawn is the same verdict barSlotClick acts on.
+// drawBarSlot paints the bar's right-end circle, and the file information
+// button beside it. barslot.Decide says which mode, so the glyph drawn is the
+// same verdict barSlotClick acts on.
 func (a *App) drawBarSlot() {
 	p := a.tree.FocusedPane()
 	if p == nil {
 		return
 	}
+	band, _ := a.barTheme()
+	if cx, cy, ok := a.infoButton(); ok {
+		a.drawCircleButtonChrome(cx, cy)
+		drawLabel(a.cctx, "i", cx, cy, labelOpts{font: fontSpec(16, bannerFontFamily, false), fill: band,
+			align: "center", baseline: "middle"})
+	}
 	m := a.barSlotMode(p)
 	glyph := slotGlyphs[m]
+	if m == barslot.ModeTextToggle {
+		glyph = a.drawTextToggleGlyph
+	}
 	if glyph == nil {
 		if m == barslot.ModePlus || m == barslot.ModeTrashcan {
 			a.drawPlusButton(p, m == barslot.ModeTrashcan)
@@ -263,8 +287,17 @@ func (a *App) drawBarSlot() {
 	}
 	cx, cy := a.plusButtonCenter()
 	a.drawCircleButtonChrome(cx, cy)
-	band, _ := a.barTheme()
 	glyph(a.cctx, cx, cy, band)
+}
+
+// drawTextToggleGlyph is the letter a in the font of the mode a click shows:
+// an italic serif renders, a monospace edits the source.
+func (a *App) drawTextToggleGlyph(c js.Value, cx, cy float64, band string) {
+	font := `italic normal 18px ui-serif, "Times New Roman", Georgia, serif`
+	if _, _, _, d := a.focusedTextDescent(); d.Mode == rpc.TextModeRendered {
+		font = `normal normal 18px ui-monospace, "SF Mono", Menlo, Consolas, monospace`
+	}
+	drawLabel(c, "a", cx, cy, labelOpts{font: font, fill: band, align: "center", baseline: "middle"})
 }
 
 // barSlotClick dispatches a click on the circle slot, always on the focused
@@ -305,9 +338,9 @@ func (a *App) barSlotClick(button int) {
 	case barslot.ModePlus:
 		a.menu.Toggle(p.ID)
 		a.draw(traceevent.WhyMenu)
+	case barslot.ModeTextToggle:
+		a.onToggleFileMode(p)
 	}
-	// ModeNothing: a markdown descent's slot is the DOM toggle button, which
-	// handles its own clicks.
 }
 
 // openURLInNewTab is the frozen host's answer to "descend live". A tile with
@@ -410,6 +443,9 @@ func (a *App) bottomBarClick(sx, sy float64, button int, mods traceevent.Mods, s
 		if p != nil {
 			in.SlotMenu = a.slotHasMenu(p)
 		}
+		if cx, _, ok := a.infoButton(); ok {
+			in.InfoX, in.InfoW, in.InfoOK = cx-plusButtonRadius-bx, 2*plusButtonRadius, true
+		}
 	}
 	hit := wsbar.RouteClick(in)
 	if !starts && hit.Action != wsbar.ActionFocusColumn {
@@ -437,6 +473,8 @@ func (a *App) bottomBarClick(sx, sy float64, button int, mods traceevent.Mods, s
 		if t := a.cachedTileByID(id); t != nil {
 			a.startCrumbDrag(p, t, in.Chain[hit.Segment.Index], hit.Bare, hit.Segment, bx, top, sx, sy, mods.Ctrl)
 		}
+	case wsbar.ActionInfo:
+		a.onInfoToggle()
 	case wsbar.ActionSelect:
 		// A tile crumb is drawn only under a focused pane (NavChain).
 		a.toggleCrumb(p.ID, in.Chain[hit.Segment.Index])
