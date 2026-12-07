@@ -2,6 +2,7 @@ package eventhub
 
 import (
 	"testing"
+	"time"
 
 	"github.com/josephburnett/gridwell/internal/trace"
 )
@@ -17,10 +18,14 @@ func TestTheFanOutSaysPublishDeliverAndCoalesce(t *testing.T) {
 	if got := <-out; got != "trace-fanout-key" {
 		t.Fatalf("delivered %q", got)
 	}
+	// The pump writes deliver after the send it records, so the receiver can
+	// read the ring first: wait for it.
 	seen := map[string]bool{}
-	for _, rec := range trace.Default().Snapshot() {
-		if rec.Src == "eventhub" && rec.KV["key"] == "t/trace-fanout-key" {
-			seen[rec.Msg] = true
+	for deadline := time.Now().Add(5 * time.Second); !seen["deliver"] && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		for _, rec := range trace.Default().Snapshot() {
+			if rec.Src == "eventhub" && rec.KV["key"] == "t/trace-fanout-key" {
+				seen[rec.Msg] = true
+			}
 		}
 	}
 	for _, want := range []string{"publish", "deliver"} {
