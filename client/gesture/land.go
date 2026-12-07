@@ -53,6 +53,31 @@ func Land(s Surface, inText bool) Landing {
 	return LandPane
 }
 
+// TextPress is what an overlay over a text descent, the raw editor, the
+// rendered view or the file view, does with a press: hand it to the canvas,
+// whose RoutePress decides it as it does a finger's; keep it for the caret, a
+// selection, a link or a checkbox; or, at the edge, where the pane has no
+// margin left to click, keep it and ascend.
+type TextPress int
+
+const (
+	TextPressCanvas TextPress = iota
+	TextPressKeep
+	TextPressAscend
+)
+
+// ClaimTextPress decides it. content is the focused pane descended into a
+// content tile, inText the point inside its text inner box.
+func ClaimTextPress(button int, content, inText bool) TextPress {
+	switch {
+	case button != 0:
+		return TextPressCanvas
+	case content && !inText:
+		return TextPressAscend
+	}
+	return TextPressKeep
+}
+
 // PressStartsGesture reports whether a press starts its gesture as well as the
 // pane focus every press moves: not on a layout a transition is still moving.
 func PressStartsGesture(transitioning bool) bool { return !transitioning }

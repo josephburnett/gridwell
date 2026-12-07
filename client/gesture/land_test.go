@@ -29,6 +29,29 @@ func TestLand(t *testing.T) {
 	}
 }
 
+// Every button over a text overlay, inside the text and at its edge, with and
+// without a focused descent.
+func TestClaimTextPress(t *testing.T) {
+	tests := []struct {
+		button          int
+		content, inText bool
+		want            TextPress
+	}{
+		{0, true, true, TextPressKeep},
+		{0, true, false, TextPressAscend},
+		{0, false, false, TextPressKeep},
+		{1, true, true, TextPressCanvas},
+		{1, true, false, TextPressCanvas},
+		{1, false, false, TextPressCanvas},
+		{2, true, true, TextPressCanvas},
+	}
+	for _, c := range tests {
+		if got := ClaimTextPress(c.button, c.content, c.inText); got != c.want {
+			t.Errorf("ClaimTextPress(%d, %v, %v) = %v, want %v", c.button, c.content, c.inText, got, c.want)
+		}
+	}
+}
+
 func TestPressStartsGestureOnlyAtRest(t *testing.T) {
 	if !PressStartsGesture(false) || PressStartsGesture(true) {
 		t.Error("a press starts its gesture at rest and only its focus during a transition")

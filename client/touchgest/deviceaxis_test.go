@@ -278,6 +278,19 @@ func tileLeft(r record, route gesture.Route) string {
 	return "drag " + strings.Join(out, "/")
 }
 
+// textEditor routes a press on the raw editor through gesture.ClaimTextPress,
+// and one it hands the canvas through gesture.RoutePress, as the canvas
+// routes a finger's middle press touch.go dispatches there.
+func textEditor(r record) (string, bool) {
+	if r.button < 0 {
+		return "", false
+	}
+	if c := gesture.ClaimTextPress(r.button, true, true); c != gesture.TextPressCanvas {
+		return fmt.Sprint("editor ", c), true
+	}
+	return onCanvas(gesture.PressInput{OverPane: true, Content: true}, gesture.Input{}, nil, gesture.WheelInput{})(r)
+}
+
 func deviceSurfaces() []surface {
 	door := gesture.WheelInput{OverEnterableDoor: true}
 	grid := gesture.Input{InGridView: true}
@@ -314,7 +327,7 @@ func deviceSurfaces() []surface {
 				return fmt.Sprint("press ", route, " land ", gesture.Land(gesture.SurfaceRawText, true))
 			}, gesture.WheelInput{TextFocused: true, InContentBox: true}), "", true, every},
 		{"circle menu", "circle_menu.go", shimOnly, "", false, nil},
-		{"editing textarea", "overlay_mouse.go", shimOnly, "", false, tg.OverlayClaims},
+		{"editing textarea", "overlay_mouse.go", textEditor, "", false, tg.OverlayClaims},
 		{"bar: text mode toggle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true, every},
 		{"rendered view", "rendered_overlay.go", shimOnly, "", false, nil},
 		{"shell terminal", "shell_stream_client.go", shimOnly, "", false, tg.OverlayClaims},

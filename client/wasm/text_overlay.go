@@ -10,6 +10,7 @@ import (
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/cadence"
 	"github.com/josephburnett/gridwell/client/errsurface"
+	"github.com/josephburnett/gridwell/client/gesture"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/panebox"
 	"github.com/josephburnett/gridwell/client/textedit"
@@ -79,19 +80,16 @@ func pointInFileInner(r pane.Rect, sx, sy float64) bool {
 }
 
 // claimTextPress is installOverlayMouse's claim for the overlays over a text
-// descent: the editor, the rendered view and the file view. The left button
-// is the overlay's, for the caret, a selection, a link or a checkbox, except
-// at the edge, where the pane has no margin left to click and the press
-// ascends.
+// descent: the editor, the rendered view and the file view, decided by
+// gesture.ClaimTextPress.
 func (a *App) claimTextPress(ev js.Value, sx, sy float64) bool {
-	if ev.Get("button").Int() != 0 {
-		return false
-	}
 	p := a.tree.FocusedPane()
-	if p == nil || p.ContentID() == "" {
-		return true
-	}
-	if !pointInFileInner(a.paneRect(p.ID), sx, sy) {
+	content := p != nil && p.ContentID() != ""
+	switch gesture.ClaimTextPress(ev.Get("button").Int(), content,
+		content && pointInFileInner(a.paneRect(p.ID), sx, sy)) {
+	case gesture.TextPressCanvas:
+		return false
+	case gesture.TextPressAscend:
 		ev.Call("preventDefault")
 		a.ascend(p, 1, true)
 	}
