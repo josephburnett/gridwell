@@ -626,12 +626,14 @@ func (a *App) thShellVisitURL(_ js.Value, args []js.Value) any {
 	return nil
 }
 
-// thIdle reports that no transition, drag, fetch, write or input-asked paint is in flight. Specs poll it instead of sleeping, so they never race the zoom
+// thIdle reports that the handshake has answered and no transition, drag, fetch, write or input-asked paint is in flight. Specs poll it instead of sleeping, so they never race the zoom
 // animation, the create-then-refetch, a descent waiting on a row the server
 // has not made yet, or a far node's + menu whose primitives its policy has not
-// settled.
+// settled. Only the handshake's answer writes a.home, and before it the
+// focused pane has no grid.
 func (a *App) thIdle(js.Value, []js.Value) any {
-	return !a.trans.Any() &&
+	return a.home != "" &&
+		!a.trans.Any() &&
 		!a.persist.sched.drawAsks.InputAsked() &&
 		!a.writes.Any() &&
 		!a.nav.LevelPending() &&
@@ -652,6 +654,7 @@ func (a *App) thIdleDetail(js.Value, []js.Value) any {
 		tiles = append(tiles, id)
 	}
 	return map[string]any{
+		"handshake":    a.home == "",
 		"transition":   a.trans.Any(),
 		"draw":         a.persist.sched.drawAsks.InputAsked(),
 		"writes":       a.writes.Len(),

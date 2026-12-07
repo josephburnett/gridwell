@@ -67,3 +67,20 @@ test('the browser offers shell creation and views shell tiles fine', async ({ gw
     })
     .toBe(true);
 });
+
+// Idle means the page has landed, not only that nothing it asked is in
+// flight: before the handshake answers nothing has been asked, and a spec's
+// first focused() would read a pane with no grid. A loaded runner opens that
+// window by chance; holding the handshake opens it every run.
+test('idle waits for the handshake, so the focused pane has its grid', async ({ gw, window }) => {
+  await window.route('**/gridwell.v1.Gridwell/Handshake', async (r) => {
+    await new Promise((res) => setTimeout(res, 1_500));
+    await r.continue();
+  });
+  await window.reload();
+  await window.waitForFunction(() => !!(window as any).__gridwellTest, null, { timeout: 30_000 });
+  await gw.waitIdle();
+  const f = await gw.focused();
+  await window.unroute('**/gridwell.v1.Gridwell/Handshake');
+  expect(f.gridID, 'the focused pane landed on home').toBe(await gw.swatchGridID('home'));
+});
