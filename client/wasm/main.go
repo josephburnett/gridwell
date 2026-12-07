@@ -1013,20 +1013,16 @@ func (a *App) landTransition(tr *transition.Transition) {
 	a.fetch.contents.Reset()
 	a.fetch.previews.Reset()
 	a.fetch.menus.Reset()
-	// The navigation already read its grid, so landing asks only on a miss.
-	gid := a.gridIDForPane(p)
-	if _, ok := a.c.Grid(gid); !ok {
-		a.fetchGrid(gid)
-	}
 	if tr.TraceTileID != "" {
 		a.traces[p.ID] = traceState{tileID: tr.TraceTileID, startMs: nowMs()}
 		a.scheduleDraw(traceevent.WhyTraceFade)
 	}
+	// Its plan draws the landing, and OnComplete's draws what it changed.
+	a.runNavEffects(nav.ReadGrid(a.gridIDForPane(p), a.navWorldCommon()))
 	if tr.OnComplete != nil {
 		tr.OnComplete()
 	}
 	a.scheduleURLUpdate()
-	a.draw(traceevent.WhyLanded)
 }
 
 // The render hide lives on the ghost: one owner, one lifecycle. The grabbed

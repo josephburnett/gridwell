@@ -108,6 +108,14 @@ func streamAxis() []streamRow {
 		},
 		asked: awaits(RequestGetGrid),
 	}, streamRow{
+		name: "a transition landing on a held grid",
+		fn:   "ReadGrid",
+		hold: holdGrids("g1"),
+		plan: func(t *testing.T, current map[string]bool) Plan {
+			return ReadGrid("g1", World{Current: current})
+		},
+		asked: asksGrid,
+	}, streamRow{
 		name: "a landing's door previewing a held grid",
 		fn:   "landingReads",
 		hold: holdGrids("g3"),

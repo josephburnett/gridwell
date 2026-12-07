@@ -49,7 +49,7 @@ type currencyCase struct {
 
 var currencyCases = []currencyCase{{
 	name: "unfolding the + menu's strip",
-	fn:   "showStrip",
+	fn:   "ReadGrid",
 	grid: "tg",
 	plan: func(t *testing.T, current map[string]bool) Plan {
 		w := baseWorld(gridPane("pane1", "g1"))

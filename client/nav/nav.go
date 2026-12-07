@@ -213,16 +213,17 @@ func (m *Machine) Do(g Gesture, w World) Plan {
 		m.engageLeaves(w, &pl)
 		return pl.plan()
 	case GestureShowStrip:
-		return showStrip(g, w)
+		return ReadGrid(g.GridID, w)
 	}
 	return Plan{}
 }
 
-// showStrip reads the grid the + menu's strip shows, unless the cache holds
-// it current.
-func showStrip(g Gesture, w World) Plan {
+// ReadGrid reads gridID unless the cache holds it current: the grid the + menu's
+// strip shows, and the one a pane's place names once its transition lands,
+// since arriving clears a failed read's latch (inflight.Reads.Reset).
+func ReadGrid(gridID string, w World) Plan {
 	var pl planner
-	pl.fetchGrid(w, g.GridID)
+	pl.fetchGrid(w, gridID)
 	return pl.plan()
 }
 
