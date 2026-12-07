@@ -4,8 +4,8 @@ import * as path from 'node:path';
 import { makeRunDir } from './homes';
 
 // Plain-text files show verbatim, with no markdown mangling, because the files
-// declare text_presentation "plain" by their extension; a source file
-// declares "code", raw in the editor and coloured rendered. A body read under a
+// declare text_presentation "plain" by their extension (a source file
+// declares "code": code-highlight.spec.ts). A body read under a
 // stamp the file has moved past is read again; caching it at version 0 would
 // hide every later edit on disk.
 
@@ -50,15 +50,12 @@ test('a plain file shows verbatim and refreshes each open', async ({ gw }) => {
   // The freshness half of this test mutates the file and the module-scoped dir
   // persists across runs, so rewrite it first.
   fs.writeFileSync(path.join(ROOT, 'notes.txt'), '# not a heading\nplain body v1\n');
-  fs.writeFileSync(path.join(ROOT, 'main.go'), 'package main\n');
   await gw.enterSource('code (files)');
   const f = await gw.focused();
   const snap = await gw.getGrid(f.gridID);
   const tile = (snap.tiles ?? []).find((t) => t.altText === 'notes.txt')!;
   expect(tile, 'notes.txt listed').toBeTruthy();
   expect((tile as { textPresentation?: string }).textPresentation, 'a .txt file is plain').toBe('plain');
-  const code = (snap.tiles ?? []).find((t) => t.altText === 'main.go');
-  expect((code as { textPresentation?: string }).textPresentation, 'a .go file is code').toBe('code');
 
   await gw.descendCell(Number(tile.x ?? 0), Number(tile.y ?? 0));
   await expect.poll(async () => (await gw.focused()).textFocus).not.toBe('');
