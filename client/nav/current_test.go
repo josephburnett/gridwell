@@ -330,22 +330,23 @@ func TestADescentReadsAHeldBodyWhileTheStreamIsDown(t *testing.T) {
 	c.NoteStream(true)
 	descend := func() []EffectKind {
 		w := baseWorld(gridPane("pane1", "g1"))
-		w.Door = &DoorWorld{}
+		_, held := c.TileContent("t1")
+		w.Door = &DoorWorld{BodyHeld: held}
 		w.Current = c.Current()
 		var got []EffectKind
 		for _, e := range New().Do(descendGesture("pane1", text), w).Effects {
-			if e.Kind == EffFetchTileContent || e.Kind == EffReadTileContent {
+			if e.Kind == EffFetchTileContent {
 				got = append(got, e.Kind)
 			}
 		}
 		return got
 	}
 
-	if got := descend(); !sameKinds(got, []EffectKind{EffFetchTileContent}) {
-		t.Fatalf("with the stream open the body is %v, want only warmed", got)
+	if got := descend(); len(got) != 0 {
+		t.Fatalf("with the stream open the body is %v, want served as held", got)
 	}
 	c.NoteStream(false)
-	if got := descend(); !sameKinds(got, []EffectKind{EffReadTileContent}) {
+	if got := descend(); !sameKinds(got, []EffectKind{EffFetchTileContent}) {
 		t.Fatalf("with the stream down the body is %v, want read again", got)
 	}
 }

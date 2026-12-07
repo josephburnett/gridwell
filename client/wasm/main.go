@@ -1212,7 +1212,7 @@ func (a *App) reask(grids, tiles, contents []string, drawn ...[]string) {
 		a.fetchTileByID(id)
 	}
 	for _, id := range contents {
-		a.fetchTileContent(id, false)
+		a.fetchTileContent(id)
 	}
 }
 

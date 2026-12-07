@@ -852,15 +852,11 @@ func (a *App) drawTileBannerLabelIn(n *gridwellv1.Tile, x, y, w, h float64, text
 	})
 }
 
-// fetchTileContent asks for a body the cache does not hold, or with again one
-// it does. It never doubles an in-flight fetch, or a stale reply could land
-// after a fresher one, and never asks for bytes this client's own write is
-// about to file.
-func (a *App) fetchTileContent(tileID string, again bool) {
-	if !namesRow(tileID) {
-		return
-	}
-	if _, ok := a.c.TileContent(tileID); (ok && !again) || a.c.Writing(tileID) {
+// fetchTileContent asks for a body, never doubling an in-flight fetch, or a
+// stale reply could land after a fresher one, nor asking for bytes this
+// client's own write is about to file.
+func (a *App) fetchTileContent(tileID string) {
+	if !namesRow(tileID) || a.c.Writing(tileID) {
 		return
 	}
 	// A leaf link in an undeclared namespace is not asked; see fetchGrid.
@@ -954,7 +950,7 @@ func (a *App) tileBody(n *gridwellv1.Tile) ([]byte, bool) {
 	if b, ok := a.c.TileContent(rpc.ContentID(n)); ok {
 		return b, true
 	}
-	a.fetchTileContent(rpc.ContentID(n), false)
+	a.fetchTileContent(rpc.ContentID(n))
 	return nil, false
 }
 

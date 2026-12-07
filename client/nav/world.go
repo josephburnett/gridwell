@@ -48,6 +48,7 @@ type DoorWorld struct {
 	// when there is none or the question does not arise.
 	Health   *Notice
 	ReadOnly bool // tileReadOnly for the door row
+	BodyHeld bool // the cache holds the door row's body
 	// Child is the grid the door opens as the cache holds it, nil when not
 	// held.
 	Child *GridRows

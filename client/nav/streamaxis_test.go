@@ -52,6 +52,12 @@ func awaits(kind RequestKind) func(Plan) bool {
 
 func asksGrid(p Plan) bool { return gridFetches(p) > 0 }
 
+func readsBody(p Plan) bool {
+	return slices.ContainsFunc(p.Effects, func(e Effect) bool { return e.Kind == EffFetchTileContent })
+}
+
+var landingText = &gridwellv1.Tile{Id: "t2", Kind: rpc.KindText, GridId: "g2", W: 2, H: 2}
+
 func streamAxis() []streamRow {
 	var rows []streamRow
 	for _, c := range currencyCases {
@@ -67,13 +73,11 @@ func streamAxis() []streamRow {
 		},
 		plan: func(t *testing.T, current map[string]bool) Plan {
 			w := baseWorld(gridPane("pane1", "g1"))
-			w.Door = &DoorWorld{}
+			w.Door = &DoorWorld{BodyHeld: true}
 			w.Current = current
 			return New().Do(descendGesture("pane1", currencyText), w)
 		},
-		asked: func(p Plan) bool {
-			return slices.ContainsFunc(p.Effects, func(e Effect) bool { return e.Kind == EffReadTileContent })
-		},
+		asked: readsBody,
 	}, streamRow{
 		name: "re-engaging a held row",
 		fn:   "reEngage",
@@ -132,6 +136,21 @@ func streamAxis() []streamRow {
 			return ReadGrid("g1", World{Current: current})
 		},
 		asked: asksGrid,
+	}, streamRow{
+		name: "a landing's text showing a held body",
+		fn:   "fetchBody",
+		hold: func(c *cache.Cache) {
+			c.PutGrid(&gridwellv1.Grid{Id: "g2"}, []*gridwellv1.Tile{landingText})
+			c.PutFetchedContent("t2", []byte("held"), rpc.ContentBasis{}, c.AskContent("t2"))
+		},
+		plan: func(t *testing.T, current map[string]bool) Plan {
+			w := landingWorld()
+			w.Current = current
+			var pl planner
+			pl.landingReads(w, &GridRows{Tiles: []*gridwellv1.Tile{landingText}, Bodies: map[string]bool{"t2": true}}, atOrigin(t))
+			return pl.plan()
+		},
+		asked: readsBody,
 	}, streamRow{
 		name: "a landing's door previewing a held grid",
 		fn:   "landingReads",

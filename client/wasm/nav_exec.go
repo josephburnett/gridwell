@@ -100,8 +100,8 @@ func (a *App) runNavEffect(e nav.Effect) {
 		a.fetchGridFor(a.navGridID(e), e.Preview)
 	case nav.EffFetchPreview:
 		a.fetchURLPreview(e.TileID, e.BlobID)
-	case nav.EffFetchTileContent, nav.EffReadTileContent:
-		a.fetchTileContent(e.TileID, e.Kind == nav.EffReadTileContent)
+	case nav.EffFetchTileContent:
+		a.fetchTileContent(e.TileID)
 	case nav.EffDropTileContent:
 		a.c.DropTileContent(e.ContentID)
 	case nav.EffAwait:

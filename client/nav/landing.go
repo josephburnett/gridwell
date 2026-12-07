@@ -10,11 +10,12 @@ import (
 	"github.com/josephburnett/gridwell/client/pane"
 )
 
-// GridRows is a held grid's tiles and whether its bodies take edits, by
-// value, so the machine reads what a paint of it will ask for.
+// GridRows is a held grid's tiles, whether they take edits and whose bodies
+// are held, by value, so the machine reads what a paint of it will ask for.
 type GridRows struct {
 	Tiles    []*gridwellv1.Tile
 	Writable bool
+	Bodies   map[string]bool
 }
 
 // landing is where a descent will land: the pane's rect and the view there.
@@ -42,13 +43,9 @@ func (p *planner) landingReads(w World, rows *GridRows, at landing) {
 		}
 		h := float64(n.H) * cell
 		switch k := rpc.KindOf(n.Kind); {
-		case k.Content == rpc.ContentBody:
-			scale := w.TextScale * contentzoom.Of(n.GetContentZoom())
-			if !rpc.LeafLink(n) && n.GetTextPresentation() != rpc.TextPresentationInfo && markdown.PreviewBodyShown(h, scale) {
-				p.add(Effect{Kind: EffFetchTileContent, TileID: n.Id})
-			}
-		case k.Content == rpc.ContentLayout:
-			p.add(Effect{Kind: EffFetchTileContent, TileID: n.Id})
+		case k.Content == rpc.ContentLayout, k.Content == rpc.ContentBody && !rpc.LeafLink(n) && n.GetTextPresentation() != rpc.TextPresentationInfo &&
+			markdown.PreviewBodyShown(h, w.TextScale*contentzoom.Of(n.GetContentZoom())):
+			p.fetchBody(w, rows.Bodies[n.Id], n)
 		case k.Live == rpc.DescentURL || k.Live == rpc.DescentShell:
 			if n.PreviewBlobId != 0 {
 				p.add(Effect{Kind: EffFetchPreview, TileID: rpc.ContentID(n), BlobID: n.PreviewBlobId})
@@ -58,5 +55,13 @@ func (p *planner) landingReads(w World, rows *GridRows, at landing) {
 				p.add(Effect{Kind: EffFetchGrid, GridID: n.ChildGridId, Preview: true})
 			}
 		}
+	}
+}
+
+// fetchBody reads n's body unless it is held off a grid the cache holds
+// current, whose changes, a write to the body among them, are told.
+func (p *planner) fetchBody(w World, held bool, n *gridwellv1.Tile) {
+	if !held || !w.current(n.GridId) {
+		p.add(Effect{Kind: EffFetchTileContent, TileID: n.Id})
 	}
 }

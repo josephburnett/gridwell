@@ -207,6 +207,7 @@ func (a *App) navWorldForDescend(tile *gridwellv1.Tile) *nav.DoorWorld {
 		IsLink:   isLinkTile(tile),
 		ReadOnly: a.tileReadOnly(tile),
 	}
+	_, d.BodyHeld = a.c.TileContent(tile.Id)
 	if g, ok := a.c.Grid(tile.ChildGridId); ok {
 		d.Child = a.gridRows(tile.ChildGridId, g)
 	}
@@ -232,9 +233,10 @@ func (a *App) navWorldForDescend(tile *gridwellv1.Tile) *nav.DoorWorld {
 // gridRows is a held grid as the machine reads it, its tiles by id.
 func (a *App) gridRows(id string, g *cache.Grid) *nav.GridRows {
 	writable, _ := a.gridWritable(id)
-	rows := &nav.GridRows{Writable: writable}
+	rows := &nav.GridRows{Writable: writable, Bodies: map[string]bool{}}
 	for _, tid := range slices.Sorted(maps.Keys(g.Tiles)) {
 		rows.Tiles = append(rows.Tiles, g.Tiles[tid])
+		_, rows.Bodies[tid] = a.c.TileContent(tid)
 	}
 	return rows
 }

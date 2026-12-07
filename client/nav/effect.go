@@ -64,11 +64,10 @@ const (
 	// place names, which only the executor can resolve. Planned only through
 	// planner.fetchGrid, and for a door's preview by landingReads.
 	EffFetchGrid
-	EffFetchTileContent // warms a tile's body: TileID
+	EffFetchTileContent // reads a tile's body, a held one shown until the answer: TileID
 	// EffFetchPreview warms a url or shell tile's preview: TileID, the
 	// content id, and BlobID, the key the row names.
 	EffFetchPreview
-	EffReadTileContent // reads a body even when one is held, shown until the answer: TileID
 	EffDropTileContent // drops a cached body before refetching it: ContentID
 	EffAwait           // starts an async read to resume with: Token, Request
 
