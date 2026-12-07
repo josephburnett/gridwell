@@ -104,3 +104,42 @@ func TestRawTextLineVisible(t *testing.T) {
 		}
 	}
 }
+
+// A raster's bitmap is made at load of its width and as many rows as a
+// screen shows; a draw whose source it holds draws from it, one to one on
+// whole device px, scaled mid-zoom; a draw past it asks for its own rows.
+func TestARasterDrawsFromTheBitmapThatHoldsIt(t *testing.T) {
+	frame0 := PreviewFrame{Scale: 1.5, ScrollY: 10}
+	if got := BitmapRows(frame0, 90, 3); got != (10+90/1.5*1.5)*3 {
+		t.Errorf("rows a box shows = %v", got)
+	}
+	c := BitmapCrop(600, 12000, 1440)
+	if c != (Crop{0, 0, 600, 1440}) {
+		t.Fatalf("crop at load = %+v", c)
+	}
+	if got := BitmapCrop(600, 900, 1440); got.H != 900 {
+		t.Errorf("a crop runs past the raster: %+v", got)
+	}
+	frame := PreviewFrame{Scale: 1.5, ScrollY: 10.3}
+	rest, _ := PreviewRasterDraw(frame, 200, 4000, 3, 575.5, 0.25, 120, 90, 6)
+	bd, ok := rest.From(c, 2)
+	if !ok || bd.SY != rest.SY || bd.DX != 575.5 || bd.DY != 6.5 || bd.DW != rest.DW {
+		t.Errorf("a draw at rest = %+v, %v: want it on whole device px", bd, ok)
+	}
+	one, _ := PreviewRasterDraw(frame, 200, 4000, 1.5, 575.5, 0.25, 120, 90, 6)
+	if bd, _ := one.From(c, 1); bd.DX != 576 || bd.DY != 6 {
+		t.Errorf("at one px a raster px: %+v", bd)
+	}
+	mid := rest
+	mid.DW, mid.DH, mid.DX = rest.DW*1.2, rest.DH*1.2, 575.3
+	if bd, ok := mid.From(c, 2); !ok || bd.DX != 575.3 {
+		t.Errorf("a draw mid-zoom = %+v, %v: want it scaled where it falls", bd, ok)
+	}
+	low := RasterDraw{SY: 1400, SH: 100, SW: 600, DW: 300, DH: 50}
+	if _, ok := low.From(c, 2); ok {
+		t.Error("a draw past the bitmap's rows is served from it")
+	}
+	if got := low.CropFor(600, 12000); got != (Crop{0, 1400, 600, 150}) {
+		t.Errorf("the crop asked for = %+v", got)
+	}
+}

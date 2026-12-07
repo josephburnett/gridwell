@@ -67,6 +67,53 @@ func PreviewRasterDraw(frame PreviewFrame, rasterW, rasterH, rasterScale, x, y, 
 	}, true
 }
 
+// Crop is a region of a raster in its px.
+type Crop struct{ X, Y, W, H float64 }
+
+// bitmapGrowth is how much more than its box shows a bitmap holds, so the
+// box growing in a zoom, to the next width bucket's ninth and past, keeps
+// drawing from it.
+const bitmapGrowth = 1.5
+
+// BitmapRows is how many rows of a raster made at rasterScale a box boxH px
+// tall (below its inset) shows under frame, and the growth.
+func BitmapRows(frame PreviewFrame, boxH, rasterScale float64) float64 {
+	if frame.Scale <= 0 {
+		return 0
+	}
+	return (frame.ScrollY + boxH/frame.Scale*bitmapGrowth) * rasterScale
+}
+
+// BitmapCrop is the region of a raster naturalW by naturalH px a bitmap is
+// made of when it loads: its width, and its rows from the top, as many as
+// its box shows (BitmapRows).
+func BitmapCrop(naturalW, naturalH, rows float64) Crop {
+	return Crop{0, 0, naturalW, math.Min(naturalH, math.Ceil(rows))}
+}
+
+// CropFor is the region of a raster naturalW by naturalH px a bitmap for d
+// is made of when the one it has does not hold d's source: its width, and
+// d's rows and the growth, whole px.
+func (d RasterDraw) CropFor(naturalW, naturalH float64) Crop {
+	y := math.Floor(d.SY)
+	return Crop{0, y, naturalW, math.Min(math.Ceil(d.SY+d.SH*bitmapGrowth), naturalH) - y}
+}
+
+// From is d drawn from a bitmap of the region c, false when d's source is
+// not wholly in c. A draw one to one at dpr device px a raster px lands on
+// whole device px, where the bitmap's px are the screen's, as the image's
+// would be, rather than resampled half a px over.
+func (d RasterDraw) From(c Crop, dpr float64) (RasterDraw, bool) {
+	if c.W <= 0 || c.H <= 0 || d.SX < c.X || d.SY < c.Y || d.SX+d.SW > c.X+c.W || d.SY+d.SH > c.Y+c.H {
+		return d, false
+	}
+	d.SX, d.SY = d.SX-c.X, d.SY-c.Y
+	if dpr > 0 && math.Abs(d.SW-d.DW*dpr) < 1e-6 && math.Abs(d.SH-d.DH*dpr) < 1e-6 {
+		d.DX, d.DY = math.Round(d.DX*dpr)/dpr, math.Round(d.DY*dpr)/dpr
+	}
+	return d, true
+}
+
 // ToScreen is where the raster px (rx, ry) lands on screen under d.
 func (d RasterDraw) ToScreen(rx, ry float64) (float64, float64) {
 	return d.DX + (rx-d.SX)*d.DW/d.SW, d.DY + (ry-d.SY)*d.DH/d.SH

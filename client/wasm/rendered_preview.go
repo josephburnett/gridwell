@@ -36,25 +36,77 @@ func xhtmlOf(html string) string {
 	return js.Global().Get("XMLSerializer").New().Call("serializeToString", div).String()
 }
 
-// svgRasterizer is rasterprev.Rasterizer's only implementation.
-type svgRasterizer struct{}
+// svgRasterizer is rasterprev.Rasterizer's only implementation. rows is how
+// many rows of the next raster its box can show, which its bitmap holds.
+type svgRasterizer struct{ rows float64 }
 
-// Rasterize loads svg through preview.LoadImage.
-func (svgRasterizer) Rasterize(svg string, onReady func(rasterprev.Raster), onError func()) {
+// Rasterize loads svg through preview.LoadImage and makes its bitmap, of
+// the rows its box shows (rows), before the raster is ready.
+func (s *svgRasterizer) Rasterize(svg string, onReady func(rasterprev.Raster), onError func()) {
 	blob := js.Global().Get("Blob").New(js.ValueOf([]any{svg}), js.ValueOf(map[string]any{"type": "image/svg+xml"}))
-	preview.LoadImage(blob, func(img *preview.JSImage) { onReady(&svgRaster{JSImage: img, svg: svg}) }, onError)
+	rows := s.rows
+	preview.LoadImage(blob, func(img *preview.JSImage) {
+		r := &svgRaster{JSImage: img, svg: svg, bitmap: js.Undefined()}
+		r.makeBitmap(markdown.BitmapCrop(img.Val().Get("naturalWidth").Float(), img.Val().Get("naturalHeight").Float(), rows))
+		onReady(r)
+	}, onError)
 }
 
 // svgRaster is a loaded SVG image and the svg it was made of, for
-// paintedText and its links.
+// paintedText and its links, and a bitmap of the rows its box shows, which
+// every draw it holds draws (markdown.RasterDraw.From): a canvas lays an SVG
+// image's document out again and rasterizes it for each new image and each
+// size it is drawn at, every paint of a zoom. The bitmap is a canvas, not an
+// ImageBitmap, which drops subpixel text.
 type svgRaster struct {
 	*preview.JSImage
-	svg   string
-	links []markdown.RenderedLink // nil until measured
+	svg    string
+	links  []markdown.RenderedLink // nil until measured
+	bitmap js.Value                // a canvas of crop, or undefined
+	crop   markdown.Crop
 }
 
-// Bytes is the svg and the picture decoded from it.
-func (r *svgRaster) Bytes() int { return len(r.svg) + r.JSImage.Bytes() }
+// Bytes is the svg, the picture decoded from it and the bitmap.
+func (r *svgRaster) Bytes() int {
+	return len(r.svg) + r.JSImage.Bytes() + int(r.crop.W*r.crop.H)*4
+}
+
+// Revoke closes the bitmap with the image.
+func (r *svgRaster) Revoke() {
+	r.setBitmap(js.Undefined(), markdown.Crop{})
+	r.JSImage.Revoke()
+}
+
+func (r *svgRaster) setBitmap(bm js.Value, c markdown.Crop) {
+	if r.bitmap.Truthy() {
+		r.bitmap.Set("width", 0)
+		r.bitmap.Set("height", 0)
+	}
+	r.bitmap, r.crop = bm, c
+}
+
+// makeBitmap draws c of r's image once into a canvas of its own, r's
+// bitmap from then on.
+func (r *svgRaster) makeBitmap(c markdown.Crop) {
+	bm := js.Global().Get("document").Call("createElement", "canvas")
+	bm.Set("width", c.W)
+	bm.Set("height", c.H)
+	bm.Call("getContext", "2d").Call("drawImage", r.Val(), c.X, c.Y, c.W, c.H, 0, 0, c.W, c.H)
+	r.setBitmap(bm, c)
+}
+
+// drawRaster draws d of r on ctx from its bitmap when that holds d's
+// source, else from the image, and makes the bitmap d's rows.
+func drawRaster(ctx js.Value, r *svgRaster, d markdown.RasterDraw, dpr float64) {
+	if bd, ok := d.From(r.crop, dpr); ok && r.bitmap.Truthy() {
+		ctx.Call("drawImage", r.bitmap, bd.SX, bd.SY, bd.SW, bd.SH, bd.DX, bd.DY, bd.DW, bd.DH)
+		return
+	}
+	ctx.Call("drawImage", r.Val(), d.SX, d.SY, d.SW, d.SH, d.DX, d.DY, d.DW, d.DH)
+	if c := d.CropFor(r.Val().Get("naturalWidth").Float(), r.Val().Get("naturalHeight").Float()); r.Truthy() && c.W > 0 && c.H > 0 {
+		r.makeBitmap(c)
+	}
+}
 
 // renderedLinks are the line boxes of the raster's links, in its px: the svg
 // laid out once more, inline and hidden, by the engine that rasterized it,
@@ -124,6 +176,7 @@ func (a *App) drawRenderedPreview(n *gridwellv1.Tile, frame markdown.PreviewFram
 		Org:    markdown.IsOrg(n.AltText),
 		Theme:  a.themeName.String(),
 	}
+	a.views.rasterizer.rows = markdown.BitmapRows(frame, h-topInset, k.Scale)
 	r, made, _ := a.views.renderedPrev.Ensure(k, func() (string, bool) {
 		body, ok := a.tileBody(n)
 		if !ok {
@@ -140,7 +193,7 @@ func (a *App) drawRenderedPreview(n *gridwellv1.Tile, frame markdown.PreviewFram
 	if !ok {
 		return nil
 	}
-	a.cctx.Call("drawImage", sr.Val(), d.SX, d.SY, d.SW, d.SH, d.DX, d.DY, d.DW, d.DH)
+	drawRaster(a.cctx, sr, d, a.win.Get("devicePixelRatio").Float())
 	a.noteTextPreview(n.Id, &d, made.Bucket)
 	return &previewDraw{sr, d}
 }

@@ -260,8 +260,10 @@ type viewCaches struct {
 
 	wrapCache map[string][]string
 
-	// renderedPrev caches rasterized rendered-mode previews by version and width.
+	// renderedPrev caches rasterized rendered-mode previews by version and
+	// width, made by rasterizer.
 	renderedPrev *rasterprev.Cache
+	rasterizer   *svgRasterizer
 
 	// renderedHTML is every rendered view's HTML, the overlay's and each raster's.
 	renderedHTML *textedit.RenderedHTML
@@ -278,10 +280,12 @@ type viewCaches struct {
 }
 
 func newViewCaches(onPreviewDecodeErr, onRasterErr func(tileID string), onLayoutErr func(tileID string, err error)) viewCaches {
+	ras := &svgRasterizer{}
 	return viewCaches{
+		rasterizer:   ras,
 		urlPreview:   preview.NewCache(preview.NewJSDecoder(), onPreviewDecodeErr),
 		wrapCache:    map[string][]string{},
-		renderedPrev: rasterprev.NewCache(svgRasterizer{}, onRasterErr),
+		renderedPrev: rasterprev.NewCache(ras, onRasterErr),
 		renderedHTML: textedit.NewRenderedHTML(hljsHighlight, xhtmlOf),
 		previewDraws: map[string]previewDraw{},
 		paneLayouts:  panepreview.NewLayouts(onLayoutErr),
