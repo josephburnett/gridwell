@@ -180,7 +180,8 @@ func TestRenderedHTMLRendersOncePerBodyGeneration(t *testing.T) {
 		calls++
 		return `<span class="hljs-keyword">` + src + `</span>`, true
 	}
-	c := NewRenderedHTML(hl)
+	writes := 0
+	c := NewRenderedHTML(hl, func(h string) string { writes++; return "<x>" + h })
 	file := &gridwellv1.Tile{Kind: rpc.KindText, Id: "n/~L3IvbWFpbi5nbw", AltText: "main.go",
 		TextPresentation: rpc.TextPresentationCode}
 	first := c.Of(file, 1, []byte("func"))
@@ -189,6 +190,9 @@ func TestRenderedHTMLRendersOncePerBodyGeneration(t *testing.T) {
 	}
 	if !strings.Contains(first, "hljs-keyword") {
 		t.Errorf("a code file is not coloured: %s", first)
+	}
+	if p := c.Picture(file, 1, []byte("func")); p != "<x>"+first || c.Picture(file, 1, []byte("func")) != p || writes != 1 || calls != 1 {
+		t.Errorf("a picture of the same bytes was written %d times, rendered %d: %s", writes, calls, p)
 	}
 	if got := c.Of(file, 2, []byte("var")); !strings.Contains(got, "var") || calls != 2 {
 		t.Errorf("new bytes did not render: %s after %d calls", got, calls)

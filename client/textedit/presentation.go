@@ -47,6 +47,7 @@ func PresentationHTML(t *gridwellv1.Tile, body []byte, hl markdown.Highlighter) 
 // width, scale and theme.
 type RenderedHTML struct {
 	hl      markdown.Highlighter
+	xml     func(html string) string
 	entries map[renderedDoc]renderedHTML
 }
 
@@ -54,30 +55,46 @@ type RenderedHTML struct {
 type renderedDoc struct{ id, presentation, name string }
 
 type renderedHTML struct {
-	gen  uint64
-	html string
+	gen         uint64
+	html, xhtml string
 }
 
 // renderedKept bounds the documents kept, past which the cache starts over.
 const renderedKept = 256
 
-// NewRenderedHTML colours code with hl.
-func NewRenderedHTML(hl markdown.Highlighter) *RenderedHTML {
-	return &RenderedHTML{hl: hl, entries: map[renderedDoc]renderedHTML{}}
+// NewRenderedHTML colours code with hl and writes a rendering as XML with
+// xml, for a picture (markdown.PreviewSVG).
+func NewRenderedHTML(hl markdown.Highlighter, xml func(html string) string) *RenderedHTML {
+	return &RenderedHTML{hl: hl, xml: xml, entries: map[renderedDoc]renderedHTML{}}
 }
 
 // Of is t's PresentationHTML of body, the bytes gen names.
 func (c *RenderedHTML) Of(t *gridwellv1.Tile, gen uint64, body []byte) string {
+	return c.entry(t, gen, body).html
+}
+
+// Picture is Of written as XML, once per change to the bytes too, since a
+// grid's every raster at each width would write it again.
+func (c *RenderedHTML) Picture(t *gridwellv1.Tile, gen uint64, body []byte) string {
+	e := c.entry(t, gen, body)
+	if e.xhtml == "" {
+		e.xhtml = c.xml(e.html)
+		c.entries[renderedDoc{rpc.ContentID(t), t.TextPresentation, t.AltText}] = *e
+	}
+	return e.xhtml
+}
+
+func (c *RenderedHTML) entry(t *gridwellv1.Tile, gen uint64, body []byte) *renderedHTML {
 	k := renderedDoc{rpc.ContentID(t), t.TextPresentation, t.AltText}
 	if e, ok := c.entries[k]; ok && e.gen == gen {
-		return e.html
+		return &e
 	}
 	if len(c.entries) >= renderedKept {
 		clear(c.entries)
 	}
-	out := PresentationHTML(t, body, c.hl)
-	c.entries[k] = renderedHTML{gen, out}
-	return out
+	e := renderedHTML{gen: gen, html: PresentationHTML(t, body, c.hl)}
+	c.entries[k] = e
+	return &e
 }
 
 // CheckboxClick is what a click on a rendered task-list checkbox does, the

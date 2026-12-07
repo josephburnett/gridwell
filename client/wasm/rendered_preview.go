@@ -28,6 +28,14 @@ import (
 // reader.
 const renderedPreviewMaxH = 4000.0
 
+// xhtmlOf is html written as XML through the DOM: the SVG foreignObject is
+// an XML context, and goldmark's HTML5 output is not well-formed XML.
+func xhtmlOf(html string) string {
+	div := js.Global().Get("document").Call("createElement", "div")
+	div.Set("innerHTML", html)
+	return js.Global().Get("XMLSerializer").New().Call("serializeToString", div).String()
+}
+
 // svgRasterizer is rasterprev.Rasterizer's only implementation.
 type svgRasterizer struct{}
 
@@ -121,12 +129,7 @@ func (a *App) drawRenderedPreview(n *gridwellv1.Tile, frame markdown.PreviewFram
 		if !ok {
 			return "", false // blob fetch in flight; the raw path warms it too
 		}
-		// The SVG foreignObject is an XML context, so serialize through the
-		// DOM to make goldmark's HTML5 output well-formed.
-		div := a.doc.Call("createElement", "div")
-		div.Set("innerHTML", a.views.renderedHTML.Of(n, k.Bytes, body))
-		xhtml := js.Global().Get("XMLSerializer").New().Call("serializeToString", div).String()
-		return markdown.PreviewSVG(xhtml, bucket, renderedPreviewMaxH, k.Scale, a.pal), true
+		return markdown.PreviewSVG(a.views.renderedHTML.Picture(n, k.Bytes, body), bucket, renderedPreviewMaxH, k.Scale, a.pal), true
 	}, func() { a.scheduleDraw(traceevent.WhyRaster) })
 	sr, ok := r.(*svgRaster)
 	if !ok {

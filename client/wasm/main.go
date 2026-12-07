@@ -282,7 +282,7 @@ func newViewCaches(onPreviewDecodeErr, onRasterErr func(tileID string), onLayout
 		urlPreview:   preview.NewCache(preview.NewJSDecoder(), onPreviewDecodeErr),
 		wrapCache:    map[string][]string{},
 		renderedPrev: rasterprev.NewCache(svgRasterizer{}, onRasterErr),
-		renderedHTML: textedit.NewRenderedHTML(hljsHighlight),
+		renderedHTML: textedit.NewRenderedHTML(hljsHighlight, xhtmlOf),
 		previewDraws: map[string]previewDraw{},
 		paneLayouts:  panepreview.NewLayouts(onLayoutErr),
 		menuCtxs:     map[string]*menuContext{},
