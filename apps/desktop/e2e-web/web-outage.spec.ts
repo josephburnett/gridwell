@@ -149,12 +149,21 @@ test('a grid fetch the network swallows does not latch "loading" forever', async
 
   // A fresh boot, so the child grid is out of the cache and the door's preview
   // asks again, into the hole.
+  // The handshake held, so the boot a loaded runner makes slow is slow on
+  // every run, and the click below cannot land before home is cached.
+  await window.route('**/gridwell.v1.Gridwell/Handshake', async (r) => {
+    await new Promise((res) => setTimeout(res, 1_500));
+    await r.continue();
+  });
   await window.goto(outage.origin + '/?e2e=1');
   await window.waitForFunction(() => !!(window as any).__gridwellTest, null, { timeout: 30_000 });
   // The backstop's own bound is 30s, the same as the fetch's; retuned so the
   // tick after the expiry lands inside the wait below.
   await window.evaluate(() => (window as any).__gridwellTest.setBackstopMs(5_000));
   const home = await gw.focused();
+  // The click hit-tests the client's cache, and idle never comes while the
+  // fetch hangs, so wait for the door itself.
+  await gw.waitClientTileAt(home.id, cx, cy, door.id);
   const c = await gw.cellCenter(home.id, cx, cy);
   await window.mouse.click(c.x, c.y); // descend; no waitIdle, the fetch is hung by design
 
