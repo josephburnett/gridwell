@@ -183,6 +183,11 @@ export class GridwellDriver {
     return this.win.evaluate(() => (window as any).__gridwellTest.shellEncodes());
   }
 
+  // Those of shellEncodes taken on the page's main thread: a park, a close.
+  shellSyncEncodes(): Promise<number> {
+    return this.win.evaluate(() => (window as any).__gridwellTest.shellSyncEncodes());
+  }
+
   // Waits for Handshake to land.
   async sources(): Promise<SourceDescriptor[]> {
     await this.win.waitForFunction(() => (window as any).__gridwellTest.sources().length > 0, null, {

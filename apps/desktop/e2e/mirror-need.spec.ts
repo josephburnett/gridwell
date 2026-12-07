@@ -179,22 +179,20 @@ test('a live shell snapshots only at a park and while another pane shows it', as
   await window.keyboard.press('Enter');
   await expect.poll(() => gw.shellMirrors(), { message: 'the repaint was mirrored' }).toBeGreaterThan(shown);
 
-  // A mirror frame's main-thread cost, from the page's stats record over a run
-  // of repaints: toBlob encodes off the main thread, so a frame costs far
-  // under a synchronous encode of the same canvas, each read after a repaint.
+  // Every repaint's encode is toBlob's, off the main thread, so no frame of
+  // the run is a synchronous encode, and a frame's main-thread cost, from
+  // the page's stats record, is far under a synchronous encode of the same
+  // canvas. Both still read the canvas back on the main thread, and in some
+  // sessions that read costs two to three times as much for seconds at a
+  // time, so each synchronous encode is timed inside the run, after a
+  // repaint and before the mirror's: timed after the run, one could miss the
+  // state every frame was in.
   const token = await loginToken(gw.origin, homePassword(home));
   const mirrorStats = async () => clientStats((await dumpNow(window, gw.origin, token)).lines) ?? {};
   const st0 = await mirrorStats();
-  for (let i = 0; i < 6; i++) {
-    await window.keyboard.type(`seq 1 ${40 + i}`);
-    await window.keyboard.press('Enter');
-    await window.waitForTimeout(c.shellMirrorMs * 2);
-  }
-  const st1 = await mirrorStats();
-  const frames = Number(st1.shell_mirror_frames) - Number(st0.shell_mirror_frames);
-  const perFrame = (Number(st1.shell_mirror_ms) - Number(st0.shell_mirror_ms)) / frames;
+  const sync0 = await gw.shellSyncEncodes();
   const syncMs: number[] = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     await window.keyboard.type(' ');
     await window.waitForTimeout(120);
     syncMs.push(await window.evaluate(() => {
@@ -203,10 +201,19 @@ test('a live shell snapshots only at a park and while another pane shows it', as
       c.toDataURL('image/jpeg', 0.85);
       return performance.now() - start;
     }));
+    await window.keyboard.press('Control+U');
+    await window.keyboard.type(`seq 1 ${40 + i}`);
+    await window.keyboard.press('Enter');
+    await window.waitForTimeout(c.shellMirrorMs * 2);
   }
-  const sync = syncMs.sort((p, q) => p - q)[1];
+  await gw.waitIdle();
+  const st1 = await mirrorStats();
+  const frames = Number(st1.shell_mirror_frames) - Number(st0.shell_mirror_frames);
+  const perFrame = (Number(st1.shell_mirror_ms) - Number(st0.shell_mirror_ms)) / frames;
+  const sync = syncMs.reduce((p, q) => p + q, 0) / syncMs.length;
   console.log(`[mirror-need] shell mirror ${frames} frames, ${perFrame.toFixed(1)} ms each on the main thread, a synchronous encode ${sync.toFixed(1)} ms, ${Math.round((Number(st1.shell_mirror_bytes) - Number(st0.shell_mirror_bytes)) / frames)} bytes each`);
   expect(frames, 'the repaints were mirrored').toBeGreaterThan(2);
+  expect(await gw.shellSyncEncodes(), 'a repaint was encoded on the main thread').toBe(sync0);
   expect(perFrame, 'a mirror frame held the main thread for an encode').toBeLessThan(sync * 0.75);
 
   // Idle, its cursor blinking in the focused pane, the shell changes nothing

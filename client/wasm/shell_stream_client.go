@@ -818,7 +818,7 @@ func (a *App) snapshotShell(conn *shellStreamConn) []byte {
 	if conn.encoded != nil {
 		return conn.encoded
 	}
-	a.see(func(e *e2e) { e.shellEncodes++ })
+	a.see(func(e *e2e) { e.shellEncodes++; e.shellSyncEncodes++ })
 	perf := js.Global().Get("performance")
 	start := perf.Call("now").Float()
 	conn.encoded = snapshotShellCanvas(conn.container)

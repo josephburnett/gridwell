@@ -31,6 +31,7 @@ import (
 type e2e struct {
 	shellMirrorPasses  int
 	shellEncodes       int            // every JPEG a live shell's canvas was encoded to
+	shellSyncEncodes   int            // those encoded on the main thread
 	zoomKeyRelays      int            // brackets the IPC hop a zoom chord takes
 	renderedPanePaints map[string]int // an unfocused pane painting its raster
 	textPreviews       map[string]textPreview
@@ -145,10 +146,11 @@ func (a *App) installTestHook() {
 		}),
 		// Shell mirror snapshots taken since boot; the snapshot itself lands in
 		// a cache nothing else reports.
-		"shellMirrors": js.FuncOf(func(js.Value, []js.Value) any { return a.e2e.shellMirrorPasses }),
-		"shellEncodes": js.FuncOf(func(js.Value, []js.Value) any { return a.e2e.shellEncodes }),
-		"workspace":    js.FuncOf(a.thWorkspace),
-		"bar":          js.FuncOf(a.thBar),
+		"shellMirrors":     js.FuncOf(func(js.Value, []js.Value) any { return a.e2e.shellMirrorPasses }),
+		"shellEncodes":     js.FuncOf(func(js.Value, []js.Value) any { return a.e2e.shellEncodes }),
+		"shellSyncEncodes": js.FuncOf(func(js.Value, []js.Value) any { return a.e2e.shellSyncEncodes }),
+		"workspace":        js.FuncOf(a.thWorkspace),
+		"bar":              js.FuncOf(a.thBar),
 		// What the bar circle is offering the focused pane, by name, so a spec
 		// clicks it knowing which of the slot's verdicts it is about to run.
 		"barSlot": js.FuncOf(func(js.Value, []js.Value) any {
