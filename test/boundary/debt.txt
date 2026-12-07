@@ -2,3 +2,4 @@
 # The debt row of ratchet.txt counts the lines and packages above their low-water marks; at 0 that row, the low-water lines and the paid entries go, and the next rise brings them back.
 low-water | 64656
 2026-12-07 | syntax highlighting (Joe, 2026-12-07: "I would like syntax highlighting with color on rendered files"): a source or data file presents as code by rpc.CodeLanguage, the one table, its body plain text and its rendered view toggled to as a document's | 23
+2026-12-07 | syntax highlighting (Joe, 2026-12-07: "I would like syntax highlighting with color on rendered files"): code's token colours, seven palette roles in each theme, legible on the code ground, worn by the one rendered stylesheet (markdown.codeTokens) | 48

@@ -179,6 +179,14 @@ type Palette struct {
 	DocQuoteBar string
 	DocQuoteFg  string
 	DocRule     string
+	// Code's token colours (markdown.codeTokens), each legible on DocCodeBg.
+	CodeKeyword string
+	CodeString  string
+	CodeComment string
+	CodeNumber  string
+	CodeTitle   string
+	CodeType    string
+	CodeAttr    string
 
 	// DOM chrome: the url modal, the boot overlay, the circle's own menu.
 	Scrim      string
@@ -322,6 +330,13 @@ var dark = Palette{
 	DocQuoteBar: "#3a4b5a",
 	DocQuoteFg:  "#9ca0ad",
 	DocRule:     "#3a4150",
+	CodeKeyword: "#ff7b72",
+	CodeString:  "#a5d6ff",
+	CodeComment: "#8b949e",
+	CodeNumber:  "#79c0ff",
+	CodeTitle:   "#d2a8ff",
+	CodeType:    "#ffa657",
+	CodeAttr:    "#7ee787",
 
 	Scrim:      "rgba(12, 13, 17, 0.72)",
 	Border:     "#292c36",
@@ -421,6 +436,13 @@ var light = Palette{
 	DocQuoteBar: "#c1cbd6",
 	DocQuoteFg:  "#6a6e79",
 	DocRule:     "#d2d6df",
+	CodeKeyword: "#cf222e",
+	CodeString:  "#0a3069",
+	CodeComment: "#57606a",
+	CodeNumber:  "#0550ae",
+	CodeTitle:   "#6639ba",
+	CodeType:    "#953800",
+	CodeAttr:    "#116329",
 
 	Scrim:      "rgba(120, 124, 136, 0.45)",
 	Border:     "#d5d8e0",

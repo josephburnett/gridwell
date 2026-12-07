@@ -159,3 +159,48 @@ func TestPreviewSVGLaysOutAtTheOverlaysScale(t *testing.T) {
 		}
 	}
 }
+
+// Every token colour reads on the code ground in both themes, at the 4.5:1
+// contrast WCAG asks of body text, and no two kinds of token, or a token and
+// the text around it, share a colour.
+func TestCodeTokensReadInBothThemes(t *testing.T) {
+	for _, th := range theme.All() {
+		p := theme.Of(th)
+		css := RenderedCSS(".s", p)
+		seen := map[string]string{p.DocFg: "the text"}
+		for _, tok := range codeTokens {
+			c := tok.colour(p)
+			if other, ok := seen[c]; ok {
+				t.Errorf("%v: %s wears %s, as %s does", th, tok.classes, c, other)
+			}
+			seen[c] = tok.classes
+			if r := contrast(c, p.DocCodeBg); r < 4.5 {
+				t.Errorf("%v: %s %s on %s is %.2f:1, under 4.5:1", th, tok.classes, c, p.DocCodeBg, r)
+			}
+			first := strings.Fields(tok.classes)[0]
+			if !strings.Contains(css, ".s .hljs-"+first) || !strings.Contains(css, "{ color: "+c+"; }") {
+				t.Errorf("%v: the sheet does not colour .hljs-%s %s", th, first, c)
+			}
+		}
+	}
+}
+
+func contrast(a, b string) float64 {
+	la, lb := luminance(a), luminance(b)
+	return (math.Max(la, lb) + 0.05) / (math.Min(la, lb) + 0.05)
+}
+
+func luminance(hex string) float64 {
+	var r, g, b int
+	if _, err := fmt.Sscanf(hex, "#%02x%02x%02x", &r, &g, &b); err != nil {
+		return math.NaN()
+	}
+	lin := func(c int) float64 {
+		v := float64(c) / 255
+		if v <= 0.03928 {
+			return v / 12.92
+		}
+		return math.Pow((v+0.055)/1.055, 2.4)
+	}
+	return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
+}

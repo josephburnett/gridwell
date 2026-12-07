@@ -51,7 +51,33 @@ func RenderedCSS(sel string, p theme.Palette) string {
 		"@RULE@", p.DocRule,
 		"@BG@", p.FileInnerBg,
 	)
-	return r.Replace(renderedCSSRules)
+	var b strings.Builder
+	b.WriteString(r.Replace(renderedCSSRules))
+	for _, t := range codeTokens {
+		for i, c := range strings.Fields(t.classes) {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(sel + " .hljs-" + c)
+		}
+		b.WriteString(" { color: " + t.colour(p) + "; }\n")
+	}
+	return b.String()
+}
+
+// codeTokens colours highlight.js's token classes, which a Highlighter's
+// spans carry: one palette role per row, the overlay and the picture alike.
+var codeTokens = []struct {
+	classes string
+	colour  func(theme.Palette) string
+}{
+	{"keyword selector-tag doctag deletion", func(p theme.Palette) string { return p.CodeKeyword }},
+	{"string regexp char addition", func(p theme.Palette) string { return p.CodeString }},
+	{"comment quote", func(p theme.Palette) string { return p.CodeComment }},
+	{"number literal symbol bullet", func(p theme.Palette) string { return p.CodeNumber }},
+	{"title section selector-id selector-class", func(p theme.Palette) string { return p.CodeTitle }},
+	{"type built_in meta", func(p theme.Palette) string { return p.CodeType }},
+	{"attr attribute property name variable template-variable", func(p theme.Palette) string { return p.CodeAttr }},
 }
 
 // RenderedPadX and RenderedPadY are the rendered document's inset at scale 1,
