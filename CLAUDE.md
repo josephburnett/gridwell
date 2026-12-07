@@ -61,7 +61,8 @@ job is to find the next one (2026-10-21, 2026-10-22).
 3. **Every case is a cell.** Behaviour is kinds times operations times
    owners, and every cell is "same" or a decision named here; a decision is
    a row edit, never a sentence. Held by the parity table, at zero
-   (`TestParityIsZero`), and by the flag guard on the proto (`rpc.Flags`,
+   (`TestParityIsZero`), the device axis, mouse and touch on every
+   surface, at zero (`TestDeviceAxisIsZero`), and by the flag guard on the proto (`rpc.Flags`,
    `TestFlags`): every wire flag is an axis the table carries, or a
    presentation fact with its reason, and the `axes` row counts the
    uncarried ones.
