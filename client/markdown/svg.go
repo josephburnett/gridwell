@@ -137,6 +137,9 @@ var (
 // it draws the overlay's input; any other input is dropped, the sanitizer
 // letting no other control through.
 func PictureXHTML(xhtml string) string {
+	if !hasInput(xhtml) {
+		return xhtml
+	}
 	return inputTag.ReplaceAllStringFunc(xhtml, func(tag string) string {
 		switch {
 		case !checkboxAttr.MatchString(tag):
@@ -147,4 +150,21 @@ func PictureXHTML(xhtml string) string {
 			return `<span class="gw-task"></span>`
 		}
 	})
+}
+
+// hasInput is whether s holds "<input" in any case: a scan a grid's every
+// raster can afford, where inputTag's case-blind match walks a coloured
+// document's every byte.
+func hasInput(s string) bool {
+	for i := strings.IndexByte(s, '<'); i >= 0; {
+		if len(s)-i > 6 && strings.EqualFold(s[i+1:i+6], "input") {
+			return true
+		}
+		j := strings.IndexByte(s[i+1:], '<')
+		if j < 0 {
+			return false
+		}
+		i += j + 1
+	}
+	return false
 }
