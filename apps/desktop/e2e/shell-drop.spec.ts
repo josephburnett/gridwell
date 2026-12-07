@@ -65,6 +65,23 @@ const eventsDown = async (window: Page) =>
     (n: any) => n.source === 'events',
   );
 
+// Every image the page loads from now on lands a second late, so a check
+// that reads the preview cache before its decode fails every run.
+const slowDecodes = (window: Page) =>
+  window.evaluate(() => {
+    const w = window as any;
+    const Img = w.Image;
+    const onload = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'onload')!;
+    w.Image = function () {
+      const img = new Img();
+      Object.defineProperty(img, 'onload', {
+        get: () => onload.get!.call(img),
+        set: (f: any) => onload.set!.call(img, f && ((e: Event) => setTimeout(() => f.call(img, e), 1000))),
+      });
+      return img;
+    };
+  });
+
 async function liveShell(gw: GridwellDriver) {
   await gw.enterSource('home');
   const f = await gw.focused();
@@ -90,16 +107,20 @@ test('a live shell whose stream drops shows its last picture', async ({ gw, wind
 
   // The pane draws the preview cache once the terminal goes, so the drop
   // must leave the terminal's own last frame there, as a park does: with one
-  // pane on the shell nothing else mirrors it.
+  // pane on the shell nothing else mirrors it. The snapshot is counted when
+  // it is taken and stands in once its decode lands, so decodes are slowed
+  // and the spec waits on the picture.
   const before = await gw.shellMirrors();
+  await slowDecodes(window);
   await cut(window);
   await expect
     .poll(() => gw.shellMirrors(), { message: "the drop took the terminal's last frame", timeout: 15_000 })
     .toBeGreaterThan(before);
-  expect(
-    await window.evaluate(() => (window as any).__gridwellTest.shellStandin()),
-    'the pane has a picture to stand in',
-  ).toBeTruthy();
+  await expect
+    .poll(() => window.evaluate(() => (window as any).__gridwellTest.shellStandin()), {
+      message: 'the pane has a picture to stand in',
+    })
+    .toBeTruthy();
 
   await deleteShell(gw, cx, cy);
 });
