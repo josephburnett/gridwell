@@ -80,9 +80,9 @@ func TestHighlightMaxBoundsADocument(t *testing.T) {
 	}
 }
 
-// Code holding markup is inert text, and a highlighter's own output is
-// sanitized: no script, no handler, no style, only the class the sheet
-// colours.
+// Code holding markup is inert text, and a highlighter's output holding
+// anything but escaped text and classed spans is refused whole, the source
+// shown uncoloured: no script, no handler, no style.
 func TestCodeIsInert(t *testing.T) {
 	f := &fakeHL{}
 	src := "func x() { s := \"<script>alert(1)</script><img src=x onerror=alert(2)>\" }\n"
@@ -97,20 +97,27 @@ func TestCodeIsInert(t *testing.T) {
 			t.Errorf("%s: not coloured:\n%s", name, got)
 		}
 	}
-	hostile := func(string, string) (string, bool) {
-		return `<script>alert(1)</script><span class="hljs-string" onclick="alert(2)" style="color:red">s</span><img src=x onerror=alert(3)>`, true
-	}
-	for name, got := range map[string]string{
-		"fence": RenderHTML([]byte("```go\nx\n```\n"), false, hostile),
-		"file":  RenderCodeHTML([]byte("x"), "go", hostile),
+	for _, out := range []string{
+		`<script>alert(1)</script>`,
+		`<span class="hljs-string" onclick="alert(2)">s</span>`,
+		`<span class="hljs-string" style="color:red">s</span>`,
+		`<span class="x"><img src=x onerror=alert(3)></span>`,
+		`<span class="a"b">s</span>`,
+		`<span class="hljs-string">s</span>>`,
+		`<span class="hljs-string">s`,
 	} {
-		for _, bad := range []string{"<script", "onclick", "color:red", "<img", "onerror"} {
-			if strings.Contains(got, bad) {
-				t.Errorf("%s: a highlighter's %q survived:\n%s", name, bad, got)
+		hostile := func(string, string) (string, bool) { return out, true }
+		for name, got := range map[string]string{
+			"fence": RenderHTML([]byte("```go\nx<y\n```\n"), false, hostile),
+			"file":  RenderCodeHTML([]byte("x<y"), "go", hostile),
+		} {
+			if strings.Contains(got, "<span") || !strings.Contains(got, "x&lt;y") {
+				t.Errorf("%s: %s was not refused for the source:\n%s", name, out, got)
 			}
 		}
-		if !strings.Contains(got, `<span class="hljs-string">s</span>`) {
-			t.Errorf("%s: the token's class did not survive:\n%s", name, got)
-		}
+	}
+	kept := `<span class="hljs-title function_">f</span> &amp;&lt; <span class="hljs-string">"s"</span>`
+	if got := RenderCodeHTML([]byte("x"), "go", func(string, string) (string, bool) { return kept, true }); !strings.Contains(got, kept) {
+		t.Errorf("escaped text and classed spans are not kept: %s", got)
 	}
 }

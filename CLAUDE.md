@@ -1194,9 +1194,10 @@ These were decided deliberately. Do not reverse one without a new decision.
   source block that names its language, and a file whose name
   `rpc.CodeLanguage` gives a language, which presents as `code` and has the
   rendered/raw toggle a document has, opening by the same rule. The page's
-  highlight.js tokenizes (`markdown.Highlighter`), only its classed spans
-  survive the sanitizer, the theme's token colours ride the one rendered
-  stylesheet (`markdown.codeTokens`), and the overlay, a pane's picture and a
+  highlight.js tokenizes (`markdown.Highlighter`), output holding more than
+  escaped text and classed spans shows uncoloured, the theme's token
+  colours ride the one rendered stylesheet (`markdown.codeTokens`), and the
+  overlay, a pane's picture and a
   grid preview read one rendering per change to the bytes
   (`textedit.RenderedHTML`). Past `markdown.HighlightMax` bytes a document's
   code shows uncoloured. The raw view is unchanged and nothing is written.

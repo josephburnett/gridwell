@@ -4,7 +4,6 @@ import (
 	"html"
 	"strings"
 
-	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/util"
 )
@@ -16,8 +15,8 @@ type Highlighter func(lang, src string) (html string, ok bool)
 
 // HighlightMax is the most bytes of code one document colours, in its
 // order, and a block past what is left shows uncoloured: a highlight runs on
-// the page's one thread, about 1.3 µs a byte on a slow machine, so a bigger
-// document would stall the page.
+// the page's one thread, a 64 KiB file in one 50 ms task on a slow machine,
+// and a bigger document would stall the page longer.
 const HighlightMax = 64 << 10
 
 // highlights colours one document's code blocks until HighlightMax bytes
@@ -29,24 +28,44 @@ type highlights struct {
 
 func newHighlights(hl Highlighter) *highlights { return &highlights{hl: hl, left: HighlightMax} }
 
-// tokenPolicy keeps of a highlighter's output its text and the classed spans
-// the sheet colours, and nothing else.
-var tokenPolicy = func() *bluemonday.Policy {
-	p := bluemonday.NewPolicy()
-	p.AllowAttrs("class").OnElements("span")
-	return p
-}()
-
 // code is src as the inside of a code element: coloured as lang, or escaped.
 func (h *highlights) code(lang, src string) string {
 	lang = strings.ToLower(lang)
 	if h.hl != nil && lang != "" && len(src) <= h.left {
-		if out, ok := h.hl(lang, src); ok {
+		if out, ok := h.hl(lang, src); ok && onlyTokens(out) {
 			h.left -= len(src)
-			return tokenPolicy.Sanitize(out)
+			return out
 		}
 	}
 	return html.EscapeString(src)
+}
+
+// onlyTokens holds for a highlighter's output that is escaped text and
+// balanced classed spans, the only markup the sheet colours. Anything else refuses
+// the colouring rather than repairing it, and the scan is linear, where a
+// sanitizer's parse of a big file's spans stalled the page.
+func onlyTokens(s string) bool {
+	open := 0
+	for {
+		i := strings.IndexAny(s, "<>")
+		if i < 0 {
+			return open == 0
+		}
+		s = s[i:]
+		switch {
+		case strings.HasPrefix(s, "</span>") && open > 0:
+			s, open = s[len("</span>"):], open-1
+		case strings.HasPrefix(s, `<span class="`):
+			s = s[len(`<span class="`):]
+			end := strings.Index(s, `">`)
+			if end < 0 || strings.Trim(s[:end], "abcdefghijklmnopqrstuvwxyz0123456789_- ") != "" {
+				return false
+			}
+			s, open = s[end+2:], open+1
+		default:
+			return false
+		}
+	}
 }
 
 // codeAttr carries a fenced block's coloured HTML from colourFences to
