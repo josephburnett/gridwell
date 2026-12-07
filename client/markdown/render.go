@@ -93,7 +93,7 @@ func RenderHTML(src []byte, isOrg bool, hl Highlighter) string {
 			if inline {
 				class = "highlight-inline"
 			}
-			return `<div class="` + class + `"><pre>` + h.code(lang, source) + "</pre></div>"
+			return `<div class="` + class + `"><pre>` + h.mark(lang, source) + "</pre></div>"
 		}
 		doc := org.New().Parse(bytes.NewReader(src), "")
 		s, err := doc.Write(w)
@@ -110,7 +110,7 @@ func RenderHTML(src []byte, isOrg bool, hl Highlighter) string {
 		}
 		out = buf.String()
 	}
-	return htmlPolicy.Sanitize(out)
+	return h.sanitize(out)
 }
 
 func renderFallback(src []byte) string {

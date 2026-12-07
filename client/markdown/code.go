@@ -2,6 +2,7 @@ package markdown
 
 import (
 	"html"
+	"strconv"
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
@@ -20,10 +21,11 @@ type Highlighter func(lang, src string) (html string, ok bool)
 const HighlightMax = 64 << 10
 
 // highlights colours one document's code blocks until HighlightMax bytes
-// are spent.
+// are spent, holding each block a document marks aside from its sanitizer.
 type highlights struct {
-	hl   Highlighter
-	left int
+	hl    Highlighter
+	left  int
+	parts []string
 }
 
 func newHighlights(hl Highlighter) *highlights { return &highlights{hl: hl, left: HighlightMax} }
@@ -40,10 +42,40 @@ func (h *highlights) code(lang, src string) string {
 	return html.EscapeString(src)
 }
 
+// codeMark opens the comment that stands for a held block in a rendered
+// document. Neither renderer writes a comment of the user's, and a forged
+// one can only repeat a block already checked.
+const codeMark = "<!--gw-code-"
+
+// mark is code(lang, src) held aside, and the comment that stands for it.
+func (h *highlights) mark(lang, src string) string {
+	h.parts = append(h.parts, h.code(lang, src))
+	return codeMark + strconv.Itoa(len(h.parts)-1) + "-->"
+}
+
+// sanitize is doc through the sanitizer with each mark replaced by the block
+// it holds, which the sanitizer never reads: a block is escaped text or
+// checked spans already, and parsing a coloured document's thousands of
+// spans held the page.
+func (h *highlights) sanitize(doc string) string {
+	var b strings.Builder
+	for {
+		before, after, found := strings.Cut(doc, codeMark)
+		b.WriteString(htmlPolicy.Sanitize(before))
+		if !found {
+			return b.String()
+		}
+		num, rest, _ := strings.Cut(after, "-->")
+		if n, err := strconv.Atoi(num); err == nil && n >= 0 && n < len(h.parts) {
+			b.WriteString(h.parts[n])
+		}
+		doc = rest
+	}
+}
+
 // onlyTokens holds for a highlighter's output that is escaped text and
-// balanced classed spans, the only markup the sheet colours. Anything else refuses
-// the colouring rather than repairing it, and the scan is linear, where a
-// sanitizer's parse of a big file's spans stalled the page.
+// balanced classed spans, the only markup the sheet colours. Anything else
+// refuses the colouring rather than repairing it, and the scan is linear.
 func onlyTokens(s string) bool {
 	open := 0
 	for {
@@ -68,9 +100,8 @@ func onlyTokens(s string) bool {
 	}
 }
 
-// codeAttr carries a fenced block's coloured HTML from colourFences to
-// renderFence, since goldmark's renderer is shared and holds no document's
-// state.
+// codeAttr carries a fenced block's mark from colourFences to renderFence,
+// since goldmark's renderer is shared and holds no document's state.
 var codeAttr = []byte("gw-code")
 
 // colourFences colours each fenced block of doc that names its language.
@@ -85,13 +116,13 @@ func colourFences(doc ast.Node, src []byte, h *highlights) {
 			seg := f.Lines().At(i)
 			b.Write(seg.Value(src))
 		}
-		f.SetAttribute(codeAttr, h.code(string(f.Language(src)), b.String()))
+		f.SetAttribute(codeAttr, h.mark(string(f.Language(src)), b.String()))
 		return ast.WalkSkipChildren, nil
 	})
 }
 
-// renderFence writes a fenced block as goldmark does, its inside the
-// coloured HTML colourFences left on it when there is one.
+// renderFence writes a fenced block as goldmark does, its inside the mark
+// colourFences left on it when there is one.
 func renderFence(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	if !entering {
 		return ast.WalkContinue, nil

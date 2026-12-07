@@ -121,3 +121,21 @@ func TestCodeIsInert(t *testing.T) {
 		t.Errorf("escaped text and classed spans are not kept: %s", got)
 	}
 }
+
+// A held block lands where its fence was, in a list as at the top level,
+// and the document around it is still sanitized; a mark the user writes is
+// their text, and one org's raw export forges stands for nothing new.
+func TestHeldBlocksLandAndMarksAreNotForged(t *testing.T) {
+	f := &fakeHL{}
+	got := RenderHTML([]byte("- item\n\n  ```go\n  func a\n  ```\n- <!--gw-code-0--> <script>x</script>\n\n```go\nfunc b\n```\n"), false, f.hl)
+	if !strings.Contains(got, `<li>`) || strings.Count(got, keyword) != 2 || !strings.Contains(got, keyword+" b") {
+		t.Errorf("the blocks did not land in place:\n%s", got)
+	}
+	if strings.Contains(got, "<script") || strings.Contains(got, "gw-code") {
+		t.Errorf("the document around the blocks is not sanitized, or a mark survived:\n%s", got)
+	}
+	org := RenderHTML([]byte("#+begin_export html\n<!--gw-code-7--><!--gw-code-0-->\n#+end_export\n\n#+begin_src go\nfunc c\n#+end_src\n"), true, f.hl)
+	if strings.Count(org, keyword) > 2 || strings.Contains(org, "gw-code") {
+		t.Errorf("a forged mark did more than repeat a checked block:\n%s", org)
+	}
+}
