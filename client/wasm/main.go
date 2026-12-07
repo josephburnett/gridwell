@@ -40,6 +40,7 @@ import (
 	"github.com/josephburnett/gridwell/client/shellws"
 	"github.com/josephburnett/gridwell/client/sourcehealth"
 	"github.com/josephburnett/gridwell/client/subscription"
+	"github.com/josephburnett/gridwell/client/textedit"
 	"github.com/josephburnett/gridwell/client/theme"
 	"github.com/josephburnett/gridwell/client/touchgest"
 	"github.com/josephburnett/gridwell/client/trace"
@@ -262,6 +263,9 @@ type viewCaches struct {
 	// renderedPrev caches rasterized rendered-mode previews by version and width.
 	renderedPrev *rasterprev.Cache
 
+	// renderedHTML is every rendered view's HTML, the overlay's and each raster's.
+	renderedHTML *textedit.RenderedHTML
+
 	// previewDraws is what the last paint drew of each rendered preview on a
 	// pane's grid, by previewDrawKey.
 	previewDraws map[string]previewDraw
@@ -278,6 +282,7 @@ func newViewCaches(onPreviewDecodeErr, onRasterErr func(tileID string), onLayout
 		urlPreview:   preview.NewCache(preview.NewJSDecoder(), onPreviewDecodeErr),
 		wrapCache:    map[string][]string{},
 		renderedPrev: rasterprev.NewCache(svgRasterizer{}, onRasterErr),
+		renderedHTML: textedit.NewRenderedHTML(hljsHighlight),
 		previewDraws: map[string]previewDraw{},
 		paneLayouts:  panepreview.NewLayouts(onLayoutErr),
 		menuCtxs:     map[string]*menuContext{},

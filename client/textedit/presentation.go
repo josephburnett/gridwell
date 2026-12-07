@@ -27,14 +27,57 @@ func ToggleVisible(file *gridwellv1.Tile, readOnly bool) bool {
 	return !readOnly || markdown.Renderable(file.AltText)
 }
 
-// PresentationHTML routes a text body to its declared renderer. It is the one
-// router for both the descent overlay and the grid preview rasterizer, so the
-// overlay and the preview of a tile cannot disagree.
-func PresentationHTML(t *gridwellv1.Tile, body []byte) string {
-	if t.TextPresentation == rpc.TextPresentationPlain || t.TextPresentation == rpc.TextPresentationCode {
-		return markdown.RenderPlainHTML(body)
+// PresentationHTML routes a text body to its declared renderer, hl colouring
+// its code. It is the one router for both the descent overlay and the grid
+// preview rasterizer, so the overlay and the preview of a tile cannot
+// disagree.
+func PresentationHTML(t *gridwellv1.Tile, body []byte, hl markdown.Highlighter) string {
+	switch t.TextPresentation {
+	case rpc.TextPresentationPlain:
+		return markdown.RenderCodeHTML(body, "", nil)
+	case rpc.TextPresentationCode:
+		return markdown.RenderCodeHTML(body, rpc.CodeLanguage(t.AltText), hl)
 	}
-	return markdown.RenderHTML(body, markdown.IsOrg(t.AltText))
+	return markdown.RenderHTML(body, markdown.IsOrg(t.AltText), hl)
+}
+
+// RenderedHTML keeps each document's PresentationHTML for the bytes it was
+// made of (cache.BodyGen), so a document is rendered, and its code
+// coloured, once per change to its bytes, not once per picture of it at each
+// width, scale and theme.
+type RenderedHTML struct {
+	hl      markdown.Highlighter
+	entries map[renderedDoc]renderedHTML
+}
+
+// renderedDoc is one document as one renderer reads it.
+type renderedDoc struct{ id, presentation, name string }
+
+type renderedHTML struct {
+	gen  uint64
+	html string
+}
+
+// renderedKept bounds the documents kept, past which the cache starts over.
+const renderedKept = 256
+
+// NewRenderedHTML colours code with hl.
+func NewRenderedHTML(hl markdown.Highlighter) *RenderedHTML {
+	return &RenderedHTML{hl: hl, entries: map[renderedDoc]renderedHTML{}}
+}
+
+// Of is t's PresentationHTML of body, the bytes gen names.
+func (c *RenderedHTML) Of(t *gridwellv1.Tile, gen uint64, body []byte) string {
+	k := renderedDoc{rpc.ContentID(t), t.TextPresentation, t.AltText}
+	if e, ok := c.entries[k]; ok && e.gen == gen {
+		return e.html
+	}
+	if len(c.entries) >= renderedKept {
+		clear(c.entries)
+	}
+	out := PresentationHTML(t, body, c.hl)
+	c.entries[k] = renderedHTML{gen, out}
+	return out
 }
 
 // CheckboxClick is what a click on a rendered task-list checkbox does, the

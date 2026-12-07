@@ -1,6 +1,11 @@
 package rpc
 
-import "testing"
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestStampSize(t *testing.T) {
 	if n, ok := StampSize(ContentStamp(1794193844311182665, 1234567)); !ok || n != 1234567 {
@@ -45,6 +50,23 @@ func TestCodeLanguage(t *testing.T) {
 	} {
 		if got := CodeLanguage(name); got != want {
 			t.Errorf("CodeLanguage(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+// Every language the table names is one the page's highlight.js registers,
+// in its common bundle or a grammar of its own beside it, so no code file
+// shows uncoloured for want of one.
+func TestEveryCodeLanguageIsOneThePageColours(t *testing.T) {
+	dir := filepath.Join("..", "..", "web", "vendor", "highlight")
+	common, err := os.ReadFile(filepath.Join(dir, "highlight.min.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, lang := range codeLanguages {
+		own, _ := os.ReadFile(filepath.Join(dir, lang+".min.js"))
+		if !bytes.Contains(common, []byte("grmr_"+lang+":")) && !bytes.Contains(own, []byte(`registerLanguage("`+lang+`"`)) {
+			t.Errorf("%s names %q, which web/vendor/highlight does not register", name, lang)
 		}
 	}
 }

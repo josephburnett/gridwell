@@ -5,7 +5,7 @@
 # Methods a LIBRARY calls through its own interface — the method pass
 # sees only this repo's call sites. goldmark installs a renderer through
 # RegisterFuncs.
-client/markdown/render.go taskCheckboxRenderer.RegisterFuncs
+client/markdown/render.go nodeRenderers.RegisterFuncs
 
 # connectrpc calls an Interceptor's three wrappers through its own interface.
 internal/server/rpctrace.go traceInterceptor.WrapUnary

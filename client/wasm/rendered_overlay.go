@@ -17,7 +17,7 @@ import (
 
 // The read-only rendered view: one DOM overlay div positioned over the
 // focused rendered text descent each draw, whose innerHTML is
-// markdown.RenderHTML's sanitized output. Every other rendered view is drawn
+// textedit.RenderedHTML's sanitized HTML. Every other rendered view is drawn
 // on canvas from its raster (rendered_preview.go), laid out at the same width.
 
 // renderedViewSel scopes the overlay's stylesheet; the rasterized preview
@@ -132,7 +132,7 @@ func (a *App) refreshRenderedOverlay() {
 	key := t.Id + "\x00" + strconv.FormatUint(a.c.BodyGen(rpc.ContentID(t)), 10) + "\x00" +
 		strconv.FormatBool(markdown.IsOrg(t.AltText)) + "\x00" + strconv.FormatFloat(scale, 'g', -1, 64)
 	if key != a.overlays.lastRenderedKey {
-		div.Set("innerHTML", textedit.PresentationHTML(shown, body))
+		div.Set("innerHTML", a.views.renderedHTML.Of(shown, a.c.BodyGen(rpc.ContentID(t)), body))
 		a.overlays.lastRenderedKey = key
 		div.Set("scrollTop", p.TextScrollY*scale)
 		div.Set("scrollLeft", p.TextScrollX*scale)

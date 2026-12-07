@@ -140,7 +140,7 @@ func TestToggleTaskRenderParity(t *testing.T) {
 		"- [ ]\n", // marker with no label
 	}
 	for _, d := range docs {
-		html := RenderHTML([]byte(d), false)
+		html := RenderHTML([]byte(d), false, nil)
 		rendered := strings.Count(html, `type="checkbox"`)
 		if got := TaskCount([]byte(d)); got != rendered {
 			t.Errorf("parity broken for %q: TaskCount=%d, rendered inputs=%d\nhtml: %s", d, got, rendered, html)
@@ -152,7 +152,7 @@ func TestToggleTaskRenderParity(t *testing.T) {
 // carry no disabled attribute, which would swallow clicks, that checked state
 // survives sanitization, and that the sanitizer still strips active content.
 func TestRenderHTMLCheckboxesInteractive(t *testing.T) {
-	html := RenderHTML([]byte("- [ ] open\n- [x] done <script>alert(1)</script>\n"), false)
+	html := RenderHTML([]byte("- [ ] open\n- [x] done <script>alert(1)</script>\n"), false, nil)
 	if strings.Contains(html, "disabled") {
 		t.Errorf("checkboxes must not be disabled: %s", html)
 	}

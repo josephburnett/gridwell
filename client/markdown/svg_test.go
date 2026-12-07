@@ -75,7 +75,7 @@ func TestPreviewSVGHoldsNoFormControl(t *testing.T) {
 		name, xhtml   string
 		open, checked int
 	}{
-		{"renderer", RenderHTML([]byte("- [ ] a\n- [x] b\n- [ ] c\n"), false), 2, 1},
+		{"renderer", RenderHTML([]byte("- [ ] a\n- [x] b\n- [ ] c\n"), false, nil), 2, 1},
 		{"serialized", `<ul><li><input type="checkbox" /> a</li><li><input checked="" type="checkbox"/> b</li></ul>`, 1, 1},
 		{"attribute order", `<p><input type="checkbox" checked="checked" disabled=""/> x <INPUT TYPE='checkbox'> y</p>`, 1, 1},
 		{"other input", `<p><input type="text" value="v"/>z</p>`, 0, 0},

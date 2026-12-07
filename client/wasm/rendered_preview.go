@@ -12,13 +12,12 @@ import (
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/preview"
 	"github.com/josephburnett/gridwell/client/rasterprev"
-	"github.com/josephburnett/gridwell/client/textedit"
 	"github.com/josephburnett/gridwell/client/traceevent"
 )
 
 // Rendered grid previews: a text tile whose stored text_mode is "rendered"
 // previews as the rendered document, so how you leave a tile is how it
-// presents from outside. markdown.RenderHTML stays the one renderer, and this
+// presents from outside. textedit.RenderedHTML holds the one rendering, and this
 // rasterizes its output through an SVG foreignObject image, which holds no
 // form control (markdown.PictureXHTML). Rasterization is async, so raw source
 // paints until the tile's first image decodes. rasterprev.Cache owns every
@@ -125,7 +124,7 @@ func (a *App) drawRenderedPreview(n *gridwellv1.Tile, frame markdown.PreviewFram
 		// The SVG foreignObject is an XML context, so serialize through the
 		// DOM to make goldmark's HTML5 output well-formed.
 		div := a.doc.Call("createElement", "div")
-		div.Set("innerHTML", textedit.PresentationHTML(n, body))
+		div.Set("innerHTML", a.views.renderedHTML.Of(n, k.Bytes, body))
 		xhtml := js.Global().Get("XMLSerializer").New().Call("serializeToString", div).String()
 		return markdown.PreviewSVG(xhtml, bucket, renderedPreviewMaxH, k.Scale, a.pal), true
 	}, func() { a.scheduleDraw(traceevent.WhyRaster) })

@@ -3,7 +3,7 @@
 Minified browser bundles copied verbatim from the npm package
 `@highlightjs/cdn-assets`, loaded by `web/index.html` script tags. The rendered
 view colours code through it: a fenced block with a language and a source
-file shown rendered (`markdown.Highlight`, which `client/wasm` binds to
+file shown rendered (`markdown.Highlighter`, which `client/wasm` binds to
 `hljs.highlight`).
 
 | file | from the package | version |

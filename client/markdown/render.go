@@ -12,8 +12,8 @@ import (
 	"github.com/yuin/goldmark/extension"
 	east "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/renderer"
+	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
-	"html"
 
 	"github.com/josephburnett/gridwell/internal/doctype"
 )
@@ -29,7 +29,7 @@ var gmRenderer = goldmark.New(
 	goldmark.WithExtensions(extension.NewLinkify(extension.WithLinkifyURLRegexp(bareURL)),
 		extension.Table, extension.Strikethrough, extension.TaskList),
 	goldmark.WithRendererOptions(renderer.WithNodeRenderers(
-		util.Prioritized(taskCheckboxRenderer{}, 100),
+		util.Prioritized(nodeRenderers{}, 100),
 	)),
 )
 
@@ -38,13 +38,15 @@ var gmRenderer = goldmark.New(
 var bareURL = regexp.MustCompile(`^(?:http|https|ftp)://(?:[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-z]+|localhost|[0-9]{1,3}(?:\.[0-9]{1,3}){3})` +
 	`(?::\d+)?(?:[/#?][-a-zA-Z0-9@:%_+.~#$!?&/=\(\);,'">\^{}\[\]` + "`" + `]*)?`)
 
-// taskCheckboxRenderer drops `disabled`. Task-list checkboxes are the one
-// interactive control in the read-only rendered view, and a disabled input
-// swallows clicks.
-type taskCheckboxRenderer struct{}
+// nodeRenderers are the rendered view's own: a task checkbox without
+// `disabled`, since task-list checkboxes are the one interactive control in
+// the read-only rendered view and a disabled input swallows clicks, and a
+// fenced block coloured (renderFence).
+type nodeRenderers struct{}
 
-func (taskCheckboxRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+func (nodeRenderers) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(east.KindTaskCheckBox, renderTaskCheckbox)
+	reg.Register(ast.KindFencedCodeBlock, renderFence)
 }
 
 func renderTaskCheckbox(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -78,12 +80,21 @@ func IsOrg(name string) bool { return doctype.IsOrg(name) }
 func Renderable(name string) bool { return doctype.Renderable(name) }
 
 // RenderHTML renders source bytes to sanitized HTML; isOrg selects the org
-// renderer. Errors degrade to an escaped <pre>, because a document must never
-// render as nothing.
-func RenderHTML(src []byte, isOrg bool) string {
+// renderer, and hl colours each code block that names its language, within
+// HighlightMax. Errors degrade to an escaped <pre>, because a document must
+// never render as nothing.
+func RenderHTML(src []byte, isOrg bool, hl Highlighter) string {
+	h := newHighlights(hl)
 	var out string
 	if isOrg {
 		w := org.NewHTMLWriter()
+		w.HighlightCodeBlock = func(source, lang string, inline bool, _ map[string]string) string {
+			class := "highlight"
+			if inline {
+				class = "highlight-inline"
+			}
+			return `<div class="` + class + `"><pre>` + h.code(lang, source) + "</pre></div>"
+		}
 		doc := org.New().Parse(bytes.NewReader(src), "")
 		s, err := doc.Write(w)
 		if err != nil {
@@ -92,7 +103,9 @@ func RenderHTML(src []byte, isOrg bool) string {
 		out = s
 	} else {
 		var buf bytes.Buffer
-		if err := gmRenderer.Convert(src, &buf); err != nil {
+		doc := gmRenderer.Parser().Parse(text.NewReader(src))
+		colourFences(doc, src, h)
+		if err := gmRenderer.Renderer().Render(&buf, src, doc); err != nil {
 			return renderFallback(src)
 		}
 		out = buf.String()
@@ -103,12 +116,4 @@ func RenderHTML(src []byte, isOrg bool) string {
 func renderFallback(src []byte) string {
 	esc := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 	return "<pre>" + esc.Replace(string(src)) + "</pre>"
-}
-
-// RenderPlainHTML serves text_presentation "plain". Nothing is interpreted as
-// markdown, so a shell comment cannot become a heading, and the escaped source
-// is inert HTML.
-func RenderPlainHTML(src []byte) string {
-	return `<pre class="gw-plain" style="margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:0.9em;">` +
-		html.EscapeString(string(src)) + `</pre>`
 }

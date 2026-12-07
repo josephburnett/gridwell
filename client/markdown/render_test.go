@@ -6,14 +6,14 @@ import (
 )
 
 func TestRenderHTMLMarkdown(t *testing.T) {
-	got := RenderHTML([]byte("# Title\n\nsome *emphasis* and a [link](https://example.com)\n\n- [x] done"), false)
+	got := RenderHTML([]byte("# Title\n\nsome *emphasis* and a [link](https://example.com)\n\n- [x] done"), false, nil)
 	for _, want := range []string{"<h1", "Title", "<em>emphasis</em>", `href="https://example.com"`, "<input", "checked"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("markdown render missing %q in:\n%s", want, got)
 		}
 	}
 	// GFM table, the dialect the parse half already speaks.
-	got = RenderHTML([]byte("| a | b |\n|---|---|\n| 1 | 2 |"), false)
+	got = RenderHTML([]byte("| a | b |\n|---|---|\n| 1 | 2 |"), false, nil)
 	if !strings.Contains(got, "<table") {
 		t.Errorf("GFM table not rendered:\n%s", got)
 	}
@@ -30,7 +30,7 @@ func TestRenderHTMLLinksBareURLs(t *testing.T) {
 		"http://nohost/a":                               false,
 		"127.0.0.1:8080":                                false,
 	} {
-		got := RenderHTML([]byte("see "+in+" here"), false)
+		got := RenderHTML([]byte("see "+in+" here"), false, nil)
 		if has := strings.Contains(got, `href="`); has != link {
 			t.Errorf("%s: linked %v, want %v:\n%s", in, has, link, got)
 		}
@@ -38,7 +38,7 @@ func TestRenderHTMLLinksBareURLs(t *testing.T) {
 }
 
 func TestRenderHTMLOrg(t *testing.T) {
-	got := RenderHTML([]byte("* Heading\n\nSome /italic/ text.\n\n- item one\n- item two"), true)
+	got := RenderHTML([]byte("* Heading\n\nSome /italic/ text.\n\n- item one\n- item two"), true, nil)
 	for _, want := range []string{"Heading", "<em>italic</em>", "<li>"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("org render missing %q in:\n%s", want, got)
@@ -55,7 +55,7 @@ func TestRenderHTMLSanitizes(t *testing.T) {
 		"<img src=x onerror=alert(1)>",
 	}
 	for _, src := range cases {
-		got := RenderHTML([]byte(src), false)
+		got := RenderHTML([]byte(src), false, nil)
 		if strings.Contains(got, "script") || strings.Contains(got, "onerror") || strings.Contains(got, "javascript:") {
 			t.Errorf("unsafe output for %q:\n%s", src, got)
 		}
@@ -63,7 +63,7 @@ func TestRenderHTMLSanitizes(t *testing.T) {
 }
 
 func TestRenderHTMLNeverBlank(t *testing.T) {
-	if got := RenderHTML([]byte("plain text"), false); !strings.Contains(got, "plain text") {
+	if got := RenderHTML([]byte("plain text"), false, nil); !strings.Contains(got, "plain text") {
 		t.Errorf("plain text lost: %s", got)
 	}
 }
@@ -81,8 +81,8 @@ func TestIsOrg(t *testing.T) {
 
 // RenderPlainHTML shows a body verbatim and escaped, so a shell comment stays
 // a comment and the output is inert.
-func TestRenderPlainHTML(t *testing.T) {
-	out := RenderPlainHTML([]byte("# not a heading\n<script>x</script>"))
+func TestRenderCodeHTMLWithNoLanguage(t *testing.T) {
+	out := RenderCodeHTML([]byte("# not a heading\n<script>x</script>"), "", nil)
 	if !strings.Contains(out, "# not a heading") {
 		t.Errorf("plain body mangled: %q", out)
 	}

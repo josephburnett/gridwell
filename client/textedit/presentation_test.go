@@ -61,7 +61,7 @@ func TestPresentationHTMLTable(t *testing.T) {
 	}
 	for _, c := range cases {
 		tile := &gridwellv1.Tile{Kind: rpc.KindText, TextPresentation: c.presentation, AltText: c.altText}
-		got := PresentationHTML(tile, body)
+		got := PresentationHTML(tile, body, nil)
 		if !strings.Contains(got, c.wantContains) {
 			t.Errorf("%s: PresentationHTML = %q, want it to contain %q", c.name, got, c.wantContains)
 		}
@@ -152,9 +152,49 @@ func TestDecideDescentTable(t *testing.T) {
 		{"a home text has no file information", doc, false, rpc.TextModeHex,
 			Descent{Mode: rpc.TextModeRendered, Toggle: true}},
 	}
+	code := &gridwellv1.Tile{Kind: rpc.KindText, Id: rpc.QualifyID("ahome01", rpc.KeyTileID("/r/main.go")),
+		TextPresentation: rpc.TextPresentationCode}
+	cases = append(cases, []struct {
+		name     string
+		tile     *gridwellv1.Tile
+		readOnly bool
+		paneMode string
+		want     Descent
+	}{
+		{"a code file raw", code, false, rpc.TextModeText, Descent{Mode: rpc.TextModeText, Toggle: true, Info: true}},
+		{"a code file rendered", code, false, rpc.TextModeRendered, Descent{Mode: rpc.TextModeRendered, Toggle: true, Info: true}},
+		{"a read-only code file renders", code, true, rpc.TextModeText, Descent{Mode: rpc.TextModeRendered, Toggle: true, Info: true}},
+	}...)
 	for _, c := range cases {
 		if got := DecideDescent(c.tile, c.readOnly, c.paneMode); got != c.want {
 			t.Errorf("%s: DecideDescent = %+v, want %+v", c.name, got, c.want)
 		}
+	}
+}
+
+// A document is rendered once per change to its bytes, however many
+// pictures ask for it, and each renderer of it keeps its own.
+func TestRenderedHTMLRendersOncePerBodyGeneration(t *testing.T) {
+	calls := 0
+	hl := func(lang, src string) (string, bool) {
+		calls++
+		return `<span class="hljs-keyword">` + src + `</span>`, true
+	}
+	c := NewRenderedHTML(hl)
+	file := &gridwellv1.Tile{Kind: rpc.KindText, Id: "n/~L3IvbWFpbi5nbw", AltText: "main.go",
+		TextPresentation: rpc.TextPresentationCode}
+	first := c.Of(file, 1, []byte("func"))
+	if c.Of(file, 1, []byte("func")) != first || calls != 1 {
+		t.Fatalf("a second picture of the same bytes rendered again: %d calls", calls)
+	}
+	if !strings.Contains(first, "hljs-keyword") {
+		t.Errorf("a code file is not coloured: %s", first)
+	}
+	if got := c.Of(file, 2, []byte("var")); !strings.Contains(got, "var") || calls != 2 {
+		t.Errorf("new bytes did not render: %s after %d calls", got, calls)
+	}
+	link := &gridwellv1.Tile{Kind: rpc.KindText, Id: "n/9", LinkTargetId: file.Id, AltText: "main.go"}
+	if got := c.Of(link, 2, []byte("var")); strings.Contains(got, "hljs") {
+		t.Errorf("a renderer that reads no code coloured it: %s", got)
 	}
 }
