@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect, homePassword, loginToken } from './fixtures';
 import type { GridwellDriver, PaneInfo } from './driver';
-import { createText, createTile } from './oracle';
+import { createText, createTile, setTextScroll } from './oracle';
 import { dumpNow, type TraceLine } from './trace';
 import { clientStats, LONG_TASK_FAIL_MS, longTasks } from './tracebudget';
 
@@ -217,3 +217,45 @@ test('a grid of many doors over many tiles zooms and pans within the paint budge
   await gw.waitIdle();
   await measure(window, gw, home, f, testInfo, { doors: 24, children });
 });
+
+// codeNote is a note left rendered holding a fenced Go block of 2 to 6 KB,
+// different per tile, coloured when its fence names the language.
+function codeNote(i: number, lang: string): string {
+  const lines = [`# code ${i}`, '', '```' + lang];
+  for (let k = 0; k < 40 + ((i * 31) % 120); k++) {
+    lines.push(`func f${i}_${k}(n int) string { return "s${k}" + fmt.Sprint(n*${k}) } // note ${k}`);
+  }
+  lines.push('```');
+  return lines.join('\n');
+}
+
+// A grid of notes left rendered previews each as a raster of its document,
+// coloured code or not (Joe, 2026-12-07: "I would like syntax highlighting
+// with color on rendered files").
+for (const [lang, how] of [['go', 'coloured'], ['', 'uncoloured']]) {
+  test(`a grid of rendered texts with ${how} code zooms and pans within the paint budget`, async ({ gw, home, window, electronApp }, testInfo) => {
+    test.setTimeout(240_000);
+    const ids = new Set<string>();
+    const { f } = await enter(gw, electronApp, async (grid) => {
+      for (let j = 0; j < 8; j++) {
+        for (let i = 0; i < 15; i++) {
+          const t = await createText(gw.origin, grid, i - 7, j - 4, codeNote(j * 15 + i, lang));
+          await setTextScroll(gw.origin, t.id, { x: 0, y: 0, w: 0, h: 0, mode: 'rendered' });
+          ids.add(t.id);
+        }
+      }
+    }, 1);
+    // Every preview is its raster, coloured or not, before the paint under test.
+    await expect
+      .poll(
+        async () => {
+          const painted: Record<string, string> = await window.evaluate(() => (window as any).__gridwellTest.paintedText());
+          return [...ids].filter((id) => (painted[id] ?? '').startsWith('raster:') && painted[id].includes('class="hljs-keyword"') === (lang !== '')).length;
+        },
+        { timeout: 90_000 },
+      )
+      .toBe(ids.size);
+    await gw.waitIdle();
+    await measure(window, gw, home, f, testInfo, { notes: ids.size, how });
+  });
+}
