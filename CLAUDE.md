@@ -1079,8 +1079,13 @@ These were decided deliberately. Do not reverse one without a new decision.
   the circle menu, the entry modal and a rendered text a finger taps, and
   has no right-button form ("Browser's"). Shift + left-drag's band, ctrl or
   cmd + click's split below and ctrl + right-drag's link have no finger
-  form ("None"). The device axis enters each as decided
-  (`client/touchgest/deviceaxis_test.go`, `browsers`).
+  form ("None"). Every other finger gesture there stays as it is ("Leave
+  as is"): on the circle menu, the entry modal and a rendered text a drag,
+  a two-finger tap and a pinch are the browser's; in a live shell a
+  two-finger tap ascends where the middle button is the terminal's, and in
+  it and a text shown raw a pinch does nothing where the wheel scrolls. The
+  device axis enters each as decided
+  (`client/touchgest/deviceaxis_test.go`, `browsers`, `asToday`).
 - A link is a path, and a link broken at any hop — a namespace this node
   does not declare, one a node further along the chain does not declare, or
   a target its namespace says is gone — is dead: greyed, inert, still

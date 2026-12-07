@@ -8,9 +8,11 @@ package touchgest_test
 // names. A cell no pure verdict can run, or one
 // whose events carry Select on a surface whose Select arm is
 // client/wasm/touch.go's, is not same, unless a decision leaves that finger
-// gesture there to the browser (browsers). The count, the cells not same, the mouse gestures with no touch form
-// and no decision, and the surfaces and bar actions no row names, is
-// recorded by test/boundary off TestDeviceAxis/count.
+// gesture there to the browser (browsers) or to what the machine gives it
+// today (asToday). The count, the cells not same, the mouse gestures with no
+// touch form and no decision, and the surfaces and bar actions no row names,
+// is held at zero by test/boundary's TestDeviceAxisIsZero off
+// TestDeviceAxis/count.
 
 import (
 	"fmt"
@@ -101,31 +103,67 @@ var mouseOnly = []struct{ gesture, decision string }{
 
 const noFingerForm = `"a finger has no form for the band, the split below or the link" (Joe, 2026-12-06, "None")`
 
-// browsers is the CLAUDE.md line, per surface, leaving the finger gestures it
-// names there to the browser, which no pure verdict routes. Each is held true
-// where it can be seen: the surface's claim (surface.claim) takes none of
-// them into the machine, and web-touch.spec.ts's "a finger is the browser's"
-// presses each with a finger and sees no pane gesture start.
-var browsers = map[string]struct {
+// browsers is the CLAUDE.md lines, per surface, leaving the finger gestures
+// they name there to the browser, which no pure verdict routes. Each is held
+// true where it can be seen: the surface's claim (surface.claim) takes none
+// of them into the machine, and web-touch.spec.ts's "a finger is the
+// browser's" presses each with a finger and sees no pane gesture start.
+var browsers = map[string][]struct {
 	decision string
 	gestures []string
 }{
-	"editing textarea": {oneFingerBrowsers, oneFinger},
-	"shell terminal":   {oneFingerBrowsers, oneFinger},
-	"circle menu":      {tapsBrowsers, tapAndRight},
-	"url prompt":       {tapsBrowsers, tapAndRight},
-	"rendered view":    {tapsBrowsers, tapAndRight},
+	"editing textarea": {{oneFingerBrowsers, oneFinger}},
+	"shell terminal":   {{oneFingerBrowsers, oneFinger}},
+	"circle menu":      {{tapsBrowsers, tapAndRight}, {asIs, theRest}},
+	"url prompt":       {{tapsBrowsers, tapAndRight}, {asIs, theRest}},
+	"rendered view":    {{tapsBrowsers, tapAndRight}, {asIs, theRest}},
 }
 
 const (
 	oneFingerBrowsers = `"in a text shown raw and a live shell one finger is the browser's, with no right-button form" (Joe, 2026-12-06, "Browser's")`
 	tapsBrowsers      = `"on the circle menu, the entry modal and a rendered text a finger taps, and has no right-button form" (Joe, 2026-12-06, "Browser's")`
+	asIs              = `"on these five surfaces every finger gesture is as it is today: the browser's for one finger, and two fingers do what they do now" (Joe, 2026-12-06, "Leave as is")`
 )
 
 var (
 	oneFinger   = []string{"click", "drag", "right-click", "right-drag"}
 	tapAndRight = []string{"click", "right-click", "right-drag"}
+	theRest     = []string{"drag", "middle-click", "wheel in", "wheel out"}
 )
+
+// asToday is asIs on a text shown raw and a live shell, whose two fingers
+// reach the machine (tg.OverlayClaims): per gesture, what the canvas's pure
+// verdict gives the finger today, where the mouse's press or wheel is the
+// surface's own, the editor's or the terminal's. web-touch.spec.ts's "a finger
+// is the browser's" sees each.
+var asToday = map[string]map[string]string{
+	"editing textarea": {"wheel in": wheelIgnored, "wheel out": wheelIgnored},
+	"shell terminal":   {"middle-click": fmt.Sprint("press ", gesture.RouteAscend), "wheel in": wheelIgnored, "wheel out": wheelIgnored},
+}
+
+var wheelIgnored = fmt.Sprint("wheel ", gesture.WheelIgnore)
+
+// asTodayHole is why the decided cell g over s, want for the finger, is not
+// held: "" when the finger reaches the machine and the verdict gives it want,
+// and no pure verdict routes the mouse's.
+func asTodayHole(s surface, g deviceGesture, want string) string {
+	if s.claim == nil || !s.claim(g.fingers) {
+		return "decided as today's machine gesture, and the surface leaves the fingers to the browser"
+	}
+	tr, err := recordOf(g.touch(tg.New()))
+	if err != nil {
+		return "the finger's events: " + err.Error()
+	}
+	tr.touch = true
+	if a, ok := s.route(tr); !ok || a != want {
+		return fmt.Sprintf("decided %s for a finger, and the verdict gives %q", want, a)
+	}
+	mr, _ := recordOf(g.mouse)
+	if a, ok := s.route(mr); ok {
+		return "decided a difference, and a pure verdict routes the mouse's to " + a
+	}
+	return ""
+}
 
 // browsersHole is why the browser's cell g over s is not held: "" when the
 // surface's claim leaves the finger's gesture to the browser.
@@ -278,17 +316,32 @@ func tileLeft(r record, route gesture.Route) string {
 	return "drag " + strings.Join(out, "/")
 }
 
+// contentCanvas is the canvas's routing at a point over a content descent's
+// live surface: where touch.go dispatches a finger's middle press and wheel.
+var contentCanvas = onCanvas(gesture.PressInput{OverPane: true, Content: true}, gesture.Input{}, nil,
+	gesture.WheelInput{TextFocused: true, InContentBox: true})
+
 // textEditor routes a press on the raw editor through gesture.ClaimTextPress,
 // and one it hands the canvas through gesture.RoutePress, as the canvas
-// routes a finger's middle press touch.go dispatches there.
+// routes a finger's middle press. A mouse wheel scrolls the editor itself.
 func textEditor(r record) (string, bool) {
-	if r.button < 0 {
+	if r.button < 0 && !r.touch {
 		return "", false
 	}
-	if c := gesture.ClaimTextPress(r.button, true, true); c != gesture.TextPressCanvas {
+	if c := gesture.ClaimTextPress(r.button, true, true); r.button >= 0 && c != gesture.TextPressCanvas {
 		return fmt.Sprint("editor ", c), true
 	}
-	return onCanvas(gesture.PressInput{OverPane: true, Content: true}, gesture.Input{}, nil, gesture.WheelInput{})(r)
+	return contentCanvas(r)
+}
+
+// shellTerminal routes a finger's press and wheel at the canvas; the mouse's,
+// but for the right button's, which no finger makes there, are the
+// terminal's.
+func shellTerminal(r record) (string, bool) {
+	if !r.touch {
+		return "", false
+	}
+	return contentCanvas(r)
 }
 
 func deviceSurfaces() []surface {
@@ -330,7 +383,7 @@ func deviceSurfaces() []surface {
 		{"editing textarea", "overlay_mouse.go", textEditor, "", false, tg.OverlayClaims},
 		{"bar: text mode toggle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true, every},
 		{"rendered view", "rendered_overlay.go", shimOnly, "", false, nil},
-		{"shell terminal", "shell_stream_client.go", shimOnly, "", false, tg.OverlayClaims},
+		{"shell terminal", "shell_stream_client.go", shellTerminal, "", false, tg.OverlayClaims},
 		{"url prompt", "url_modal.go", shimOnly, "", false, nil},
 	}
 }
@@ -338,8 +391,13 @@ func deviceSurfaces() []surface {
 // cell is the verdict on one gesture over one surface: "" when touch yields
 // the mouse's one action through the same pure verdict.
 func cell(s surface, g deviceGesture) string {
-	if b, ok := browsers[s.name]; ok && slices.Contains(b.gestures, g.name) {
-		return browsersHole(s, g)
+	for _, b := range browsers[s.name] {
+		if slices.Contains(b.gestures, g.name) {
+			return browsersHole(s, g)
+		}
+	}
+	if want, ok := asToday[s.name][g.name]; ok {
+		return asTodayHole(s, g, want)
 	}
 	mr, err := recordOf(g.mouse)
 	if err != nil {
@@ -456,8 +514,8 @@ func installsTouch(t *testing.T, file string) bool {
 	return found
 }
 
-// TestDeviceAxis runs every cell; a cell not same is counted, not failed,
-// since the count is the ledger's.
+// TestDeviceAxis runs every cell; a cell not same is logged under the count,
+// which test/boundary fails on.
 func TestDeviceAxis(t *testing.T) {
 	surfaces := deviceSurfaces()
 	var holes []string

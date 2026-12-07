@@ -323,20 +323,28 @@ test('touch: a cancelled touch commits nothing', async ({ gw, window }) => {
 
 // A finger on a text shown raw, a live shell, the circle menu, the entry modal
 // and a rendered text is the browser's (Joe, 2026-12-06, "Browser's"): no
-// touch there reaches client/touchgest, so a tap, a long-press and a
-// long-press drag, and on the raw text and the shell a one-finger drag, make
-// no mouse event of touch.go's and start no pane gesture. The device axis
-// (client/touchgest/deviceaxis_test.go, browsers) counts on this.
+// one-finger touch there reaches client/touchgest, so a tap, a long-press, a
+// long-press drag and a drag make no mouse event of touch.go's and start no
+// pane gesture. Every other finger gesture there is as it is today (Joe,
+// 2026-12-06, "Leave as is"): on the circle menu, the entry modal and a
+// rendered text a two-finger tap and a pinch reach no machine either, and a
+// drag on a menu row picks nothing; on the raw text and the shell two fingers
+// reach the machine, a two-finger tap ascends and a pinch changes nothing. The
+// device axis (client/touchgest/deviceaxis_test.go, browsers and asToday)
+// counts on this.
 test("touch: a finger is the browser's on a raw text, a live shell, the circle menu, the entry modal and a rendered text", async ({
   gw,
   window,
 }) => {
-  test.setTimeout(120_000);
-  // touch.go dispatches its mouse events itself, so they are the untrusted ones.
+  test.setTimeout(240_000);
+  // touch.go dispatches its mouse and wheel events itself, so they are the
+  // untrusted ones.
   await window.evaluate(() => {
     const w = window as any;
     w.__fingerPresses = [];
+    w.__fingerWheels = 0;
     document.addEventListener('mousedown', (e: MouseEvent) => !e.isTrusted && w.__fingerPresses.push(e.button), true);
+    document.addEventListener('wheel', (e: WheelEvent) => void (!e.isTrusted && w.__fingerWheels++), true);
   });
   const fingerDrag = async (at: { x: number; y: number }) => {
     const c = await window.context().newCDPSession(window);
@@ -348,26 +356,35 @@ test("touch: a finger is the browser's on a raw text, a live shell, the circle m
     await c.detach();
   };
   // place brings the surface on screen, again if a gesture took it down, and
-  // answers the point to press.
+  // answers the point to press. machine is the surface taking two fingers
+  // into the machine, the raw text's and the shell's.
   type Pt = { x: number; y: number };
-  const browsers = async (what: string, place: () => Promise<Pt>, oneFinger: boolean) => {
-    const panes = (await gw.panes()).length;
-    const f = await gw.focused();
-    const gestures: [string, (at: Pt) => Promise<void>][] = [
-      ['a long-press', (at) => longPress(window, at)],
-      ['a long-press drag', (at) => longPressDrag(window, at, { x: at.x, y: at.y + 30 })],
-      ['a tap', (at) => window.touchscreen.tap(at.x, at.y)],
+  type Outcome = 'browser' | 'unchanged' | 'ascends';
+  const browsers = async (what: string, place: () => Promise<Pt>, machine: boolean) => {
+    const gestures: [string, (at: Pt) => Promise<void>, Outcome][] = [
+      ['a long-press', (at) => longPress(window, at), 'browser'],
+      ['a long-press drag', (at) => longPressDrag(window, at, { x: at.x, y: at.y + 30 }), 'browser'],
+      ['a tap', (at) => window.touchscreen.tap(at.x, at.y), 'browser'],
+      ['a drag', fingerDrag, 'browser'],
+      ['a spread', (at) => pinch(window, at, 10, 40), machine ? 'unchanged' : 'browser'],
+      ['a pinch', (at) => pinch(window, at, 40, 10), machine ? 'unchanged' : 'browser'],
+      // Last, since on the raw text and the shell it ascends.
+      ['a two-finger tap', (at) => twoFingerTap(window, at), machine ? 'ascends' : 'browser'],
     ];
-    if (oneFinger) gestures.push(['a drag', fingerDrag]);
-    for (const [name, run] of gestures) {
+    for (const [name, run, outcome] of gestures) {
       const at = await place();
-      await window.evaluate(() => (window as any).__fingerPresses.splice(0));
+      const panes = (await gw.panes()).length;
+      const f = await gw.focused();
+      const scale = await window.evaluate(() => (window as any).visualViewport.scale);
+      await window.evaluate(() => ((window as any).__fingerPresses.splice(0), ((window as any).__fingerWheels = 0)));
       await run(at);
       await gw.waitIdle();
-      expect(
-        await window.evaluate(() => (window as any).__fingerPresses.splice(0)),
-        `${name} on ${what} reached the touch machine`,
-      ).toEqual([]);
+      const [presses, wheels] = await window.evaluate(() => [
+        (window as any).__fingerPresses.splice(0),
+        (window as any).__fingerWheels,
+      ]);
+      expect(presses, `${name} on ${what} made the machine's presses`).toEqual(outcome === 'ascends' ? [1] : []);
+      expect(wheels > 0, `${name} on ${what} made the machine's wheel`).toBe(outcome === 'unchanged');
       expect(
         await window.evaluate(() => {
           const d = (window as any).__gridwellTest.idleDetail();
@@ -376,8 +393,19 @@ test("touch: a finger is the browser's on a raw text, a live shell, the circle m
         `${name} on ${what} armed no gesture`,
       ).toEqual([false, false, false]);
       expect((await gw.panes()).length, `${name} on ${what} split or closed no pane`).toBe(panes);
+      expect(await window.evaluate(() => (window as any).visualViewport.scale), `${name} on ${what} zoomed no page`).toBe(scale);
       const p = await gw.focused();
-      expect([p.id, p.gridID, p.placeDepth], `${name} on ${what} moved no pane`).toEqual([f.id, f.gridID, f.placeDepth]);
+      if (outcome === 'ascends') {
+        expect([p.id, p.placeDepth, p.textFocus], `${name} on ${what} ascended`).toEqual([f.id, f.placeDepth - 1, '']);
+      } else {
+        expect([p.id, p.gridID, p.placeDepth, p.textFocus, p.zoom], `${name} on ${what} moved no pane`).toEqual([
+          f.id,
+          f.gridID,
+          f.placeDepth,
+          f.textFocus,
+          f.zoom,
+        ]);
+      }
     }
   };
   const middle = (sel: string) => async () => {
@@ -392,24 +420,33 @@ test("touch: a finger is the browser's on a raw text, a live shell, the circle m
 
   // A finger's press on a row picks it, as the browser's tap and long-press
   // both fire its mousedown; the row is the theme already on.
-  const row = middle('#gw-circle-menu [data-gw-choice="dark"]');
-  await browsers('the circle menu', async () => {
+  const circleMenu = async () => {
     if ((await window.locator('#gw-circle-menu').count()) === 0) {
       await longPress(window, await gw.circleCenter());
       await window.locator('#gw-circle-menu').waitFor({ timeout: 5_000 });
       await gw.waitIdle();
     }
-    return row();
-  }, false);
+  };
+  const row = middle('#gw-circle-menu [data-gw-choice="dark"]');
+  await browsers('the circle menu', async () => (await circleMenu(), row()), false);
+  // A drag on the other theme's row picks nothing.
+  await circleMenu();
+  await fingerDrag(await middle('#gw-circle-menu [data-gw-choice="light"]')());
+  await gw.waitIdle();
+  expect(await gw.theme(), 'a drag on a row picked nothing').toBe('dark');
   await window.keyboard.press('Escape');
   await expect(window.locator('#gw-circle-menu')).toHaveCount(0);
   expect(await gw.theme()).toBe('dark');
 
   await gw.openMenu();
   await gw.dragCreate('markdown', cx, cy);
-  await gw.descendCell(cx, cy);
-  await expect.poll(async () => (await gw.focused()).textMode).toBe('text');
-  await browsers('a raw text', middle('#gw-text-editor'), true);
+  const rawText = async () => {
+    if ((await gw.focused()).textFocus === '') await gw.descendCell(cx, cy);
+    await expect.poll(async () => (await gw.focused()).textMode).toBe('text');
+    return middle('#gw-text-editor')();
+  };
+  await browsers('a raw text', rawText, true);
+  await rawText();
   await gw.toggleTextMode();
   await expect.poll(async () => (await gw.focused()).textMode).toBe('rendered');
   await browsers('a rendered text', middle('#gw-rendered-view'), false);
@@ -428,11 +465,15 @@ test("touch: a finger is the browser's on a raw text, a live shell, the circle m
 
   await gw.openMenu();
   await gw.dragCreate('shell', cx + 2, cy);
-  await gw.descendCell(cx + 2, cy);
-  await gw.shellAttached();
-  await browsers('a live shell', middle('.gw-shell-host'), true);
-  // The tile goes, so its tmux dies before teardown.
-  await gw.ascendViaCrumb();
-  await expect.poll(async () => (await gw.focused()).textFocus).toBe('');
+  const shell = async () => {
+    if ((await gw.focused()).textFocus === '') {
+      await gw.descendCell(cx + 2, cy);
+      await gw.shellAttached();
+    }
+    return middle('.gw-shell-host')();
+  };
+  await browsers('a live shell', shell, true);
+  // The two-finger tap ascended; the tile goes, so its tmux dies before
+  // teardown.
   await gw.deleteTileCell(cx + 2, cy);
 });

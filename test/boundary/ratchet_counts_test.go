@@ -729,6 +729,14 @@ func loggedCount(t *testing.T, dir, pkg, test, label string) int {
 	return n
 }
 
+// TestDeviceAxisIsZero holds the device axis at the floor the device-axis
+// row reached, so it is a permanent test rather than a ledger row.
+func TestDeviceAxisIsZero(t *testing.T) {
+	if n := deviceAxisCells(t, repoRoot(t)); n != 0 {
+		t.Errorf("client/touchgest/deviceaxis_test.go counts %d: route each surface's presses through a pure verdict both devices' events reach, or enter the decision Joe makes on the cell", n)
+	}
+}
+
 // TestParityIsZero holds the parity count at its floor, so it is a permanent
 // test rather than a ledger row.
 func TestParityIsZero(t *testing.T) {
