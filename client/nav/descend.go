@@ -37,6 +37,11 @@ func (m *Machine) descend(g Gesture, w World) Plan {
 	// Flush framing while the viewport still belongs to the place it
 	// describes.
 	pl.add(Effect{Kind: EffFlushFraming})
+	// An event for a grid this client holds nothing of lands nowhere, and
+	// nothing draws a visit's scratch grid, so the descent reads it.
+	if eph, known := scratch.Ephemeral(p.Scratch, g.Door.GetGridId()); eph && known {
+		pl.fetchGrid(w, g.Door.GetGridId())
+	}
 	switch {
 	case rpc.IsWorkspaceKind(g.Door.GetKind()):
 		pl.add(Effect{Kind: EffEnterLevel, PaneID: p.ID, TileID: g.Door.Id,

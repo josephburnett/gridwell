@@ -22,6 +22,7 @@ import (
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/cache"
+	"github.com/josephburnett/gridwell/client/scratch"
 )
 
 // streamRow is one read decision: fn is the planner function that makes it,
@@ -107,6 +108,22 @@ func streamAxis() []streamRow {
 			return New().Do(descendGesture("pane1", door), w)
 		},
 		asked: awaits(RequestGetGrid),
+	}, streamRow{
+		name: "descending into a visit on its held scratch grid",
+		fn:   "descend",
+		hold: holdGrids("sg"),
+		plan: func(t *testing.T, current map[string]bool) Plan {
+			p := gridPane("pane1", "g1")
+			p.Scratch = scratch.Grid{Cached: true, ScratchGridID: "sg"}
+			w := baseWorld(p)
+			w.Door = &DoorWorld{}
+			w.Current = current
+			visit := &gridwellv1.Tile{Id: "v1", Kind: rpc.KindURL, GridId: "sg", W: 1, H: 1, UrlString: "https://example.test/"}
+			return New().Do(descendGesture("pane1", visit), w)
+		},
+		asked: func(p Plan) bool {
+			return slices.ContainsFunc(p.Effects, func(e Effect) bool { return e.Kind == EffFetchGrid && e.GridID == "sg" })
+		},
 	}, streamRow{
 		name: "a transition landing on a held grid",
 		fn:   "ReadGrid",

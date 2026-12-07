@@ -248,16 +248,9 @@ func (a *App) pendWrite(label, gid string, drawn *gridwellv1.Tile, call tileCall
 		},
 		then: func() {
 			pl.Landed(tile)
-			if onSuccess == nil || tile == nil {
-				return
+			if onSuccess != nil && tile != nil {
+				onSuccess(tile)
 			}
-			// The continuation shows the row, and an event for a grid this
-			// client holds nothing of lands nowhere: an ephemeral visit's
-			// scratch grid is read once, before the descent needs it.
-			if _, held := a.c.Grid(tile.GridId); !held {
-				a.fetchGrid(tile.GridId)
-			}
-			onSuccess(tile)
 		},
 	}
 	if pl != nil || undo != nil {
