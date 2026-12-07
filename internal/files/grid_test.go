@@ -16,7 +16,7 @@ import (
 
 // A directory lists by name, dotfiles included: a directory is a door onto
 // its own grid, an image, video, audio or PDF a url tile whose page the node
-// serves, and every other file a text tile, plain or both by its name.
+// serves, and every other file a text tile, plain, code or both by its name.
 func TestADirectoryListsItsKindsInNameOrder(t *testing.T) {
 	f := newFixture(t)
 	f.mkdir("sub")
@@ -37,7 +37,7 @@ func TestADirectoryListsItsKindsInNameOrder(t *testing.T) {
 		t.Errorf("door = %+v", door)
 	}
 	for name, want := range map[string]string{"notes.md": rpc.TextPresentationBoth, "data.bin": rpc.TextPresentationInfo,
-		"main.go": rpc.TextPresentationPlain, "page.html": rpc.TextPresentationPlain, ".hidden": rpc.TextPresentationInfo} {
+		"main.go": rpc.TextPresentationCode, "page.html": rpc.TextPresentationCode, ".hidden": rpc.TextPresentationInfo} {
 		tl := tileIn(t, resp, f.path(name))
 		if tl.Kind != rpc.KindText || tl.TextPresentation != want || tl.ServesPage || tl.ContentStamp == "" {
 			t.Errorf("%s = kind %q presentation %q page %v stamp %q", name, tl.Kind, tl.TextPresentation, tl.ServesPage, tl.ContentStamp)

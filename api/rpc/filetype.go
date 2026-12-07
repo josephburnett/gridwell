@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"cmp"
 	"path"
 	"strconv"
 	"strings"
@@ -40,6 +41,30 @@ var extensionTypes = map[string]string{
 	".key": "key", ".gpg": "gpg", ".pdf": "pdf", ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg",
 	".gif": "gif", ".webp": "webp", ".mp4": "video", ".webm": "video", ".mp3": "audio",
 	".ogg": "audio", ".wav": "audio", ".flac": "audio",
+}
+
+// codeLanguages names the language of a source or data file by its whole
+// name, then its extension, in highlight.js's spelling: the one table of what
+// presents as code (TextPresentationCode) and how it is coloured.
+var codeLanguages = map[string]string{
+	"makefile": "makefile", "gnumakefile": "makefile", ".mk": "makefile",
+	"dockerfile": "dockerfile", "containerfile": "dockerfile",
+	".go": "go", ".py": "python", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript",
+	".jsx": "javascript", ".ts": "typescript", ".tsx": "typescript", ".mts": "typescript",
+	".c": "c", ".h": "c", ".cpp": "cpp", ".cc": "cpp", ".cxx": "cpp", ".hpp": "cpp", ".hh": "cpp",
+	".rs": "rust", ".java": "java", ".kt": "kotlin", ".kts": "kotlin", ".swift": "swift",
+	".rb": "ruby", ".sh": "bash", ".bash": "bash", ".zsh": "bash", ".pl": "perl", ".lua": "lua",
+	".php": "php", ".cs": "csharp", ".r": "r", ".dart": "dart", ".css": "css", ".scss": "scss",
+	".less": "less", ".diff": "diff", ".patch": "diff", ".json": "json", ".yaml": "yaml",
+	".yml": "yaml", ".toml": "ini", ".ini": "ini", ".xml": "xml", ".html": "xml", ".htm": "xml",
+	".svg": "xml", ".sql": "sql", ".proto": "protobuf", ".graphql": "graphql",
+}
+
+// CodeLanguage is the language a file's name says it is written in, "" for
+// a name that is not code.
+func CodeLanguage(name string) string {
+	n := strings.ToLower(path.Base(name))
+	return cmp.Or(codeLanguages[n], codeLanguages[path.Ext(n)])
 }
 
 // ExtensionType is the type a file's name says: its extension's row, else

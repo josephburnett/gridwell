@@ -369,8 +369,8 @@ func TestAFileServesItsBytes(t *testing.T) {
 	if len(data) != 0 {
 		t.Errorf("a directory served %q", data)
 	}
-	if tl := tileIn(t, f.grid(f.root), svg); tl.Kind != rpc.KindText || tl.ServesPage || tl.TextPresentation != rpc.TextPresentationPlain {
-		t.Errorf("an svg = kind %q page %v presentation %q, want a plain text tile", tl.Kind, tl.ServesPage, tl.TextPresentation)
+	if tl := tileIn(t, f.grid(f.root), svg); tl.Kind != rpc.KindText || tl.ServesPage || tl.TextPresentation != rpc.TextPresentationCode {
+		t.Errorf("an svg = kind %q page %v presentation %q, want a text tile shown as its code", tl.Kind, tl.ServesPage, tl.TextPresentation)
 	}
 	if _, _, err := serve(f.path("gone.png")); !gwerr.IsDeadLink(err) {
 		t.Errorf("a gone page = %v", err)

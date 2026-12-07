@@ -27,3 +27,24 @@ func TestExtensionType(t *testing.T) {
 		}
 	}
 }
+
+// A file's language is read off its whole name before its extension, case
+// aside, and a name with neither row is no code.
+func TestCodeLanguage(t *testing.T) {
+	for name, want := range map[string]string{
+		"main.go":             "go",
+		"/srv/app/Widget.TSX": "typescript",
+		"Makefile":            "makefile",
+		"build.mk":            "makefile",
+		"Dockerfile":          "dockerfile",
+		"pyproject.toml":      "ini",
+		"notes.md":            "",
+		"app.log":             "",
+		"README":              "",
+		".bashrc":             "",
+	} {
+		if got := CodeLanguage(name); got != want {
+			t.Errorf("CodeLanguage(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

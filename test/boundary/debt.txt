@@ -1,2 +1,4 @@
 # What a decision raised a ceiling by, owed until brought back down by the ceiling row's ways: one entry per rise, entered in the commit that makes the rise. date | decision | amount raises lines, and low-water | lines is its value before the first rise; date | decision | amount | packages raises packages, and low-water | packages | count is its value before the first rise.
 # The debt row of ratchet.txt counts the lines and packages above their low-water marks; at 0 that row, the low-water lines and the paid entries go, and the next rise brings them back.
+low-water | 64656
+2026-12-07 | syntax highlighting (Joe, 2026-12-07: "I would like syntax highlighting with color on rendered files"): a source or data file presents as code by rpc.CodeLanguage, the one table, its body plain text and its rendered view toggled to as a document's | 23

@@ -112,12 +112,13 @@ func (s *Server) servePlace(w http.ResponseWriter, r *http.Request, st pane.URLS
 }
 
 // textType is a body's media type: markdown when the row's presentation
-// renders it as markdown, else plain text.
+// renders it as markdown, home's own documents included, else plain text.
 func textType(row *pb.Tile) string {
-	if row.GetTextPresentation() == rpc.TextPresentationPlain || row.GetTextPresentation() == rpc.TextPresentationInfo {
-		return "text/plain; charset=utf-8"
+	switch row.GetTextPresentation() {
+	case "", rpc.TextPresentationBoth:
+		return "text/markdown; charset=utf-8"
 	}
-	return "text/markdown; charset=utf-8"
+	return "text/plain; charset=utf-8"
 }
 
 // answerJSON writes a read's answer as the MCP API's JSON, or its refusal.

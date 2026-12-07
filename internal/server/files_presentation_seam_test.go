@@ -14,7 +14,7 @@ import (
 )
 
 // Every text tile carries a presentation, and its body is the media type
-// the presentation names: plain is text/plain, both is markdown, and info
+// the presentation names: plain and code are text/plain, both is markdown, and info
 // has none, its file information read on the ask. Past the body cap a file
 // still answers in its presentation's form.
 func TestFilesTextTilesAreWhatTheirPresentationSays(t *testing.T) {
@@ -24,6 +24,7 @@ func TestFilesTextTilesAreWhatTheirPresentationSays(t *testing.T) {
 		"small.log": "one line\n",
 		"blob.bin":  "\x00\x01\x02",
 		"README":    "read me\n",
+		"main.go":   "package main\n",
 	}
 	for name, body := range bodies {
 		writeFile(t, filepath.Join(root, name), body)
@@ -41,10 +42,10 @@ func TestFilesTextTilesAreWhatTheirPresentationSays(t *testing.T) {
 			continue
 		}
 		seen++
-		want, ok := map[string]string{rpc.TextPresentationPlain: "text/plain", rpc.TextPresentationBoth: "text/markdown",
-			rpc.TextPresentationInfo: ""}[tl.TextPresentation]
+		want, ok := map[string]string{rpc.TextPresentationPlain: "text/plain", rpc.TextPresentationCode: "text/plain",
+			rpc.TextPresentationBoth: "text/markdown", rpc.TextPresentationInfo: ""}[tl.TextPresentation]
 		if !ok {
-			t.Errorf("%s declares text_presentation %q; every text tile declares plain, both or info", tl.AltText, tl.TextPresentation)
+			t.Errorf("%s declares text_presentation %q; every text tile declares plain, code, both or info", tl.AltText, tl.TextPresentation)
 			continue
 		}
 		data, mediaType, _, err := n.cl.ReadContent(n.ctx, tl.Id)

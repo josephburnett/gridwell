@@ -19,7 +19,7 @@ func ReadOnly(t *gridwellv1.Tile, gridWritable bool) bool {
 // renderable, since a metadata summary has nothing to flip.
 func ToggleVisible(file *gridwellv1.Tile, readOnly bool) bool {
 	switch file.TextPresentation {
-	case rpc.TextPresentationBoth:
+	case rpc.TextPresentationBoth, rpc.TextPresentationCode:
 		return true
 	case rpc.TextPresentationPlain:
 		return false
@@ -31,7 +31,7 @@ func ToggleVisible(file *gridwellv1.Tile, readOnly bool) bool {
 // router for both the descent overlay and the grid preview rasterizer, so the
 // overlay and the preview of a tile cannot disagree.
 func PresentationHTML(t *gridwellv1.Tile, body []byte) string {
-	if t.TextPresentation == rpc.TextPresentationPlain {
+	if t.TextPresentation == rpc.TextPresentationPlain || t.TextPresentation == rpc.TextPresentationCode {
 		return markdown.RenderPlainHTML(body)
 	}
 	return markdown.RenderHTML(body, markdown.IsOrg(t.AltText))

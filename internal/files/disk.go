@@ -175,25 +175,17 @@ func isPage(name string) bool { return mediaType(name) != "" }
 // plainTextExts is a list rather than a sniff because a presentation is
 // stamped on every row of a listing, which must not read the files.
 var plainTextExts = map[string]bool{
-	".txt": true, ".log": true, ".csv": true, ".tsv": true, ".json": true,
-	".yaml": true, ".yml": true, ".toml": true, ".ini": true, ".cfg": true,
-	".conf": true, ".env": true, ".xml": true, ".sql": true, ".proto": true,
-	".go": true, ".py": true, ".js": true, ".ts": true, ".tsx": true,
-	".jsx": true, ".c": true, ".h": true, ".cpp": true, ".hpp": true,
-	".cc": true, ".rs": true, ".java": true, ".rb": true, ".sh": true,
-	".bash": true, ".zsh": true, ".fish": true, ".pl": true, ".lua": true,
-	".css": true, ".scss": true, ".dart": true, ".kt": true, ".swift": true,
-	".diff": true, ".patch": true, ".lock": true, ".mod": true, ".sum": true,
-	".service": true, ".gitignore": true, ".dockerignore": true,
-	".html": true, ".htm": true, ".svg": true,
+	".txt": true, ".log": true, ".csv": true, ".tsv": true, ".cfg": true,
+	".conf": true, ".env": true, ".fish": true, ".lock": true, ".mod": true,
+	".sum": true, ".service": true, ".gitignore": true, ".dockerignore": true,
 }
 
 var plainTextNames = map[string]bool{
-	"makefile": true, "dockerfile": true, "license": true, "readme": true,
-	"changelog": true, "authors": true, "notice": true, "todo": true,
-	"vagrantfile": true, "gemfile": true, "rakefile": true, "procfile": true,
-	".gitignore": true, ".dockerignore": true, ".gitattributes": true,
-	".editorconfig": true, ".profile": true, ".bashrc": true, ".zshrc": true,
+	"license": true, "readme": true, "changelog": true, "authors": true,
+	"notice": true, "todo": true, "vagrantfile": true, "gemfile": true,
+	"rakefile": true, "procfile": true, ".gitignore": true, ".dockerignore": true,
+	".gitattributes": true, ".editorconfig": true, ".profile": true, ".bashrc": true,
+	".zshrc": true,
 }
 
 // renderable is a document the client's renderer draws: markdown and org.
@@ -208,13 +200,16 @@ func isPlainText(name string) bool {
 }
 
 // presentation is a text file's, read off its name and never its bytes, so
-// a listing opens nothing: a document renders, the plain families show
+// a listing opens nothing: a document renders, source code shows verbatim or
+// coloured by its language (rpc.CodeLanguage), the plain families show
 // verbatim, and any other name renders as nothing, so the file shows its
 // file information. It is the one owner of what renders as text.
 func presentation(name string) string {
 	switch {
 	case renderable(name):
 		return rpc.TextPresentationBoth
+	case rpc.CodeLanguage(name) != "":
+		return rpc.TextPresentationCode
 	case isPlainText(name):
 		return rpc.TextPresentationPlain
 	}
@@ -250,7 +245,7 @@ func body(f *os.File) (data []byte, media string, err error) {
 	switch presentation(filepath.Base(f.Name())) {
 	case rpc.TextPresentationInfo:
 		return nil, "", nil
-	case rpc.TextPresentationPlain:
+	case rpc.TextPresentationPlain, rpc.TextPresentationCode:
 		media = "text/plain"
 	default:
 		media = "text/markdown"

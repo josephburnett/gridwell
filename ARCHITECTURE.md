@@ -121,7 +121,8 @@ bare path of the same files: only the files know a door's own path from its
 child's, and `qualifyTiles` keeps the bit it is handed. `text_presentation`
 and `serves_page` come from the files' read of the file's name
 (`files.fileFacts`): a page file (image, video, audio, PDF) is a url tile
-that serves its page, every other file a text tile, plain or both by its
+that serves its page, every other file a text tile, plain, code
+(`rpc.CodeLanguage`) or both by its
 extension, or info when its name renders as nothing (`files.presentation`,
 the one owner of what renders as text). A file row keeps its kind, name and link in its snapshot
 (`store.snapshotOf`), so a row of a directory

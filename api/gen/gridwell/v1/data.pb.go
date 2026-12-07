@@ -446,8 +446,10 @@ type Tile struct {
 	// on a page file, from its file name's media type. Never a stored column.
 	ServesPage bool `protobuf:"varint,32,opt,name=serves_page,json=servesPage,proto3" json:"serves_page,omitempty"`
 	// text_presentation is the owning source's statement of how a text tile's
-	// body presents: "plain" for monospace with no markdown interpretation, or
-	// "both" for rendered by default with a toggle to the raw source. There is
+	// body presents: "plain" for monospace with no markdown interpretation,
+	// "code" for source rendered coloured by the language its name says, with
+	// a toggle to the raw source, "both" for rendered by default with a toggle
+	// to the raw source, or "info" for no body, the file information. There is
 	// no document-only value: the user can always reach the source bytes. "" is
 	// none and the stored user text_mode rules, as for the home's own
 	// documents. The files derive it from the file name's extension.

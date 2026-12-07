@@ -67,10 +67,12 @@ func TestABodyIsWhatItsPresentationSays(t *testing.T) {
 	dir := t.TempDir()
 	want := map[string]string{
 		"notes.md": rpc.TextPresentationBoth, "plan.org": rpc.TextPresentationBoth, "app.log": rpc.TextPresentationPlain,
-		"Makefile": rpc.TextPresentationPlain, "blob.bin": rpc.TextPresentationInfo, "untitled": rpc.TextPresentationInfo,
-		"index.html": rpc.TextPresentationPlain, "archive.tar.gz": rpc.TextPresentationInfo,
+		"Makefile": rpc.TextPresentationCode, "blob.bin": rpc.TextPresentationInfo, "untitled": rpc.TextPresentationInfo,
+		"index.html": rpc.TextPresentationCode, "archive.tar.gz": rpc.TextPresentationInfo,
+		"main.go": rpc.TextPresentationCode, "README": rpc.TextPresentationPlain,
 	}
-	media := map[string]string{rpc.TextPresentationPlain: "text/plain", rpc.TextPresentationBoth: "text/markdown"}
+	media := map[string]string{rpc.TextPresentationPlain: "text/plain", rpc.TextPresentationCode: "text/plain",
+		rpc.TextPresentationBoth: "text/markdown"}
 	for name, p := range want {
 		if got := presentation(name); got != p {
 			t.Errorf("presentation(%q) = %q, want %q", name, got, p)

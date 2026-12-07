@@ -328,11 +328,13 @@ func PageRange(offset, length, size int64) (from, n int64, ok bool) {
 }
 
 // The text_presentation vocabulary: whether a file's text body is a
-// document, or the file has none and shows its file information. There is no
-// document-only value, because the user can always reach the source bytes.
+// document, source code in the language its name says (CodeLanguage), shown
+// verbatim, or none, the file showing its file information. There is no
+// rendered-only value, because the user can always reach the source bytes.
 const (
 	TextPresentationPlain = "plain"
 	TextPresentationBoth  = "both"
+	TextPresentationCode  = "code"
 	TextPresentationInfo  = "info"
 )
 

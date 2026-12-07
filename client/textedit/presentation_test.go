@@ -30,6 +30,10 @@ func TestToggleVisibleTable(t *testing.T) {
 
 		{"plain, writable", rpc.TextPresentationPlain, false, "notes.md", false},
 		{"plain, read-only", rpc.TextPresentationPlain, true, "notes.md", false},
+
+		// Code flips between the coloured source and the editor.
+		{"code, writable", rpc.TextPresentationCode, false, "main.go", true},
+		{"code, read-only", rpc.TextPresentationCode, true, "main.go", true},
 	}
 	for _, c := range cases {
 		tile := &gridwellv1.Tile{Kind: rpc.KindText, TextPresentation: c.presentation, AltText: c.altText}
@@ -50,6 +54,7 @@ func TestPresentationHTMLTable(t *testing.T) {
 		wantAbsent   string
 	}{
 		{"plain is verbatim", rpc.TextPresentationPlain, "notes.md", "* one", "<h2"},
+		{"code is verbatim", rpc.TextPresentationCode, "notes.md", "* one", "<li"},
 		{"undeclared markdown name renders a list", "", "notes.md", "<li", "<h2"},
 		{"undeclared org name renders a heading", "", "notes.org", "<h2", ""},
 		{"both declaration renders too", rpc.TextPresentationBoth, "notes.md", "<li", ""},
