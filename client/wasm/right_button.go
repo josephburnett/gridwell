@@ -47,7 +47,7 @@ type rightDragState struct {
 	// main follows the view until setRightDrag tells it the drag is gone.
 	forward int
 
-	// Swap-only.
+	// originPaneID is the pane pressed in.
 	originPaneID string
 
 	// Split-only. The axis is fixed by the grabbed border; the side and the host
@@ -56,12 +56,11 @@ type rightDragState struct {
 
 	// Tile-only. splitNav is gesture.SplitNav at the press and dragged that
 	// the cursor crossed dragThreshold since; see gesture.RightClickIsSplitNav.
-	splitNav   bool
-	dragged    bool
-	tilePaneID string
-	tileNode   *gridwellv1.Tile
-	tilePane   *pane.Pane // for path/grid lookups at commit time
-	tilePaneR  pane.Rect  // pane rect at right-down (for cell mapping)
+	splitNav  bool
+	dragged   bool
+	tileNode  *gridwellv1.Tile
+	tilePane  *pane.Pane // for path/grid lookups at commit time
+	tilePaneR pane.Rect  // pane rect at right-down (for cell mapping)
 
 	// rightDragTileCenter-only. cursorInCenter lets the preview disable when
 	// the cursor leaves the center zone and re-engage when it comes back.
@@ -236,11 +235,11 @@ func (a *App) armTileGesture(p *pane.Pane, r pane.Rect, n *gridwellv1.Tile, sx, 
 		return
 	}
 	common := rightDragState{
-		splitNav:   splitNav,
-		tilePaneID: p.ID,
-		tileNode:   n,
-		tilePane:   p,
-		tilePaneR:  r,
+		splitNav:     splitNav,
+		originPaneID: p.ID,
+		tileNode:     n,
+		tilePane:     p,
+		tilePaneR:    r,
 	}
 	common.at(sx, sy)
 	if inTileCenter(n, p, r, sx, sy) {
@@ -291,7 +290,7 @@ func (a *App) finishRightDrag(sx, sy float64) {
 	case tile && gesture.RightClickIsSplitNav(rd.splitNav, rd.dragged):
 		a.dragging = nil
 		a.ghost = nil
-		if p := a.tree.FindPane(rd.tilePaneID); p != nil {
+		if p := a.tree.FindPane(rd.originPaneID); p != nil {
 			a.attemptDescentOrAscent(p, a.paneRect(p.ID), rd.startX, rd.startY, true)
 		}
 	case rd.kind == rightDragSwap:
@@ -449,7 +448,7 @@ func (a *App) commitTileResize(rd *rightDragState) {
 	if rd.tileNewX == n.X && rd.tileNewY == n.Y && rd.tileNewW == n.W && rd.tileNewH == n.H {
 		return
 	}
-	p := a.tree.FindPane(rd.tilePaneID)
+	p := a.tree.FindPane(rd.originPaneID)
 	if p == nil {
 		return
 	}

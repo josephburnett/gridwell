@@ -401,7 +401,7 @@ func (a *App) canvasGesture() pane.CanvasGesture {
 		case rightDragTileCenter:
 			// The copy drag it becomes is a.dragging; until the ghost, it has
 			// grabbed a handle in one pane.
-			g.DragPane = rd.tilePaneID
+			g.DragPane = rd.originPaneID
 		}
 	}
 	return g
