@@ -140,6 +140,7 @@ func (a *App) finishRelease(r gesture.Recovery, sx, sy float64) bool {
 	if r == gesture.FinishNothing {
 		return false
 	}
+	sx, sy = a.held(sx, sy)
 	a.moveTo(sx, sy)
 	switch r {
 	case gesture.FinishLeftResize:
@@ -575,8 +576,10 @@ func (a *App) onMouseMove(this js.Value, args []js.Value) any {
 	return nil
 }
 
-// moveTo moves every armed gesture, and the menu's hover, to (sx, sy).
+// moveTo moves every armed gesture, and the menu's hover, to (sx, sy), as
+// the armed drag reads it (gesture.Held).
 func (a *App) moveTo(sx, sy float64) {
+	sx, sy = a.held(sx, sy)
 	if a.leftResize != nil {
 		a.onLeftResizeMove(sx, sy)
 		return
@@ -700,6 +703,33 @@ func (a *App) onMouseUp(this js.Value, args []js.Value) any {
 	a.emit(traceevent.Release(a.paneIDAt(sx, sy), args[0].Get("button").Int()))
 	a.finishRelease(gesture.Release(args[0].Get("button").Int(), a.armed()), sx, sy)
 	return nil
+}
+
+// heldDrag is the armed drag and the panes it was pressed in.
+func (a *App) heldDrag() (gesture.Drag, []string) {
+	switch rd, d := a.rightDrag, a.dragging; {
+	case a.leftResize != nil:
+		return gesture.DragDivider, nil
+	case a.band != nil:
+		return gesture.DragBand, []string{a.band.paneID}
+	case a.stripScroll != nil:
+		return gesture.DragStrip, nil
+	case rd != nil:
+		return [...]gesture.Drag{rightDragSwap: gesture.DragSwap, rightDragSplit: gesture.DragSplit,
+			rightDragTileCenter: gesture.DragCarry, rightDragCarry: gesture.DragCarry,
+			rightDragTileResize: gesture.DragTileResize}[rd.kind], []string{rd.originPaneID, rd.acrossPaneID}
+	case d != nil && d.pans():
+		return gesture.DragPan, nil
+	case d != nil:
+		return gesture.DragMove, nil
+	}
+	return gesture.DragNone, nil
+}
+
+// held is (sx, sy) as the armed drag reads it.
+func (a *App) held(sx, sy float64) (float64, float64) {
+	d, ids := a.heldDrag()
+	return gesture.Held(d, a.layoutPanes(), ids, sx, sy)
 }
 
 // paneRect is the pane's laid-out rect, empty for one not laid out.

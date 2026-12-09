@@ -47,8 +47,10 @@ type rightDragState struct {
 	// main follows the view until setRightDrag tells it the drag is gone.
 	forward int
 
-	// originPaneID is the pane pressed in.
+	// originPaneID is the pane pressed in, and acrossPaneID the pane across
+	// the border a split grabbed: the two it may split (gesture.Held).
 	originPaneID string
+	acrossPaneID string
 
 	// Split-only. The axis is fixed by the grabbed border; the side and the host
 	// pane follow the drag, so the direction can flip until release.
@@ -128,9 +130,13 @@ func (a *App) onRightDown(p *pane.Pane, r pane.Rect, sx, sy float64, intent drag
 			originPaneID: p.ID,
 		}).at(sx, sy))
 	case gesture.Split:
+		side := in.Region.Side()
+		across, _ := pane.Across(a.layoutPanes(), r, side, sx, sy)
 		a.setRightDrag((&rightDragState{
-			kind:      rightDragSplit,
-			splitAxis: in.Region.Side().Direction(),
+			kind:         rightDragSplit,
+			splitAxis:    side.Direction(),
+			originPaneID: p.ID,
+			acrossPaneID: across,
 		}).at(sx, sy))
 	}
 }
@@ -628,7 +634,8 @@ func (a *App) commitSwap(rd *rightDragState, sx, sy float64) {
 }
 
 // commitSplit opens the new pane on whichever side of the border the cursor
-// traveled to, in the pane it is in at release. A sub-threshold drag or a
+// traveled to, in the pane it is in at release, which gesture.Held keeps to
+// the two the border lies between. A sub-threshold drag or a
 // position that would leave a child under pane.MinPanePx cancels silently.
 func (a *App) commitSplit(rd *rightDragState, sx, sy float64) {
 	side, active := gesture.SplitSideFromDrag(rd.splitAxis, rd.startX, rd.startY, sx, sy)

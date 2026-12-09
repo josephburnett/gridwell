@@ -316,7 +316,7 @@ func (a *App) installWebviewListeners() {
 		}},
 		// The rest of that drag, which the view keeps; a canvas duplicate is harmless.
 		{"onRightMoveForward", func(ev js.Value) {
-			a.onRightMove(ev.Get("x").Float(), ev.Get("y").Float())
+			a.moveTo(ev.Get("x").Float(), ev.Get("y").Float())
 		}},
 		{"onRightUpForward", func(ev js.Value) {
 			a.finishRelease(gesture.FinishRightDrag, ev.Get("x").Float(), ev.Get("y").Float())

@@ -24,6 +24,33 @@ func (r Rect) Contains(x, y float64) bool {
 	return x >= r.X && y >= r.Y && x < r.X+r.W && y < r.Y+r.H
 }
 
+// Clamp is the point of r nearest (x, y), inside it as Contains reads it.
+func (r Rect) Clamp(x, y float64) (float64, float64) {
+	return min(max(x, r.X), math.Nextafter(r.X+r.W, math.Inf(-1))),
+		min(max(y, r.Y), math.Nextafter(r.Y+r.H, math.Inf(-1)))
+}
+
+// Across is the pane past r's side edge, level with (sx, sy) along it.
+func Across(rects map[string]Rect, r Rect, side Side, sx, sy float64) (string, bool) {
+	x, y := r.Clamp(sx, sy)
+	switch side {
+	case SideTop:
+		y = r.Y - 0.5
+	case SideBottom:
+		y = r.Y + r.H
+	case SideLeft:
+		x = r.X - 0.5
+	case SideRight:
+		x = r.X + r.W
+	}
+	for id, o := range rects {
+		if o.Contains(x, y) {
+			return id, true
+		}
+	}
+	return "", false
+}
+
 // Layout assigns each leaf pane a screen rectangle, keyed by pane id.
 func Layout(t *Tree, root Rect) map[string]Rect {
 	out := map[string]Rect{}
@@ -59,8 +86,7 @@ func GutterPane(rects map[string]Rect, root, area Rect, sx, sy float64) (string,
 	if !area.Contains(sx, sy) || root.Contains(sx, sy) || root.W <= 0 || root.H <= 0 {
 		return "", false
 	}
-	cx := min(max(sx, root.X), math.Nextafter(root.X+root.W, math.Inf(-1)))
-	cy := min(max(sy, root.Y), math.Nextafter(root.Y+root.H, math.Inf(-1)))
+	cx, cy := root.Clamp(sx, sy)
 	for id, r := range rects {
 		if r.Contains(cx, cy) {
 			return id, true

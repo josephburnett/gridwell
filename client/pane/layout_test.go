@@ -596,3 +596,41 @@ func TestGutterPaneOutlineBelongsToBorderingPane(t *testing.T) {
 		t.Errorf("bottom outline press region = %v, want a bottom-edge band", reg)
 	}
 }
+
+// Across finds the pane on the far side of an edge at the press's place along
+// it, through a layout's shared edges, and none at the window's edge.
+func TestAcross(t *testing.T) {
+	tr := NewTree()
+	if _, err := tr.SplitOnSideAt(SideRight, 0.5); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tr.SplitOnSideAt(SideBottom, 0.5); err != nil {
+		t.Fatal(err)
+	}
+	rects := Layout(tr, Rect{W: 900, H: 600})
+	ids := map[[2]float64]string{}
+	for id, r := range rects {
+		ids[[2]float64{r.X, r.Y}] = id
+	}
+	left, topRight, bottomRight := ids[[2]float64{0, 0}], ids[[2]float64{450, 0}], ids[[2]float64{450, 300}]
+	cases := []struct {
+		from   string
+		side   Side
+		sx, sy float64
+		want   string
+	}{
+		{left, SideRight, 445, 100, topRight},
+		{left, SideRight, 445, 500, bottomRight},
+		{topRight, SideLeft, 455, 100, left},
+		{topRight, SideBottom, 600, 295, bottomRight},
+		{bottomRight, SideTop, 600, 305, topRight},
+		{left, SideBottom, 100, 595, ""},
+		{left, SideLeft, 5, 100, ""},
+	}
+	for _, c := range cases {
+		got, ok := Across(rects, rects[c.from], c.side, c.sx, c.sy)
+		if got != c.want || ok != (c.want != "") {
+			t.Errorf("Across(%s, side %d, %v, %v) = %q, %v; want %q", c.from, c.side, c.sx, c.sy, got, ok, c.want)
+		}
+	}
+}

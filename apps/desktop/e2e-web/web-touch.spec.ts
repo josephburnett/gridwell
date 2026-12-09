@@ -73,6 +73,29 @@ test('touch: long-press-drag from the right edge splits the pane', async ({ gw, 
   expect((await gw.panes()).length, 'long-press-drag split the pane').toBe(before + 1);
 });
 
+// A finger's tile resize is held in the pane it was pressed in, as a mouse's
+// is (gesture.Held, e2e/held-drags.spec.ts): dragged over another pane, the
+// tile stops at its own pane's edge.
+test('touch: a long-press resize dragged over another pane stops at its own pane edge', async ({ gw, window }) => {
+  await gw.enterSource('home');
+  const f = await gw.focused();
+  const [cx, cy] = [Math.round(f.cx) - 3, Math.round(f.cy)];
+  await gw.openMenu();
+  await gw.dragCreate('markdown', cx, cy);
+  await gw.splitFocusedPaneVertical();
+  const [left, right] = (await gw.panes()).slice().sort((p, q) => p.x - q.x);
+  const center = await gw.cellCenter(left.id, cx, cy);
+  const next = await gw.cellCenter(left.id, cx + 1, cy + 1);
+  // Outside the tile's center third, so the hold resizes.
+  const corner = { x: center.x + 0.35 * (next.x - center.x), y: center.y + 0.35 * (next.y - center.y) };
+  await longPressDrag(window, corner, { x: right.x + right.w * 0.8, y: corner.y });
+  await gw.waitIdle();
+  const t = tileAt(await gw.getGrid(f.gridID), 'text', cx, cy)!;
+  const edge = cx + (left.x + left.w - center.x) / (next.x - center.x) + 0.5;
+  expect(Number(t.w ?? 1), 'the tile grew').toBeGreaterThan(1);
+  expect(Number(t.x ?? 0) + Number(t.w ?? 1), 'the tile ends at its pane edge').toBeLessThanOrEqual(Math.round(edge));
+});
+
 test('touch: tapping the previous crumb ascends a text descent (#222)', async ({ gw, window }) => {
   // The ascent gesture is the crumb click, and on touch that is a plain tap on
   // the second-to-last chain crumb. The canvas translation routes it as the left
