@@ -655,8 +655,10 @@ keyboard's owner true in the OS (`applyKeyboard`, never while the window is
 not focused), and the focus guard (`focusguard.ts`) gives it back when another
 webContents takes OS focus with no press behind it. A view swallows the renderer's own mouse events, so the
 presses that must move pane focus are relayed back: main hears every press,
-of any button and from every frame, on the view's own input events and sends
-it with its pane and point (`EV.press`). Each lands in `focusToPane`, so a
+of any button, on the view's own input events, which see the main frame's
+widget, and the preload tells the press of a frame with a widget of its own, a
+cross-site iframe or the PDF viewer (`VIEW.press`, `viewutil.framePress`);
+main sends each with its pane and point (`EV.press`). Each lands in `focusToPane`, so a
 press over a page moves focus like every other press. A right-drag that starts over the view is the pane
 gesture it would be on the canvas, and a right-click without a drag is the
 page's own `contextmenu` (`urlview-preload.ts`). The view keeps that drag's

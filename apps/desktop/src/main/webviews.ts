@@ -23,6 +23,7 @@ import {
   webUrl,
   toContentPoint,
   viewPress,
+  framePress,
 } from './viewutil';
 import { urlContextMenuTemplate } from './contextmenu';
 import type { ViewFacts } from './mainstats';
@@ -367,6 +368,20 @@ export class WebviewRegistry {
       e.view.setBounds(rounded);
     }
     this.applyMinWidthZoom(e);
+  }
+
+  // heardInFrame lands a press the preload of a frame of sender's page heard,
+  // counted as input-event counts one, when input-event missed it; see
+  // viewutil.framePress.
+  heardInFrame(sender: WebContents, processes: number[], a: unknown): void {
+    for (const e of this.entries.values()) {
+      if (e.view.webContents !== sender) continue;
+      const press = framePress(this.win, e.paneId, processes, a);
+      if (!press) return;
+      e.presses++;
+      this.cb.onPress?.(press);
+      return;
+    }
   }
 
   // One step of a single-finger drag becomes a mouseWheel, because Chromium

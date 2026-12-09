@@ -24,6 +24,7 @@ import {
   RIGHT_DRAG_TIME_MS,
   toContentPoint,
   screenPointOf,
+  framePress,
   sanitizeUserAgent,
   shouldSurfaceFailLoad,
   failLoadMessage,
@@ -411,5 +412,18 @@ test('screenPointOf takes a page\'s point only as two finite numbers', () => {
   assert.deepEqual(screenPointOf({ sx: 3, sy: -4 }), { sx: 3, sy: -4 });
   for (const bad of [undefined, null, {}, { sx: 1 }, { sx: '1', sy: 2 }, { sx: NaN, sy: 0 }, { sx: 0, sy: Infinity }]) {
     assert.equal(screenPointOf(bad), undefined, JSON.stringify(bad));
+  }
+});
+
+test('framePress takes a press from a frame with its own widget, only as a press', () => {
+  const win = { getContentBounds: () => ({ x: 100, y: 50 }) };
+  const own = [9, 4];
+  assert.deepEqual(framePress(win, 'p1', own, { button: 2, sx: 130, sy: 80 }), { paneId: 'p1', button: 2, x: 30, y: 30 });
+  assert.deepEqual(framePress(win, 'p1', [4, 9, 4], { button: 0 }), { paneId: 'p1', button: 0 }, 'a touch carries no point');
+  for (const main of [[], [4], [4, 4, 4]]) {
+    assert.equal(framePress(win, 'p1', main, { button: 0, sx: 1, sy: 1 }), null, `input-event heard ${JSON.stringify(main)}`);
+  }
+  for (const bad of [undefined, null, {}, { button: 3, sx: 1, sy: 1 }, { button: '0', sx: 1, sy: 1 }, { button: 1 }, { button: 0, sx: 1 }, { button: 0, sx: NaN, sy: 0 }]) {
+    assert.equal(framePress(win, 'p1', own, bad), null, JSON.stringify(bad));
   }
 });

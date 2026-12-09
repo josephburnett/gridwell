@@ -92,6 +92,11 @@ export function registerWebviewIpc(
     },
     trace,
   });
+  on(VIEW.press, ({ sender: view, senderFrame }, a: unknown): void => {
+    const processes: number[] = [];
+    for (let f = senderFrame; f; f = f.parent) processes.push(f.processId);
+    registry.heardInFrame(view, processes, a);
+  });
   on(VIEW.rightdown, ({ sender: view }, at: unknown): void => {
     drags.start(view, registry.paneOf(view) ?? '', screenPointOf(at));
   });

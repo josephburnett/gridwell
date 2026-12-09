@@ -78,6 +78,7 @@ test('the right-drag time threshold agrees between viewutil and the preload', ()
 test('the preload sends on the same VIEW channels ipc.ts declares', () => {
   const preload = 'apps/desktop/src/preload/urlview-preload.ts';
   const copies: Record<keyof typeof VIEW, string> = {
+    press: literalText(preload, /VIEW_PRESS\s*=\s*'([^']+)'/),
     rightdown: literalText(preload, /VIEW_RIGHTDOWN\s*=\s*'([^']+)'/),
     touchscroll: literalText(preload, /VIEW_TOUCHSCROLL\s*=\s*'([^']+)'/),
   };

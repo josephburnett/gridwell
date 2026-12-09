@@ -513,6 +513,26 @@ test('every press over a live view names the pane it serves now and the canvas p
   ]);
 });
 
+// input-event hears the main frame's widget alone; a frame in another process
+// than its parent tells its own presses, which count as the user's for the
+// focus guard.
+test('a press a frame with its own widget tells lands on the pane and is a press', async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/9', SLACK, BOUNDS);
+  const wc = r.views[0].webContents!;
+  r.reg.heardInFrame(wc as unknown as WebContents, [7, 7], { button: 0, sx: 110, sy: 60 });
+  assert.deepEqual(r.presses, [], 'a frame in the main widget was heard by input-event');
+  r.reg.heardInFrame({} as WebContents, [8, 7], { button: 0, sx: 110, sy: 60 });
+  assert.deepEqual(r.presses, [], 'no live view sent it');
+  r.reg.heardInFrame(wc as unknown as WebContents, [8, 7], { button: 1, sx: 120, sy: 70 });
+  assert.deepEqual(r.presses, [{ paneId: 'p1', button: 1, x: 20, y: 20 }]);
+  wc.focused = true;
+  wc.emit('focus');
+  r.reg.heardInFrame(wc as unknown as WebContents, [8, 7], { button: 0, sx: 110, sy: 60 });
+  await settle2();
+  assert.deepEqual(applied(r).filter((a) => a.cause.startsWith('steal')), [], "the frame's press makes the grab the user's");
+});
+
 // A key event as before-input-event hands it, with the prevented flag a
 // relay sets.
 function keyDown(wc: FakeWC, key: string): boolean {

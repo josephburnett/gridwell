@@ -243,6 +243,27 @@ export function viewPress(
   return { paneId, button, ...toContentPoint(win, { sx: ie.globalX ?? 0, sy: ie.globalY ?? 0 }) };
 }
 
+// framePress is a press a frame's preload heard (VIEW.press) as a press on
+// paneId, or null when it is not one or input-event heard it already. The
+// view's input-event hears only the main frame's widget: a frame in another
+// process than its parent, a cross-site iframe or the PDF viewer, has a widget
+// of its own. processes is the render process of each frame from the sender up
+// to the main frame. Any page can send, so only a button and a finite point make a press.
+export function framePress(
+  win: { getContentBounds(): { x: number; y: number } },
+  paneId: string,
+  processes: number[],
+  a: unknown,
+): ViewPress | null {
+  if (processes.every((p) => p === processes[0])) return null;
+  const p = a as { button?: unknown; sx?: unknown; sy?: unknown } | null | undefined;
+  const button = p?.button;
+  if (button !== 0 && button !== 1 && button !== 2) return null;
+  const at = screenPointOf(p);
+  if (!at) return p?.sx === undefined && p?.sy === undefined && button === 0 ? { paneId, button } : null;
+  return { paneId, button, ...toContentPoint(win, at) };
+}
+
 // classifyRightPress returns true for a drag. urlview-preload.ts inlines the
 // same logic because it cannot import.
 export function classifyRightPress(

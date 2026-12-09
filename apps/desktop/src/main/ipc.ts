@@ -34,9 +34,10 @@ export const CH = {
 } as const;
 
 // Live url view's preload → main (send, fire-and-forget), from every frame of
-// the page. Main hears every press itself (EV.press); the preload says what
-// only the page's own events tell.
+// the page. Main hears a press itself (EV.press) in every frame of the main
+// frame's widget; the preload says what only the page's own events tell.
 export const VIEW = {
+  press: 'gw:view-press',           // { button, sx?, sy? }: a press in a frame with a widget of its own, which main's input-event does not hear; no point for a touch
   rightdown: 'gw:view-rightdown',   // ScreenPoint: the right press main sent as EV.press became a drag at this move
   touchscroll: 'gw:view-touchscroll', // ViewTouchScroll — single-finger drag over live content
 } as const;

@@ -1,5 +1,6 @@
 // Injected into every frame of every live url WebContentsView, where it tells
-// a right-click from a right-drag. Main hears every press itself; nothing is
+// a right-click from a right-drag and a subframe's press. Main hears every
+// press in the main frame's widget itself; nothing is
 // suppressed on right-down: once the cursor passes the drag threshold with the
 // button still held, the drag is forwarded and the page sees no contextmenu; a
 // release short of that hands the page its contextmenu. Middle is always
@@ -12,6 +13,7 @@
 import { ipcRenderer } from 'electron';
 
 // Keep in sync with VIEW in ../main/ipc.ts.
+const VIEW_PRESS = 'gw:view-press';
 const VIEW_RIGHTDOWN = 'gw:view-rightdown';
 const VIEW_TOUCHSCROLL = 'gw:view-touchscroll';
 // Keep in sync with ../main/viewutil.ts, which owns what each one is for.
@@ -41,6 +43,12 @@ let handingOver = false;
 window.addEventListener(
   'pointerdown',
   (e: PointerEvent) => {
+    // Main's input-event hears no press in a frame with a widget of its own,
+    // so every subframe tells its presses and main keeps those
+    // (viewutil.framePress). A page can dispatch a pointerdown of its own.
+    if (e.isTrusted && window !== window.top) {
+      ipcRenderer.send(VIEW_PRESS, e.pointerType === 'mouse' ? { button: e.button, sx: e.screenX, sy: e.screenY } : { button: 0 });
+    }
     if (e.pointerType !== 'mouse') return;
     if (e.button === 2) {
       // Not suppressed: a plain right-click must reach the page.
