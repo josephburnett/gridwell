@@ -21,6 +21,7 @@ var ratchetCounts = map[string]func(t *testing.T, root string) int{
 	"lines":       productionLines,
 	"debt":        debtCount,
 	"stream-axis": streamAxisReads,
+	"view-press":  viewPressBypasses,
 }
 
 func length(offenders func(*testing.T, string) []string) func(*testing.T, string) int {

@@ -1040,3 +1040,20 @@ func TestOneE2EStruct(t *testing.T) {
 		t.Errorf("e2e-only state kept outside App.e2e; move it into the e2e struct in client/wasm/testhook.go:\n  %s", strings.Join(got, "\n  "))
 	}
 }
+
+// sendInputPress is a press a spec sends into a webContents itself.
+var sendInputPress = regexp.MustCompile(`sendInputEvent\(\{\s*type:\s*'(mouseDown|touchStart)'`)
+
+// viewPressBypasses is the presses the e2e specs send into a live view's
+// webContents, which land in its main frame's widget whatever lies under the
+// point, where the X pointer (apps/desktop/e2e/xpointer.ts) is routed by the
+// OS to the widget a user's press reaches.
+func viewPressBypasses(t *testing.T, root string) int {
+	n := 0
+	walkRepo(t, root, func(rel, _ string, data []byte) {
+		if strings.HasPrefix(filepath.ToSlash(rel), "apps/desktop/e2e/") {
+			n += len(sendInputPress.FindAll(data, -1))
+		}
+	})
+	return n
+}
