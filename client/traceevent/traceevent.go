@@ -491,6 +491,17 @@ func Press(paneID string, button int, mods Mods, forwarded bool) Event {
 // via is the kv a gesture record carries when a live view relayed it.
 func via(relayed bool) string { return map[bool]string{true: "live view"}[relayed] }
 
+// PressDropped is a press that did nothing: held names the gestures armed
+// then (gesture.Armed.Held), which own the pointer until their own release,
+// or it is empty when the pane the press named is gone.
+func PressDropped(paneID string, button int, held string) Event {
+	why := "no pane"
+	if held != "" {
+		why = "armed"
+	}
+	return Event{Src: "gesture", Kind: "press-dropped", Msg: buttonName(button), KV: kv("pane", paneID, "why", why, "held", held)}
+}
+
 // Release is a mouse button coming up. What it became is the drop record's.
 func Release(paneID string, button int) Event {
 	return Event{Src: "gesture", Kind: "release", Msg: buttonName(button), KV: kv("pane", paneID)}
