@@ -51,6 +51,16 @@ export class XPointer {
     await this.ask(`up ${button}`);
   }
 
+  // wheel turns the wheel n notches at the pointer, down when positive.
+  async wheel(n: number): Promise<void> {
+    await this.ask(`wheel ${n}`);
+  }
+
+  // ctrl holds Control, or lets it go, as a trackpad pinch's wheel carries it.
+  async ctrl(down: boolean): Promise<void> {
+    await this.ask(`ctrl ${down ? 'down' : 'up'}`);
+  }
+
   // pixel is the screen at canvas (x, y), what the user sees there.
   async pixel(x: number, y: number): Promise<number[]> {
     const s = await this.ask(`pixel ${Math.round(this.origin.x + x)} ${Math.round(this.origin.y + y)}`);

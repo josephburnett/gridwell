@@ -6,6 +6,8 @@ only libX11 and libXtst, which Electron itself links.
 
   move X Y        warp the pointer to screen (X, Y)
   down B / up B   press or release button B (1 left, 2 middle, 3 right)
+  wheel N         N wheel notches at the pointer, down when positive
+  ctrl down / up  hold or let go of Control, as a pinch's wheel carries it
   pixel X Y       the screen's pixel at (X, Y) as "R G B", as the server
                   holds it, which is what the user sees
 """
@@ -29,6 +31,10 @@ x11.XGetPixel.restype = ctypes.c_ulong
 x11.XGetPixel.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
 xtst.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
 xtst.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+xtst.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+x11.XKeysymToKeycode.restype = ctypes.c_ubyte
+x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+CONTROL_L = 0xFFE3
 
 dpy = x11.XOpenDisplay(None)
 if not dpy:
@@ -47,6 +53,14 @@ for line in sys.stdin:
         xtst.XTestFakeMotionEvent(dpy, -1, int(f[1]), int(f[2]), 0)
     elif f[0] in ("down", "up"):
         xtst.XTestFakeButtonEvent(dpy, int(f[1]), 1 if f[0] == "down" else 0, 0)
+    elif f[0] == "wheel":
+        n = int(f[1])
+        for _ in range(abs(n)):
+            b = 5 if n > 0 else 4
+            xtst.XTestFakeButtonEvent(dpy, b, 1, 0)
+            xtst.XTestFakeButtonEvent(dpy, b, 0, 0)
+    elif f[0] == "ctrl":
+        xtst.XTestFakeKeyEvent(dpy, x11.XKeysymToKeycode(dpy, CONTROL_L), 1 if f[1] == "down" else 0, 0)
     elif f[0] == "pixel":
         img = x11.XGetImage(dpy, root, int(f[1]), int(f[2]), 1, 1, ALL_PLANES, Z_PIXMAP)
         p = x11.XGetPixel(img, 0, 0) if img else 0
