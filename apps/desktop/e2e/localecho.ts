@@ -122,9 +122,11 @@ export async function slowLink(window: Page, gw: GridwellDriver): Promise<void> 
   await hook(window, 'holdShellOutput');
   await window.keyboard.type('y');
   await expect.poll(async () => (await echoOf(window)).drawn).toBe('y');
-  expect(await shellText(window), 'the guess is not in the terminal').not.toContain('xy');
+  // The typed line is the terminal's last; the attach marker above it is
+  // random and can spell xy itself.
+  expect(await shellText(window), 'the guess is not in the terminal').not.toMatch(/xy\s*$/);
   await hook(window, 'releaseShellOutput');
-  await expect.poll(() => shellText(window)).toContain('xy');
+  await expect.poll(() => shellText(window)).toMatch(/xy\s*$/);
   await expect.poll(async () => (await echoOf(window)).drawn).toBe('');
 
   // The capture is the canvas alone: three guessed cells read as blank as
