@@ -384,10 +384,16 @@ export const test = base.extend<Fixtures>({
     await use(win);
   },
 
-  gw: async ({ window, home }, use) => {
+  gw: async ({ electronApp, window, home }, use) => {
     const origin = new URL(window.url()).origin;
     setOracleAuth(origin, await loginToken(origin, homePassword(home)));
-    await use(new GridwellDriver(window, origin));
+    const gw = new GridwellDriver(window, origin);
+    // GRIDWELL_E2E_WINDOW=WxH runs the suite at another runner's window,
+    // which window.ts sizes to its display's work area (macos-latest's is
+    // 1024 wide).
+    const size = /^(\d+)x(\d+)$/.exec(process.env.GRIDWELL_E2E_WINDOW ?? '');
+    if (size) await gw.resizeWindow(electronApp, Number(size[1]), Number(size[2]));
+    await use(gw);
   },
 });
 

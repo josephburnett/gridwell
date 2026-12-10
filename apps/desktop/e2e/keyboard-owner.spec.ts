@@ -202,7 +202,10 @@ test('entering a workspace tile from a live page parks its keyboard, and leaving
   const marker = 'gwkbwsenter';
   await gw.enterSource('home');
   const f = await gw.focused();
-  const wx = Math.round(f.cx) + 3;
+  // Beside the url tile: the split's pane lands on the grid with the url
+  // tile in its middle, and a cell further out falls off a narrow window's
+  // half (macos-latest's is 1024 wide).
+  const wx = Math.round(f.cx) + 1;
   const wy = Math.round(f.cy);
   await gw.openMenu();
   await gw.dragCreate('workspace', wx, wy);
