@@ -160,3 +160,12 @@ func TestReleaseEndsAStripScroll(t *testing.T) {
 		t.Errorf("Release(right) = %v, want FinishNothing", got)
 	}
 }
+
+func TestArmedHeldNamesEachArm(t *testing.T) {
+	if got := (Armed{}).Held(); got != "" {
+		t.Errorf("nothing armed reads %q", got)
+	}
+	if got := (Armed{LeftResize: true, RightDrag: true, Drag: true, DragCreates: true, Band: true, StripScroll: true}).Held(); got != "left-resize+right-drag+drag+band+strip-scroll" {
+		t.Errorf("every arm reads %q", got)
+	}
+}

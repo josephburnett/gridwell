@@ -2,7 +2,8 @@ import * as path from 'node:path';
 import { spawn, ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { ElectronApplication } from '@playwright/test';
 
-// XPointer is the X server's own pointer (xpointer.py), in canvas pixels: the
+// XPointer is the OS's own pointer, in canvas pixels: the X server's
+// (xpointer.py), or on macOS the window server's (macpointer.py). It is the
 // input a user's mouse makes, which reaches a live url view's native widget
 // where Playwright's synthetic input reaches only the root page.
 export class XPointer {
@@ -11,7 +12,8 @@ export class XPointer {
   private waiting: ((line: string) => void)[] = [];
 
   private constructor(private readonly origin: { x: number; y: number }) {
-    this.p = spawn('python3', [path.join(__dirname, 'xpointer.py')], { stdio: 'pipe' });
+    const driver = process.platform === 'darwin' ? 'macpointer.py' : 'xpointer.py';
+    this.p = spawn('python3', [path.join(__dirname, driver)], { stdio: 'pipe' });
     this.p.stdout.on('data', (d) => {
       this.buf += d;
       for (let i = this.buf.indexOf('\n'); i >= 0; i = this.buf.indexOf('\n')) {
@@ -52,6 +54,7 @@ export class XPointer {
   // pixel is the screen at canvas (x, y), what the user sees there.
   async pixel(x: number, y: number): Promise<number[]> {
     const s = await this.ask(`pixel ${Math.round(this.origin.x + x)} ${Math.round(this.origin.y + y)}`);
+    if (s === 'unsupported') throw new Error('this pointer reads no pixel (macpointer.py)');
     return s.split(' ').map(Number);
   }
 

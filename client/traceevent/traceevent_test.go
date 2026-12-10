@@ -563,3 +563,14 @@ func TestFlushFailedIsTheTracesOwn(t *testing.T) {
 		t.Errorf("flush failure is %+v", e)
 	}
 }
+
+// A dropped press says why, so a dump tells a gesture left armed from a pane
+// that went.
+func TestPressDroppedSaysWhy(t *testing.T) {
+	if e := PressDropped("p1", 0, "right-drag"); e.Kind != "press-dropped" || e.KV["why"] != "armed" || e.KV["held"] != "right-drag" {
+		t.Errorf("an armed drop reads %+v", e)
+	}
+	if e := PressDropped("p1", 0, ""); e.KV["why"] != "no pane" || e.KV["held"] != "" {
+		t.Errorf("a drop for a gone pane reads %+v", e)
+	}
+}

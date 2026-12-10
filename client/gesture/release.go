@@ -1,5 +1,7 @@
 package gesture
 
+import "strings"
+
 // MouseEvent.buttons bits. buttons names what is held; MouseEvent.button,
 // what changed.
 const (
@@ -42,6 +44,20 @@ type Armed struct {
 // InFlight reports whether any gesture is armed.
 func (a Armed) InFlight() bool {
 	return a.LeftResize || a.RightDrag || a.Drag || a.Band || a.StripScroll
+}
+
+// Held names the armed gestures, "+"-joined, for a dropped press's record.
+func (a Armed) Held() string {
+	var held []string
+	for _, g := range []struct {
+		on   bool
+		name string
+	}{{a.LeftResize, "left-resize"}, {a.RightDrag, "right-drag"}, {a.Drag, "drag"}, {a.Band, "band"}, {a.StripScroll, "strip-scroll"}} {
+		if g.on {
+			held = append(held, g.name)
+		}
+	}
+	return strings.Join(held, "+")
 }
 
 // PressAct is what a press does, of any button and from either device.

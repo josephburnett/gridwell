@@ -12,6 +12,7 @@ import { AUTH_COOKIE_NAME, AUTH_COOKIE_MAX_AGE_S } from './authconst';
 import { QuitFlush } from './quit';
 import { permissionDecided, viewOpenRequested } from './viewtrace';
 import { bootEvent, flushTrace, logLine, startTrace, stopTrace, trace, TRACE_PATH } from './trace';
+import { PLATFORM, quitsWithNoWindow } from './platform';
 
 // See userdata.ts. The e2e fixture also passes --user-data-dir as a Chromium
 // switch; this covers a launch that sets GRIDWELL_HOME without it.
@@ -154,9 +155,8 @@ if (process.env.GRIDWELL_E2E !== '1' && !app.requestSingleInstanceLock()) {
   app.whenReady().then(boot);
 }
 
-// On macOS the dock can reopen a window, so the process stays alive with none.
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (quitsWithNoWindow(PLATFORM)) app.quit();
 });
 
 // quit.ts owns the sequence and its watchdog; this is the Electron end of it.

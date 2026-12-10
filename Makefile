@@ -1,4 +1,4 @@
-.PHONY: build bin mac-bins wasm fmt-check proto-check check check-electron check-e2e check-far check-web check-connections serve clean launch vendor dist dist-mac dist-win stamp-version node-modules
+.PHONY: build bin mac-bins wasm fmt-check proto-check check check-electron check-e2e check-far check-mac check-web check-connections serve clean launch vendor dist dist-mac dist-win stamp-version node-modules
 
 # HOST_GOOS is what this machine builds for. The release builds run on native
 # runners, one per OS, so nothing here cross-compiles a distribution.
@@ -201,6 +201,14 @@ check-e2e: build node-modules
 # them twice, and CI runs both.
 check-far: build node-modules
 	cd $(DESKTOP) && npm run build && xvfb-run -a npm run test:e2e -- --grep @far $(PW_FLAGS)
+
+# check-mac runs the specs of a press over a live url view on macOS, with the
+# window server's own pointer (e2e/macpointer.py), where the OS routes a click
+# to the native view under it as it routes a user's. Every other gate runs on
+# Linux, and the views' input routing is the platform's.
+check-mac: build node-modules
+	cd $(DESKTOP) && npm run build && npm run test:e2e -- url-left-press-focus click-lands keyboard-owner $(PW_FLAGS)
+	$(FLAKY_REPORT) $(DESKTOP)/playwright-report/e2e.json
 
 # check-web drives the browser-mode client: `gridwell serve` and the system
 # Chromium, so the repo stays offline-buildable. It is the only gate that sees

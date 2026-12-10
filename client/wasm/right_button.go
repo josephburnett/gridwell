@@ -155,8 +155,10 @@ type viewPress struct {
 // a right press waits for the view to say it became a drag.
 func (a *App) onViewPress(vp viewPress, button int) {
 	a.emit(traceevent.Press(vp.paneID, button, traceevent.Mods{}, true))
-	act := gesture.Press(a.trans.Any(), a.armed())
+	armed := a.armed()
+	act := gesture.Press(a.trans.Any(), armed)
 	if act == gesture.PressNothing {
+		a.emit(traceevent.PressDropped(vp.paneID, button, armed.Held()))
 		return
 	}
 	a.endInput()
@@ -164,6 +166,7 @@ func (a *App) onViewPress(vp viewPress, button int) {
 	a.viewRight = nil
 	p := a.tree.FindPane(vp.paneID)
 	if p == nil {
+		a.emit(traceevent.PressDropped(vp.paneID, button, ""))
 		return
 	}
 	a.focusToPane(p)

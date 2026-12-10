@@ -433,7 +433,11 @@ func (a *App) onMouseDown(this js.Value, args []js.Value) any {
 	button, mods := ev.Get("button").Int(), modsOf(ev)
 	a.emit(traceevent.Press(a.paneIDAt(sx, sy), button, mods, false))
 	s := a.pressSite(sx, sy, button, mods)
-	s.in.Act = gesture.Press(a.trans.Any(), a.armed())
+	armed := a.armed()
+	s.in.Act = gesture.Press(a.trans.Any(), armed)
+	if s.in.Act == gesture.PressNothing {
+		a.emit(traceevent.PressDropped(a.paneIDAt(sx, sy), button, armed.Held()))
+	}
 	// A landing ghost parks every live surface, and its drop has already
 	// committed, so a press ends the landing rather than missing a surface.
 	if s.in.Act == gesture.PressStarts {

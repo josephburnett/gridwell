@@ -4,6 +4,7 @@ import { rendererLogLine, rootNavAllowed } from './viewutil';
 import { logLine, trace } from './trace';
 import { rendererCrashed, rendererTail, reportCrash } from './crashlog';
 import { windowFocused, windowGone, windowLoadFailed, windowNavRefused, windowResponsive, windowState, windowStateRecorder } from './viewtrace';
+import { PLATFORM } from './platform';
 
 // A read of a destroyed window throws uncaught, which hangs main behind an
 // error dialog.
@@ -23,7 +24,7 @@ function traceState(win: BrowserWindow, cause: string): void {
       bounds,
       workArea: display.workAreaSize,
       scaleFactor: display.scaleFactor,
-      platform: process.platform,
+      platform: PLATFORM,
       electron: process.versions.electron,
       minSize: [minW, minH],
       maxSize: [maxW, maxH],

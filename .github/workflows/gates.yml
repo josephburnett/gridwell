@@ -42,6 +42,38 @@ jobs:
         run: echo "GRIDWELL_WEB_CHROMIUM=$(cd apps/desktop && node -e "console.log(require('playwright-core').chromium.executablePath())")" >> "$GITHUB_ENV"
       - name: web gate
         run: make check-web PW_FLAGS=--retries=1
+  # The one gate on macOS: a press over a live url view, routed by the window
+  # server. Posting the pointer's events needs the Accessibility grant, which
+  # the runner image gives the runner's shell (configure-tccdb-macos.sh).
+  macos-press:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: system deps
+        run: brew list tmux >/dev/null 2>&1 || brew install tmux
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: node modules
+        run: |
+          cd apps/desktop && npm ci
+          node node_modules/electron/install.js
+      - name: press gate
+        run: make check-mac PW_FLAGS=--retries=1
+        env:
+          GRIDWELL_E2E_VERBOSE: "1"
+      - name: upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-press-results
+          path: apps/desktop/test-results/
+          retention-days: 7
   electron-e2e:
     runs-on: ubuntu-latest
     env:
