@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
+import { PLATFORM, sidecarName } from './platform';
 
 // Where the sidecar binary and the static-dir override live: env first, then
 // process.resourcesPath, then the dev tree, whose app path is apps/desktop.
@@ -13,9 +14,8 @@ export function sidecarBinary(): string {
   const env = process.env.GRIDWELL_SIDECAR;
   if (env && fs.existsSync(env)) return env;
 
-  // Windows names a built binary gridwell.exe; see exeSuffixFor in
-  // internal/cli/serve.go. GRIDWELL_SIDECAR is a full path, so no suffix.
-  const name = process.platform === 'win32' ? 'gridwell.exe' : 'gridwell';
+  // GRIDWELL_SIDECAR is a full path, so no suffix.
+  const name = sidecarName(PLATFORM);
   const packaged = path.join(process.resourcesPath ?? '', name);
   if (fs.existsSync(packaged)) return packaged;
 
