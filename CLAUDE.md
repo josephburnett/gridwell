@@ -1244,6 +1244,7 @@ and that is where the worst bugs live.
 | `make check-e2e` | the full app as a black box | any `apps/desktop` change, anything under `client/wasm` or `web/`, the native layer, cross-seam behavior |
 | `make check-web` | the browser-mode client: caps, touch, shells, and every control in `test/boundary/controls.txt` pressed by a finger and a mouse | `client/caps`, `client/touchgest`, `client/wasm/touch.go`, any control the page takes a press on, the browser-serving path and its shell API |
 | `make check-connections` | the real binaries through a real ssh tunnel | the files and the dialer, the export, id routing; a dependency or toolchain bump — grpc, x/net, or the go line is every seam at once, so run it locally before pushing, plus the native gates for a desktop (npm) dependency |
+| `make check-mac` | the url press specs on macOS, pressed by the window server's own pointer; CI's `macos-press` job | `webviews.ts`, the preloads, `forwardeddrag.ts`, a press or a focus over a live view; it runs only on a Mac or in CI |
 | `make check-far` | a session of ordinary use on a far node's grids, over a direct hop and one delayed 100 ms each way: every gesture timed to its first paint, the session's own dump audited | anything a gesture draws, any read's order, anything that crosses a connection; CI runs it on every push |
 
 Reading a trace by hand is not a gate (Joe, 2026-11-22: "Yeah, saying a
