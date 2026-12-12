@@ -29,7 +29,7 @@ export class MouseButtons {
   private buf = '';
   private readonly waiting: ((b: number | undefined) => void)[] = [];
 
-  constructor(private readonly start: () => ButtonsProcess = () => spawn('osascript', ['-l', 'JavaScript', '-e', JXA])) {}
+  constructor(private readonly start: () => ButtonsProcess = () => spawn('/usr/bin/osascript', ['-l', 'JavaScript', '-e', JXA])) {}
 
   read(): Promise<number | undefined> {
     if (this.dead) return Promise.resolve(undefined);
