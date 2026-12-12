@@ -207,7 +207,7 @@ check-far: build node-modules
 # to the native view under it as it routes a user's. Every other gate runs on
 # Linux, and the views' input routing is the platform's.
 check-mac: build node-modules
-	cd $(DESKTOP) && npm run build && npm run test:e2e -- url-press-after -g 'released over another view|after its release|held right-drag' $(PW_FLAGS)
+	cd $(DESKTOP) && npm run build && npm run test:e2e -- url-left-press-focus url-press-after click-lands keyboard-owner $(PW_FLAGS)
 	$(FLAKY_REPORT) $(DESKTOP)/playwright-report/e2e.json
 
 # check-web drives the browser-mode client: `gridwell serve` and the system

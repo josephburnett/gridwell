@@ -165,7 +165,6 @@ export class WebviewRegistry {
     this.newView = newView;
     this.trace = emit;
     root.on('input-event', (_event, input) => {
-      { const ii = input as any; if (ii.type.startsWith('mouse') && ii.type !== 'mouseWheel') ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} root ${ii.type} ${ii.button} ${ii.x},${ii.y} mods=${JSON.stringify(ii.modifiers)}`); }
       if (isPressInput(input.type)) this.rootGuard.presses++;
     });
     root.on('focus', () => this.guard(this.rootGuard, () => root, 'focus-event', this.rootGuard.presses, false));
@@ -183,7 +182,6 @@ export class WebviewRegistry {
   // setGesture stores whether a gesture is in flight: while one is, every
   // view's pointer is the renderer's, since its release can be heard there.
   setGesture(inFlight: boolean): void {
-    ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} setGesture ${inFlight}`);
     this.inFlight = inFlight;
   }
 
@@ -455,7 +453,6 @@ export class WebviewRegistry {
   setHidden(paneId: string, hidden: boolean): void {
     const e = this.entries.get(paneId);
     if (!e || e.hidden === hidden) return;
-    ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} setHidden ${paneId} ${hidden}`);
     // Before the flip, because capture reads hidden before its first await.
     const asked = Date.now();
     if (hidden) void this.mirror(paneId).then(() => this.trace(viewParkFrame(paneId, e.tileId, Date.now() - asked)));
@@ -618,7 +615,6 @@ export class WebviewRegistry {
     e.view.webContents.on('input-event', (_event, input) => {
       if (isPressInput(input.type)) e.presses++;
       const ie = input as Partial<MouseInputEvent> & { type: string };
-      { const ii = input as any; if (ii.type.startsWith('mouse') && ii.type !== 'mouseWheel') ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} view ${e.paneId} hidden=${e.hidden} ${ii.type} ${ii.button} g=${ii.globalX},${ii.globalY} mods=${JSON.stringify(ii.modifiers)} inFlight=${this.inFlight}`); }
       const press = viewPress(this.win, e.paneId, ie);
       if (press) this.cb.onPress?.(press);
       const at = pointerReport(this.win, ie);

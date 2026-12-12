@@ -78,7 +78,6 @@ export class ForwardedDrag {
     const poll = (): void => {
       timer = this.setTimer(() => {
         const p = toContentPoint(this.d.win, this.d.cursor());
-        ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} poll ${p.x},${p.y}`);
         if (p.x !== last?.x || p.y !== last?.y) {
           polled++;
           tell(EV.rightMoveForward, p);
@@ -88,7 +87,6 @@ export class ForwardedDrag {
     };
     const onInput = (_e: unknown, ie: { type: string; button?: string; globalX?: number; globalY?: number }): void => {
       const step = forwardedDragStep(ie.type, ie.button);
-      ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} follow-input ${id} ${ie.type} ${ie.button} -> ${JSON.stringify(step)}`);
       if (step.clock === 'stop') stop();
       if (step.to === EV.rightMoveForward) told++;
       if (step.to) tell(step.to, toContentPoint(this.d.win, { sx: ie.globalX ?? 0, sy: ie.globalY ?? 0 }));
@@ -105,7 +103,6 @@ export class ForwardedDrag {
       view.removeListener('input-event', onInput);
       view.removeListener('destroyed', onGone);
       this.d.trace(dragEnded(paneId, how, told, polled));
-      ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} follow-end ${id} ${how}`);
     };
     this.pageEnded = (ended) => {
       if (ended === id) this.end('page');
@@ -115,7 +112,6 @@ export class ForwardedDrag {
     this.d.trace(dragFollowed(paneId));
     const begun: ForwardStart = { id, ...heard };
     this.d.send(EV.rightForward, begun);
-    ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} follow-start ${id} ${JSON.stringify(begun)}`);
     if (heard) {
       told++;
       last = { x: heard.x, y: heard.y };
