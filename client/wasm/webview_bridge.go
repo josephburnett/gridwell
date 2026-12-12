@@ -303,8 +303,7 @@ func (a *App) installWebviewListeners() {
 		// The native view owns every press over it, so main names its pane
 		// and its point in canvas coords.
 		{"onPress", func(ev js.Value) {
-			a.onViewPress(viewPress{paneID: jsString(ev.Get("paneId")), at: ev.Get("x").Type() == js.TypeNumber,
-				pointerReport: jsPointer(ev)}, ev.Get("button").Int())
+			a.onViewPress(viewPress{paneID: jsString(ev.Get("paneId")), pointerReport: jsPointer(ev)}, ev.Get("button").Int())
 		}},
 		// The view says its last right press became a drag.
 		{"onRightForward", func(ev js.Value) {
@@ -313,8 +312,8 @@ func (a *App) installWebviewListeners() {
 		// A live view heard the pointer while a gesture is in flight
 		// (tellGesture), as the canvas's own mousemove does.
 		{"onPointer", func(ev js.Value) {
-			if r := jsPointer(ev); r.known {
-				a.pointerAt(r.sx, r.sy, r.buttons, "live view")
+			if r := jsPointer(ev); r.at {
+				a.pointerAt(r.sx, r.sy, r.held, "live view")
 			}
 		}},
 		// The rest of that drag, which the view keeps; a canvas duplicate is harmless.
@@ -401,16 +400,16 @@ func jsGen(v js.Value) urlview.Gen {
 	return urlview.Gen(v.Float())
 }
 
-// jsPointer reads a PointerReport off the bridge: known only with a point
-// and the buttons held.
+// jsPointer reads a PointerReport off the bridge: what is held is known only
+// when it carries buttons.
 func jsPointer(ev js.Value) pointerReport {
 	x, y, b := ev.Get("x"), ev.Get("y"), ev.Get("buttons")
 	if x.Type() != js.TypeNumber || y.Type() != js.TypeNumber {
 		return pointerReport{}
 	}
-	r := pointerReport{sx: x.Float(), sy: y.Float()}
+	r := pointerReport{sx: x.Float(), sy: y.Float(), at: true}
 	if b.Type() == js.TypeNumber {
-		r.buttons, r.known = b.Int(), true
+		r.held = gesture.Report{Buttons: b.Int(), Known: true}
 	}
 	return r
 }

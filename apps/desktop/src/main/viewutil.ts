@@ -237,15 +237,31 @@ const HELD_BIT: Record<string, number> = { leftbuttondown: 1, rightbuttondown: 2
 // A view's input event, as main reads its pointer.
 type MouseInput = { type: string; button?: string; globalX?: number; globalY?: number; modifiers?: string[] };
 
-// heldButtons is MouseEvent.buttons after a view's mouse input event. A move
-// names the button it holds, a press the one going down and a release the one
-// coming up; Electron 44 sends no modifiers for a mouse event on Linux
-// (measured), and where it does they name the rest.
-function heldButtons(ie: MouseInput): number {
-  let held = 0;
-  for (const m of ie.modifiers ?? []) held |= HELD_BIT[m.toLowerCase()] ?? 0;
-  const named = BUTTON_BIT[ie.button ?? ''] ?? 0;
-  return ie.type === 'mouseUp' ? held & ~named : held | named;
+// Every button's bit: a button an event does not speak of counts as held,
+// since unknown is not up (client/gesture.RecoverReport).
+const ALL_HELD = 7;
+
+// What a move or an entry says is held by the button it names: Blink names
+// the first of left, middle and right that is down, so a button after it is
+// unknown, and none says none is.
+const MOVE_HELD: Record<string, number> = { none: 0, left: 7, middle: 6, right: 2 };
+
+// heldButtons is MouseEvent.buttons after a view's mouse input event, or
+// undefined when it says nothing of any button. Electron 44 sends no
+// modifiers for a mouse event on Linux (measured); where it does they name
+// every button. Otherwise a press says only that its own button is down and
+// a release only that its own is up.
+function heldButtons(ie: MouseInput): number | undefined {
+  const own = BUTTON_BIT[ie.button ?? ''];
+  if (ie.modifiers?.length) {
+    let held = 0;
+    for (const m of ie.modifiers) held |= HELD_BIT[m.toLowerCase()] ?? 0;
+    if (own === undefined) return held;
+    return ie.type === 'mouseUp' ? held & ~own : ie.type === 'mouseDown' ? held | own : held;
+  }
+  if (ie.type === 'mouseMove' || ie.type === 'mouseEnter') return MOVE_HELD[ie.button ?? ''];
+  if (own === undefined) return undefined;
+  return ie.type === 'mouseUp' ? ALL_HELD & ~own : ALL_HELD;
 }
 
 // The input events that say where the pointer is and what it holds: a leave
@@ -256,7 +272,8 @@ const POINTER_INPUT = new Set(['mouseMove', 'mouseEnter', 'mouseDown', 'mouseUp'
 // for any other event.
 export function pointerReport(win: { getContentBounds(): { x: number; y: number } }, ie: MouseInput): PointerReport | null {
   if (!POINTER_INPUT.has(ie.type)) return null;
-  return { ...toContentPoint(win, { sx: ie.globalX ?? 0, sy: ie.globalY ?? 0 }), buttons: heldButtons(ie) };
+  const buttons = heldButtons(ie);
+  return { ...toContentPoint(win, { sx: ie.globalX ?? 0, sy: ie.globalY ?? 0 }), ...(buttons === undefined ? {} : { buttons }) };
 }
 
 // viewPress is a live view's input event as a press on paneId, or null. Main

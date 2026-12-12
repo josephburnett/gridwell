@@ -433,7 +433,7 @@ func (a *App) onMouseDown(this js.Value, args []js.Value) any {
 	button, mods := ev.Get("button").Int(), modsOf(ev)
 	a.emit(traceevent.Press(a.paneIDAt(sx, sy), button, mods, false))
 	defer a.tellGesture()
-	a.recover(gesture.RecoverPress(button, ev.Get("buttons").Int(), a.armed()), sx, sy, "press")
+	a.recover(gesture.RecoverPress(button, gesture.Report{Buttons: ev.Get("buttons").Int(), Known: true}, a.armed()), sx, sy, "press")
 	s := a.pressSite(sx, sy, button, mods)
 	armed := a.armed()
 	s.in.Act = gesture.Press(a.trans.Any(), armed)
@@ -576,16 +576,16 @@ func (a *App) armLeftDrag(s pressSite, sx, sy float64, mods traceevent.Mods) {
 
 func (a *App) onMouseMove(this js.Value, args []js.Value) any {
 	sx, sy := mouseXY(args[0], a.canvas)
-	a.pointerAt(sx, sy, args[0].Get("buttons").Int(), "canvas")
+	a.pointerAt(sx, sy, gesture.Report{Buttons: args[0].Get("buttons").Int(), Known: true}, "canvas")
 	return nil
 }
 
-// pointerAt is a report of the pointer at (sx, sy) holding buttons from any
+// pointerAt is a report of the pointer at (sx, sy) holding held from any
 // surface that hears it, via names which: a gesture whose own button it
 // reports up ends there, and any other moves there.
-func (a *App) pointerAt(sx, sy float64, buttons int, via string) {
+func (a *App) pointerAt(sx, sy float64, held gesture.Report, via string) {
 	defer a.tellGesture()
-	if !a.recover(gesture.RecoverRelease(buttons, a.armed()), sx, sy, via) {
+	if !a.recover(gesture.RecoverReport(held, a.armed()), sx, sy, via) {
 		a.moveTo(sx, sy)
 	}
 }

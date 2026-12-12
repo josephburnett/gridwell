@@ -142,11 +142,9 @@ func (a *App) onRightDown(p *pane.Pane, r pane.Rect, sx, sy float64, intent drag
 }
 
 // viewPress is a press main heard on a live url view: the pane the view
-// serves, whether it has a point, which a touch's press does not carry, and
-// the pointer it reports.
+// serves and the pointer it reports.
 type viewPress struct {
 	paneID string
-	at     bool
 	pointerReport
 }
 
@@ -157,8 +155,8 @@ type viewPress struct {
 func (a *App) onViewPress(vp viewPress, button int) {
 	a.emit(traceevent.Press(vp.paneID, button, traceevent.Mods{}, true))
 	defer a.tellGesture()
-	if vp.known {
-		a.recover(gesture.RecoverPress(button, vp.buttons, a.armed()), vp.sx, vp.sy, "live view press")
+	if vp.at {
+		a.recover(gesture.RecoverPress(button, vp.held, a.armed()), vp.sx, vp.sy, "live view press")
 	}
 	armed := a.armed()
 	act := gesture.Press(a.trans.Any(), armed)
@@ -207,20 +205,20 @@ func (a *App) onForwardedRightDown(id int, at pointerReport) {
 	}
 	if rd := a.rightDrag; rd != nil && rd != before {
 		rd.forward = id
-		if at.known {
-			a.pointerAt(at.sx, at.sy, at.buttons, "live view")
+		if at.at {
+			a.pointerAt(at.sx, at.sy, at.held, "live view")
 		}
 		return
 	}
 	a.bridgeRightForwardEnded(id)
 }
 
-// pointerReport is the pointer as a surface main hears reported it, buttons
-// known only when the report says what is held.
+// pointerReport is the pointer as a surface main hears reported it: at says
+// it has a point, which a touch's press does not carry.
 type pointerReport struct {
-	sx, sy  float64
-	buttons int
-	known   bool
+	sx, sy float64
+	at     bool
+	held   gesture.Report
 }
 
 // onRightMove is the only path that mutates the tree mid-drag; the rest preview.

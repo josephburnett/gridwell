@@ -429,26 +429,31 @@ test('framePress takes a press from a frame with its own widget, only as a press
   }
 });
 
-// Electron 44 sends no modifiers with a mouse event on Linux (measured): a
-// move names the button it holds, a press the one going down and a release
-// the one coming up. Modifiers, where a platform sends them, name the rest.
-test('pointerReport says what a view\'s mouse event holds', () => {
+// Electron 44 sends no modifiers with a mouse event on Linux (measured). A
+// move names the first of left, middle and right that is held; a press and a
+// release speak of their own button alone. A button an event does not speak
+// of counts as held, and an event that speaks of none carries no buttons:
+// unknown is not up (client/gesture.RecoverReport).
+test('pointerReport says what a view\'s mouse event holds, and no more', () => {
   const win = { getContentBounds: () => ({ x: 0, y: 0 }) };
   const held = (ie: { type: string; button?: string; modifiers?: string[] }) => pointerReport(win, ie)?.buttons;
   assert.equal(held({ type: 'mouseMove', button: 'none' }), 0);
-  assert.equal(held({ type: 'mouseMove', button: 'right' }), 2);
-  assert.equal(held({ type: 'mouseEnter', button: 'left' }), 1);
-  assert.equal(held({ type: 'mouseDown', button: 'middle' }), 4);
-  assert.equal(held({ type: 'mouseUp', button: 'right' }), 0);
-  assert.equal(held({ type: 'mouseUp', button: 'right', modifiers: ['rightButtonDown', 'leftButtonDown'] }), 1, 'a release is up whatever its modifiers fold in');
-  assert.equal(held({ type: 'mouseMove', button: 'left', modifiers: ['rightbuttondown'] }), 3);
-  assert.equal(held({ type: 'mouseMove' }), 0);
+  assert.equal(held({ type: 'mouseMove', button: 'right' }), 2, 'left and middle come first, so they are up');
+  assert.equal(held({ type: 'mouseMove', button: 'middle' }), 6, 'right after middle is unknown');
+  assert.equal(held({ type: 'mouseEnter', button: 'left' }), 7);
+  assert.equal(held({ type: 'mouseDown', button: 'left' }), 7, 'a press says nothing of the other buttons');
+  assert.equal(held({ type: 'mouseUp', button: 'right' }), 5, 'a release says only its own button is up');
+  assert.equal(held({ type: 'mouseUp', button: 'right', modifiers: ['rightButtonDown', 'leftButtonDown'] }), 1);
+  assert.equal(held({ type: 'mouseMove', button: 'left', modifiers: ['rightbuttondown'] }), 2, 'modifiers name every button');
+  assert.equal(held({ type: 'mouseMove' }), undefined, 'a move naming no button says nothing');
+  assert.equal(held({ type: 'mouseDown' }), undefined);
 });
 
 test('pointerReport is a move, an entry, a press or a release, never a leave or a wheel', () => {
   const win = { getContentBounds: () => ({ x: 100, y: 50 }) };
   assert.deepEqual(pointerReport(win, { type: 'mouseMove', button: 'right', globalX: 130, globalY: 80 }), { x: 30, y: 30, buttons: 2 });
-  assert.deepEqual(pointerReport(win, { type: 'mouseUp', button: 'right', globalX: 130, globalY: 80 }), { x: 30, y: 30, buttons: 0 });
+  assert.deepEqual(pointerReport(win, { type: 'mouseUp', button: 'right', globalX: 130, globalY: 80 }), { x: 30, y: 30, buttons: 5 });
+  assert.deepEqual(pointerReport(win, { type: 'mouseMove', globalX: 130, globalY: 80 }), { x: 30, y: 30 }, 'no buttons, not none');
   assert.equal(pointerReport(win, { type: 'mouseLeave', button: 'none', globalX: 130, globalY: 80 }), null, 'a view parked under a still pointer says it too');
   assert.equal(pointerReport(win, { type: 'mouseWheel', globalX: 130, globalY: 80 }), null);
   assert.equal(pointerReport(win, { type: 'touchStart' }), null);

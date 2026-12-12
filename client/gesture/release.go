@@ -134,9 +134,27 @@ func RecoverRelease(buttons int, armed Armed) Recovery {
 	return FinishNothing
 }
 
-// RecoverPress is RecoverRelease for a press of button holding buttons, before
-// the press decides anything (Press): a press of a gesture's own button says
-// that button came up first, so its release was lost.
-func RecoverPress(button, buttons int, armed Armed) Recovery {
-	return RecoverRelease(buttons&^ButtonsOf(button), armed)
+// Report is what a report from a surface says is held, in MouseEvent.buttons
+// bits. Known is false for a report that says nothing of the buttons, which
+// is not a report that none is held.
+type Report struct {
+	Buttons int
+	Known   bool
+}
+
+// RecoverReport is RecoverRelease for a report that may not say what is held:
+// unknown is not no, so a report that says nothing ends nothing.
+func RecoverReport(h Report, armed Armed) Recovery {
+	if !h.Known {
+		return FinishNothing
+	}
+	return RecoverRelease(h.Buttons, armed)
+}
+
+// RecoverPress is RecoverReport for a press of button, before the press
+// decides anything (Press): a press of a gesture's own button says that
+// button came up first, so its release was lost.
+func RecoverPress(button int, h Report, armed Armed) Recovery {
+	h.Buttons &^= ButtonsOf(button)
+	return RecoverReport(h, armed)
 }

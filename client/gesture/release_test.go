@@ -193,7 +193,7 @@ func TestRecoverPress(t *testing.T) {
 	}
 	for _, c := range tests {
 		t.Run(c.name, func(t *testing.T) {
-			if got := RecoverPress(c.button, c.buttons, c.armed); got != c.want {
+			if got := RecoverPress(c.button, Report{c.buttons, true}, c.armed); got != c.want {
 				t.Errorf("RecoverPress(%d, %d, %+v) = %v, want %v", c.button, c.buttons, c.armed, got, c.want)
 			}
 		})
@@ -234,14 +234,33 @@ func TestEveryArmEndsOnAReportOfItsButtonUp(t *testing.T) {
 		if got := RecoverRelease(0, a); got != want {
 			t.Errorf("%s: a report with no button held = %v, its release = %v", name, got, want)
 		}
-		if got := RecoverPress(own, ButtonsOf(own), a); got != want {
+		if got := RecoverPress(own, Report{ButtonsOf(own), true}, a); got != want {
 			t.Errorf("%s: a press of its own button = %v, its release = %v", name, got, want)
 		}
 		if got := RecoverRelease(ButtonsOf(own), a); got != FinishNothing {
 			t.Errorf("%s: a report with its button still held = %v", name, got)
 		}
+		if got := RecoverReport(Report{}, a); got != FinishNothing {
+			t.Errorf("%s: a report that says nothing of the buttons = %v", name, got)
+		}
 	}
 	if arms == 0 {
 		t.Fatal("no field of Armed puts a gesture in flight")
+	}
+}
+
+// A surface can report the pointer without saying what is held: a live
+// view's event that names no button. Unknown is not no: such a report, or a
+// press that says nothing of the other buttons, ends no gesture.
+func TestUnknownIsNotNo(t *testing.T) {
+	every := Armed{LeftResize: true, RightDrag: true, Drag: true, Band: true, StripScroll: true}
+	if got := RecoverReport(Report{}, every); got != FinishNothing {
+		t.Errorf("an unknown report = %v", got)
+	}
+	if got := RecoverPress(0, Report{}, Armed{Drag: true}); got != FinishNothing {
+		t.Errorf("a press that says nothing = %v", got)
+	}
+	if got := RecoverReport(Report{0, true}, Armed{Band: true}); got != FinishBand {
+		t.Errorf("a report of nothing held = %v, want FinishBand", got)
 	}
 }

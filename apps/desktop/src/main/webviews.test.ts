@@ -565,9 +565,9 @@ test('every press over a live view names the pane it serves now and the canvas p
   wc.emit('input-event', {}, { type: 'mouseDown', button: 'right', globalX: 130, globalY: 80 });
   wc.emit('input-event', {}, { type: 'touchStart' });
   assert.deepEqual(r.presses, [
-    { paneId: 'p1', button: 0, x: 10, y: 10, buttons: 1 },
-    { paneId: 'p1', button: 1, x: 20, y: 20, buttons: 4 },
-    { paneId: 'p2', button: 2, x: 30, y: 30, buttons: 2 },
+    { paneId: 'p1', button: 0, x: 10, y: 10, buttons: 7 },
+    { paneId: 'p1', button: 1, x: 20, y: 20, buttons: 7 },
+    { paneId: 'p2', button: 2, x: 30, y: 30, buttons: 7 },
     { paneId: 'p2', button: 0 },
   ]);
 });
@@ -590,9 +590,9 @@ test('a view reports the pointer only while a gesture is in flight', async () =>
   wc.emit('input-event', {}, { type: 'mouseWheel', globalX: 150, globalY: 80 });
   assert.deepEqual(r.pointers, [
     { x: 30, y: 30, buttons: 2 },
-    { x: 50, y: 30, buttons: 0 },
+    { x: 50, y: 30, buttons: 5 },
   ]);
-  assert.deepEqual(r.presses, [{ paneId: 'p1', button: 0, x: 50, y: 30, buttons: 1 }]);
+  assert.deepEqual(r.presses, [{ paneId: 'p1', button: 0, x: 50, y: 30, buttons: 7 }]);
   r.reg.setGesture(false);
   wc.emit('input-event', {}, { type: 'mouseMove', button: 'none', globalX: 110, globalY: 60 });
   assert.equal(r.pointers.length, 2, 'reported after the gesture ended');
@@ -609,7 +609,7 @@ test('pointerOf is the view\'s last report, unknown after a press input-event di
   wc.emit('input-event', {}, { type: 'mouseDown', button: 'right', globalX: 130, globalY: 80 });
   wc.emit('input-event', {}, { type: 'mouseUp', button: 'right', globalX: 150, globalY: 80 });
   wc.emit('input-event', {}, { type: 'mouseLeave', button: 'none', globalX: 160, globalY: 80 });
-  assert.deepEqual(r.reg.pointerOf(wc as unknown as WebContents), { x: 50, y: 30, buttons: 0 });
+  assert.deepEqual(r.reg.pointerOf(wc as unknown as WebContents), { x: 50, y: 30, buttons: 5 });
   assert.equal(r.reg.pointerOf({} as WebContents), undefined, 'a webContents that is no view');
   r.reg.heardInFrame(wc as unknown as WebContents, [8, 7], { button: 2, sx: 120, sy: 70 });
   assert.equal(r.reg.pointerOf(wc as unknown as WebContents), undefined);

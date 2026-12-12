@@ -79,11 +79,12 @@ export interface ViewPress {
 }
 
 // The pointer as a live view heard it, in canvas pixels, with the buttons held
-// as MouseEvent.buttons spells them.
+// as MouseEvent.buttons spells them, absent when the event says nothing of
+// them, which is not none held.
 export interface PointerReport {
   x: number;
   y: number;
-  buttons: number;
+  buttons?: number;
 }
 
 // One step of a single-finger drag, which main injects as a mouseWheel. dx/dy
