@@ -64,9 +64,17 @@ async function middle(app: ElectronApplication, paneId: string): Promise<Pt> {
   return { x: Math.round(v.x + v.width / 2), y: Math.round(v.y + v.height / 2) };
 }
 
+// HAND_MS is the gap between a hand's moves, a 125 Hz mouse's. A burst of
+// moves inside one frame of the press is no hand's: the view's page then
+// hears none of them until the release, so a right-drag never becomes one.
+const HAND_MS = 8;
+
 // glide moves the pointer from a to b in steps, as a hand does.
 async function glide(xp: XPointer, a: Pt, b: Pt, steps = 8): Promise<void> {
-  for (let i = 1; i <= steps; i++) await xp.move(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps);
+  for (let i = 1; i <= steps; i++) {
+    await xp.move(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps);
+    await new Promise((r) => setTimeout(r, HAND_MS));
+  }
 }
 
 // pressLands clicks the left button at the middle of paneId's view and
@@ -139,6 +147,9 @@ for (const end of ['another view', 'the canvas', 'outside the window'] as const)
       await xp.move(r.x, r.y);
       await xp.down(3);
       await glide(xp, r, to, 12);
+      await expect
+        .poll(() => window.evaluate(() => (window as any).__gridwellTest.idleDetail().rightDrag), { message: 'the right-drag is armed while its button is held', timeout: 2_000 })
+        .toBe(true);
       await xp.up(3);
       await glide(xp, to, r, 4);
       await expect
