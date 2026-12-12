@@ -55,6 +55,9 @@ export function createRootWindow(origin: string): RootWindow {
     autoHideMenuBar: true,
     minimizable: true,
     maximizable: true,
+    // macOS: a press on a window that is not key lands on what it hits,
+    // a live url view included, instead of only activating the window.
+    acceptFirstMouse: true,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
