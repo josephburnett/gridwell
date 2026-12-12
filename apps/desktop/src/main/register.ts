@@ -23,6 +23,8 @@ import {
 } from './ipc';
 import { ipcRefusal, IpcSender, screenPointOf } from './viewutil';
 import { ForwardedDrag } from './forwardeddrag';
+import { MouseButtons } from './buttons';
+import { asksWindowServer, PLATFORM } from './platform';
 import { choiceMenuTemplate } from './contextmenu';
 import { WebviewRegistry } from './webviews';
 import { handOverTrace, logLine, trace } from './trace';
@@ -84,7 +86,10 @@ export function registerWebviewIpc(
 
   // A right press main sent as EV.press became a drag, which the view that
   // took the press keeps; see ForwardedDrag.
+  const buttons = asksWindowServer(PLATFORM) ? new MouseButtons() : null;
+  app.on('will-quit', () => buttons?.close());
   const drags = new ForwardedDrag({
+    buttons: buttons ? () => buttons.read() : undefined,
     win,
     send: (channel, payload) => safeSend(rootWC, channel, payload),
     cursor: () => {

@@ -13,3 +13,10 @@ export function quitsWithNoWindow(p: NodeJS.Platform): boolean {
 export function sidecarName(p: NodeJS.Platform): string {
   return p === 'win32' ? 'gridwell.exe' : 'gridwell';
 }
+
+// On macOS a live view that took a press tells main nothing of its drag once
+// it is parked, not a move, a leave or the release, so main asks the window
+// server for the buttons (buttons.ts, forwardeddrag.ts).
+export function asksWindowServer(p: NodeJS.Platform): boolean {
+  return p === 'darwin';
+}

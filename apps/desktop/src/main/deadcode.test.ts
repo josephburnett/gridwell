@@ -47,6 +47,8 @@ const ALLOWED: Record<string, string> = {
     'the declared cursor poll; ForwardedDrag waits it, so only the test that reads what it scheduled names it',
   'main/forwardeddrag.ts:forwardedDragStep':
     'the step table ForwardedDrag reads; its rows are unit-tested directly',
+  'main/forwardeddrag.ts:polledStep':
+    'the step ForwardedDrag reads off each cursor read; its rows are unit-tested directly',
   'main/capture.ts:MIRROR_INTERVAL_MS':
     'the declared mirror cadence; MirrorPump waits it, so only the test that reads what it scheduled names it',
   'main/capture.ts:CaptureAttempt':

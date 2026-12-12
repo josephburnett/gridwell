@@ -169,9 +169,12 @@ for (const end of ['another view', 'the canvas', 'outside the window'] as const)
 // The page says a right press became a drag at a move, and main can hear the
 // release before that word: the view's input reaches main first, the page's
 // word only once the page ran the move (CI, 2026-12-11, the release outside
-// the window). Main holds the word it heard until the view's release, and
-// the pointer stays outside, so no surface hears it after: the drag ends on
-// what main heard last, the release.
+// the window). Main holds the word it heard until the release is over: on
+// Linux until main heard the view's release, which the view gets wherever
+// the pointer is; on macOS, where a view hears no release off its bounds, at
+// once. The pointer stays outside, so no surface hears it after: the drag
+// ends on what main last heard, the view's release, or on macOS the window
+// server's buttons (buttons.ts).
 test('a right-drag from a view ends when the view said so only after its release', async ({ electronApp, gw, home, window }) => {
   await gw.resizeWindow(electronApp, 900, 600);
   const { left, right } = await twoLive(electronApp, gw, window, 'gwafterlate');
@@ -182,16 +185,26 @@ test('a right-drag from a view ends when the view said so only after its release
     ipcMain.removeListener(ch, word);
     ipcMain.on(ch, (e: any, a: unknown) => {
       g.__gwWord = 'held';
-      const after = (_ev: unknown, ie: { type: string }) => {
-        if (ie.type !== 'mouseUp') return;
-        e.sender.removeListener('input-event', after);
+      e.sender.on('input-event', (_ev: unknown, ie: { type: string }) => {
+        if (ie.type === 'mouseUp') g.__gwViewReleased = true;
+      });
+      g.__gwTellWord = () => {
         g.__gwWord = 'told';
         word(e, a);
       };
-      e.sender.on('input-event', after);
     });
   });
   const word = () => electronApp.evaluate(() => (globalThis as any).__gwWord);
+  // What main heard of the release, and then the word.
+  const tellAfterRelease = () =>
+    electronApp.evaluate(async () => {
+      const g = globalThis as any;
+      if (process.platform !== 'darwin') {
+        for (let i = 0; i < 300 && !g.__gwViewReleased; i++) await new Promise((r) => setTimeout(r, 10));
+      }
+      g.__gwTellWord();
+      return { platform: process.platform, viewReleased: g.__gwViewReleased === true };
+    });
   const xp = await XPointer.open(electronApp);
   try {
     const r = await middle(electronApp, right);
@@ -203,7 +216,9 @@ test('a right-drag from a view ends when the view said so only after its release
     await expect.poll(word, { message: 'the page said the press became a drag' }).toBe('held');
     await glide(xp, past, out, 6);
     await xp.up(3);
-    await expect.poll(word, { message: 'main heard the word after the release' }).toBe('told');
+    const heard = await tellAfterRelease();
+    expect(heard.platform === 'darwin' || heard.viewReleased, `main heard the view's release before the word: ${JSON.stringify(heard)}`).toBe(true);
+    expect(await word(), 'main heard the word after the release').toBe('told');
     await expect
       .poll(() => window.evaluate(() => (window as any).__gridwellTest.idleDetail().rightDrag), { message: 'the right-drag the view announced after its release ended', timeout: 5_000 })
       .toBe(false);
