@@ -187,6 +187,16 @@ export class WebviewRegistry {
     this.inFlight = inFlight;
   }
 
+  // DEBUG: detach and reattach wc's view.
+  dbgReattach(wc: WebContents): void {
+    for (const e of this.entries.values()) {
+      if (e.view.webContents !== wc) continue;
+      this.win.contentView.removeChildView(e.view);
+      this.win.contentView.addChildView(e.view);
+      ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} reattached ${e.paneId}`);
+    }
+  }
+
   // pointerOf is the pointer as wc's view last reported it, undefined for any
   // other webContents or while the view cannot tell.
   pointerOf(wc: WebContents): PointerReport | undefined {

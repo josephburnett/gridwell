@@ -101,6 +101,7 @@ export function registerWebviewIpc(
   on(VIEW.rightdown, ({ sender: view }, at: unknown): void => {
     ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} WORD ${JSON.stringify(at)}`);
     drags.start(view, registry.paneOf(view) ?? '', screenPointOf(at), registry.pointerOf(view));
+    if ((globalThis as any).__gwExp === 'reattach') registry.dbgReattach(view);
   });
 
   // The registry injects an equivalent mouseWheel back into the view, because
