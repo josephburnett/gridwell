@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { EV } from './ipc';
-import { CURSOR_POLL_MS, ForwardedDrag, forwardedDragStep } from './forwardeddrag';
+import { CURSOR_POLL_MS, ForwardedDrag, forwardedDragStep, polledStep } from './forwardeddrag';
 import type { TraceEvent } from './trace';
 
 test('forwardedDragStep: a move tells and stops the clock, a leave starts it, a release or a press ends', () => {
@@ -17,7 +17,7 @@ test('forwardedDragStep: a move tells and stops the clock, a leave starts it, a 
 // The window's content starts at (100, 50) on screen.
 const WIN = { getContentBounds: () => ({ x: 100, y: 50 }) };
 
-function harness() {
+function harness(buttons?: () => Promise<number | undefined>) {
   const sent: { channel: string; payload: any }[] = [];
   const traces: TraceEvent[] = [];
   const timers = new Map<number, () => void>();
@@ -34,6 +34,7 @@ function harness() {
       return next;
     },
     clearTimer: (t) => timers.delete(t as number),
+    buttons,
   });
   const view = new EventEmitter();
   const input = (type: string, extra: Record<string, unknown> = {}) => view.emit('input-event', {}, { type, ...extra });
@@ -83,6 +84,41 @@ test('start with what the view last reported begins the forward there, buttons a
   Object.assign(h.cursor, { sx: 180, sy: 90 });
   h.tick();
   assert.deepEqual(moves(h.sent), [], 'the clock told the point the forward began at');
+});
+
+test('polledStep: the right button up is the release, unknown is a move', () => {
+  assert.deepEqual(polledStep(undefined), { to: EV.rightMoveForward });
+  assert.deepEqual(polledStep(2), { to: EV.rightMoveForward });
+  assert.deepEqual(polledStep(3), { to: EV.rightMoveForward });
+  assert.deepEqual(polledStep(1), { to: EV.rightUpForward, end: 'window-release' });
+  assert.deepEqual(polledStep(0), { to: EV.rightUpForward, end: 'window-release' });
+});
+
+// On macOS a parked view tells main nothing, so with the window server's
+// buttons the follow reads the cursor from its start, the view's moves stop
+// nothing, and the right button coming up is the release, where the cursor
+// is; buttons it cannot read are no release.
+test('with the window server\'s buttons the follow reports from its start, the release included', async () => {
+  let buttons: number | undefined = 2;
+  const h = harness(async () => buttons);
+  const settle = () => new Promise((r) => setImmediate(r));
+  h.drag.start(h.view, 'p1', undefined, { x: 80, y: 40, buttons: 2 });
+  assert.equal(h.timers.size, 1, 'the clock runs from the start');
+  Object.assign(h.cursor, { sx: 150, sy: 90 });
+  h.input('mouseMove', { globalX: 150, globalY: 90, button: 'right' });
+  h.tick();
+  await settle();
+  buttons = undefined;
+  Object.assign(h.cursor, { sx: 160, sy: 90 });
+  h.tick();
+  await settle();
+  buttons = 0;
+  h.tick();
+  await settle();
+  assert.deepEqual(moves(h.sent), [{ x: 50, y: 40 }, { x: 60, y: 40 }], 'held or unknown, the cursor moves the drag');
+  assert.deepEqual(h.sent.filter((s) => s.channel === EV.rightUpForward).map((s) => s.payload), [{ x: 60, y: 40 }]);
+  assert.equal(h.timers.size, 0, 'the release ends the follow');
+  assert.equal(h.traces.at(-1)?.msg, 'window-release');
 });
 
 test('a leave starts the clock, which tells only a point the page was not told', () => {
