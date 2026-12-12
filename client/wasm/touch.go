@@ -103,10 +103,10 @@ func (a *App) dispatchTouchActions(actions []touchgest.Action) {
 				target = a.canvas
 			}
 			a.fingerPress = true
-			a.dispatchMouse(target, "mousedown", act, buttonsMask(act.Button))
+			a.dispatchMouse(target, "mousedown", act, gesture.ButtonsOf(act.Button))
 			a.fingerPress = false
 		case touchgest.MouseMove:
-			a.dispatchMouse(a.canvas, "mousemove", act, buttonsMask(act.Button))
+			a.dispatchMouse(a.canvas, "mousemove", act, gesture.ButtonsOf(act.Button))
 		case touchgest.MouseUp:
 			a.dispatchMouse(a.canvas, "mouseup", act, 0)
 		case touchgest.Wheel:
@@ -126,19 +126,6 @@ func (a *App) dispatchTouchActions(actions []touchgest.Action) {
 				a.toggleSelected(s.p, s.tile)
 			}
 		}
-	}
-}
-
-// buttonsMask maps a MouseEvent.button ordinal to the held-down
-// MouseEvent.buttons bitmask.
-func buttonsMask(button int) int {
-	switch button {
-	case 1:
-		return 4
-	case 2:
-		return 2
-	default:
-		return 1
 	}
 }
 
