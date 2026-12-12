@@ -30,7 +30,8 @@ function rightDragInView(app: ElectronApplication, marker: string, paneId: strin
         const v = reg.viewBoundsFor(a.paneId);
         return { x: p.x - v.x, y: p.y - v.y, globalX: cb.x + p.x, globalY: cb.y + p.y };
       };
-      const held = { modifiers: ['rightButtonDown'] };
+      // A real drag's move names the button it holds (viewutil.heldButtons).
+      const held = { button: 'right', modifiers: ['rightButtonDown'] };
       wc.sendInputEvent({ type: 'mouseMove', ...at(a.from) } as any);
       wc.sendInputEvent({ type: 'mouseDown', ...at(a.from), button: 'right', clickCount: 1 } as any);
       // Past the far threshold, so the drag needs no hold.

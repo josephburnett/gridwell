@@ -28,6 +28,7 @@ export const CH = {
   move: 'gw:move', // MoveArgs → void; rejects when fromPaneId holds no view
   setKeyboard: 'gw:setKeyboard', // KeyboardArgs → void: the keyboard's owner
   rightForwardEnded: 'gw:rightForwardEnded', // ForwardArgs → void: the gesture that forward armed is over
+  setGesture: 'gw:setGesture', // GestureArgs → void: whether a gesture is in flight
   handOverTrace: 'gw:handOverTrace', // void → string: '' once the node holds
                                      // main's trace records, else why not.
   clientExit: 'gw:clientExit', // ClientExitArgs → void: from web/index.html's loader
@@ -47,7 +48,7 @@ export const EV = {
   frame: 'gw:frame', // FrameEvent
   nav: 'gw:nav',     // NavEvent
   press: 'gw:press', // ViewPress — a press over a live url view, from any of its frames
-  rightForward: 'gw:right-forward',   // ForwardArgs — the last right press became a drag
+  rightForward: 'gw:right-forward',   // ForwardStart — the last right press became a drag
   rightMoveForward: 'gw:right-move-forward', // ForwardedRightdown — a move of that drag, which the view keeps
   rightUpForward: 'gw:right-up-forward',     // ForwardedRightdown — its release
   error: 'gw:error', // ErrorEvent — see ErrorEvent below
@@ -56,6 +57,7 @@ export const EV = {
   zoomKey: 'gw:zoom-key', // ZoomKeyEvent — the content-zoom chord pressed while a live view owns focus
   escapeKey: 'gw:escape-key', // EscapeKeyEvent — Esc pressed while a parked live view owns focus
   viewGone: 'gw:view-gone', // ViewGoneEvent — a live view ended outside a remove
+  pointer: 'gw:pointer', // PointerReport — a live view heard the pointer while a gesture is in flight
 } as const;
 
 // Screen coordinates, independent of the page's zoomFactor.
@@ -66,12 +68,22 @@ export interface ScreenPoint {
 
 // A press main heard on a live view's webContents: the pane the view serves,
 // the DOM button, and the point in canvas pixels, absent for a touch, whose
-// input event carries none.
+// input event carries none. buttons is MouseEvent.buttons, present only for a
+// press main's input-event heard.
 export interface ViewPress {
   paneId: string;
   button: number;
   x?: number;
   y?: number;
+  buttons?: number;
+}
+
+// The pointer as a live view heard it, in canvas pixels, with the buttons held
+// as MouseEvent.buttons spells them.
+export interface PointerReport {
+  x: number;
+  y: number;
+  buttons: number;
 }
 
 // One step of a single-finger drag, which main injects as a mouseWheel. dx/dy
@@ -88,6 +100,16 @@ export interface ViewTouchScroll {
 // gesture it armed ends or at once when it armed none.
 export interface ForwardArgs {
   id: number;
+}
+
+// EV.rightForward: the forward's id and, when main heard the press, the
+// pointer as the view last reported it, which may already be the release.
+export interface ForwardStart extends ForwardArgs, Partial<PointerReport> {}
+
+// Whether a gesture is in flight, Armed.InFlight's answer in client/gesture.
+// While it is, main reports every live view's pointer (EV.pointer).
+export interface GestureArgs {
+  inFlight: boolean;
 }
 
 // Window-content coordinates, which equal the renderer's canvas pixels 1:1.

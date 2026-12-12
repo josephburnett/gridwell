@@ -19,6 +19,7 @@ import {
   KeyboardArgs,
   ClientExitArgs,
   ForwardArgs,
+  GestureArgs,
 } from './ipc';
 import { ipcRefusal, IpcSender, screenPointOf } from './viewutil';
 import { ForwardedDrag } from './forwardeddrag';
@@ -98,7 +99,7 @@ export function registerWebviewIpc(
     registry.heardInFrame(view, processes, a);
   });
   on(VIEW.rightdown, ({ sender: view }, at: unknown): void => {
-    drags.start(view, registry.paneOf(view) ?? '', screenPointOf(at));
+    drags.start(view, registry.paneOf(view) ?? '', screenPointOf(at), registry.pointerOf(view));
   });
 
   // The registry injects an equivalent mouseWheel back into the view, because
@@ -133,6 +134,10 @@ export function registerWebviewIpc(
 
   handle(CH.rightForwardEnded, (a: ForwardArgs): void => {
     drags.pageEnded(a.id);
+  });
+
+  handle(CH.setGesture, (a: GestureArgs): void => {
+    registry.setGesture(a.inFlight);
   });
 
   handle(CH.remove, async (a: PaneRef): Promise<FreezeResult> => {

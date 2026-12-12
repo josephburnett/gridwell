@@ -413,7 +413,7 @@ app.whenReady().then(async () => {
   if (JSON.stringify(realLog) !== JSON.stringify(['mousedown 160,140', 'contextmenu 160,140', 'mouseup 160,140'])) {
     fail(`a real right-click did not reach the page with one contextmenu: ${JSON.stringify(realLog)}`);
   }
-  if (JSON.stringify(presses) !== JSON.stringify([{ paneId: 'paneRt', button: 2, x: 80, y: 70 }])) {
+  if (JSON.stringify(presses) !== JSON.stringify([{ paneId: 'paneRt', button: 2, x: 80, y: 70, buttons: 2 }])) {
     fail(`main did not name the real right press's pane once: ${JSON.stringify(presses)}`);
   }
   // A press inside an iframe reaches no top-frame listener: main still names
@@ -436,8 +436,8 @@ app.whenReady().then(async () => {
   wcRt.sendInputEvent({ type: 'mouseUp', ...inView(120), button: 'right', clickCount: 1 } as any);
   for (const by = Date.now() + 3000; forwarded() < 2 && Date.now() < by; ) await new Promise((r) => setTimeout(r, 50));
   const want = [
-    { paneId: 'paneRt', button: 0, x: 80, y: 70 },
-    { paneId: 'paneRt', button: 2, x: 80, y: 70 },
+    { paneId: 'paneRt', button: 0, x: 80, y: 70, buttons: 1 },
+    { paneId: 'paneRt', button: 2, x: 80, y: 70, buttons: 2 },
   ];
   if (JSON.stringify(presses) !== JSON.stringify(want)) {
     fail(`main did not name the presses inside an iframe: ${JSON.stringify(presses)}`);

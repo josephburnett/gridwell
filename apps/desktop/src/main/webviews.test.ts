@@ -5,7 +5,7 @@ import type { BaseWindow, WebContents, WebContentsView } from 'electron';
 import { WebviewRegistry } from './webviews';
 import { viewCreated } from './viewtrace';
 import { FOCUS_SETTLE_MS } from './focusguard';
-import type { ErrorEvent, FrameEvent, NavEvent, OpenBelowEvent, ViewGoneEvent, ViewPress } from './ipc';
+import type { ErrorEvent, FrameEvent, NavEvent, OpenBelowEvent, ViewGoneEvent, PointerReport, ViewPress } from './ipc';
 import type { TraceEvent } from './trace';
 
 // The registry against a fake view, for the paths the capture harness cannot
@@ -106,6 +106,7 @@ interface Rig {
   below: OpenBelowEvent[];
   presses: ViewPress[];
   frames: FrameEvent[];
+  pointers: PointerReport[];
   win: { destroyed: boolean; contentView: { removeChildView: (v: FakeView) => void } };
 }
 
@@ -124,6 +125,7 @@ function rig(): Rig {
   const below: OpenBelowEvent[] = [];
   const presses: ViewPress[] = [];
   const frames: FrameEvent[] = [];
+  const pointers: PointerReport[] = [];
   const contentView = {
     addChildView: (v: FakeView) => children.add(v),
     removeChildView: (v: FakeView) => children.delete(v),
@@ -161,6 +163,7 @@ function rig(): Rig {
       onOpenBelow: (ev) => below.push(ev),
       onPress: (ev) => presses.push(ev),
       onFrame: (ev) => frames.push(ev),
+      onPointer: (ev) => pointers.push(ev),
     },
     () => {
       const v = new FakeView();
@@ -173,7 +176,7 @@ function rig(): Rig {
     winFocused.now = true;
     for (const fn of winFocus) fn();
   };
-  return { reg, views, errors, gone, navs, root, winFocused, focusWindow, escapes, children, records, below, presses, frames, win: win as unknown as Rig['win'] };
+  return { reg, views, errors, gone, navs, root, winFocused, focusWindow, escapes, children, records, below, presses, frames, pointers, win: win as unknown as Rig['win'] };
 }
 
 const BOUNDS = { x: 10, y: 20, width: 400, height: 300 };
@@ -562,11 +565,54 @@ test('every press over a live view names the pane it serves now and the canvas p
   wc.emit('input-event', {}, { type: 'mouseDown', button: 'right', globalX: 130, globalY: 80 });
   wc.emit('input-event', {}, { type: 'touchStart' });
   assert.deepEqual(r.presses, [
-    { paneId: 'p1', button: 0, x: 10, y: 10 },
-    { paneId: 'p1', button: 1, x: 20, y: 20 },
-    { paneId: 'p2', button: 2, x: 30, y: 30 },
+    { paneId: 'p1', button: 0, x: 10, y: 10, buttons: 1 },
+    { paneId: 'p1', button: 1, x: 20, y: 20, buttons: 4 },
+    { paneId: 'p2', button: 2, x: 30, y: 30, buttons: 2 },
     { paneId: 'p2', button: 0 },
   ]);
+});
+
+// A gesture's release can be lost, and a live view is a surface that can hear
+// the pointer after it, so while a gesture is in flight every view's move,
+// entry and release goes to the renderer with the buttons it holds. A press
+// goes as a press; a leave says nothing of the pointer.
+test('a view reports the pointer only while a gesture is in flight', async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/9', SLACK, BOUNDS, 0, '', false);
+  const wc = r.views[0].webContents!;
+  wc.emit('input-event', {}, { type: 'mouseMove', button: 'none', globalX: 110, globalY: 60 });
+  assert.deepEqual(r.pointers, [], 'reported with nothing in flight');
+  r.reg.setGesture(true);
+  wc.emit('input-event', {}, { type: 'mouseMove', button: 'right', globalX: 130, globalY: 80 });
+  wc.emit('input-event', {}, { type: 'mouseLeave', button: 'right', globalX: 140, globalY: 80 });
+  wc.emit('input-event', {}, { type: 'mouseUp', button: 'right', globalX: 150, globalY: 80 });
+  wc.emit('input-event', {}, { type: 'mouseDown', button: 'left', globalX: 150, globalY: 80 });
+  wc.emit('input-event', {}, { type: 'mouseWheel', globalX: 150, globalY: 80 });
+  assert.deepEqual(r.pointers, [
+    { x: 30, y: 30, buttons: 2 },
+    { x: 50, y: 30, buttons: 0 },
+  ]);
+  assert.deepEqual(r.presses, [{ paneId: 'p1', button: 0, x: 50, y: 30, buttons: 1 }]);
+  r.reg.setGesture(false);
+  wc.emit('input-event', {}, { type: 'mouseMove', button: 'none', globalX: 110, globalY: 60 });
+  assert.equal(r.pointers.length, 2, 'reported after the gesture ended');
+});
+
+// A forwarded drag begins at the pointer as the view last heard it, which a
+// press in a frame with its own widget leaves unknown: input-event hears none
+// of that frame.
+test('pointerOf is the view\'s last report, unknown after a press input-event did not hear', async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/9', SLACK, BOUNDS);
+  const wc = r.views[0].webContents!;
+  assert.equal(r.reg.pointerOf(wc as unknown as WebContents), undefined);
+  wc.emit('input-event', {}, { type: 'mouseDown', button: 'right', globalX: 130, globalY: 80 });
+  wc.emit('input-event', {}, { type: 'mouseUp', button: 'right', globalX: 150, globalY: 80 });
+  wc.emit('input-event', {}, { type: 'mouseLeave', button: 'none', globalX: 160, globalY: 80 });
+  assert.deepEqual(r.reg.pointerOf(wc as unknown as WebContents), { x: 50, y: 30, buttons: 0 });
+  assert.equal(r.reg.pointerOf({} as WebContents), undefined, 'a webContents that is no view');
+  r.reg.heardInFrame(wc as unknown as WebContents, [8, 7], { button: 2, sx: 120, sy: 70 });
+  assert.equal(r.reg.pointerOf(wc as unknown as WebContents), undefined);
 });
 
 // input-event hears the main frame's widget alone; a frame in another process

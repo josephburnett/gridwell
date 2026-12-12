@@ -1,4 +1,4 @@
-import { type Bounds, type ForwardedRightdown, type ScreenPoint, type ViewPress } from './ipc';
+import { type Bounds, type ForwardedRightdown, type PointerReport, type ScreenPoint, type ViewPress } from './ipc';
 
 // The decisions a live url view obeys, apart from webviews.ts so they run under
 // `node --test` with no Electron import.
@@ -229,18 +229,48 @@ export function screenPointOf(a: unknown): ScreenPoint | undefined {
 
 const DOM_BUTTON: Record<string, number> = { left: 0, middle: 1, right: 2 };
 
+// MouseEvent.buttons bit of each button an InputEvent names, and of each
+// modifier that says one is held (Electron's InputEvent.modifiers).
+const BUTTON_BIT: Record<string, number> = { left: 1, right: 2, middle: 4 };
+const HELD_BIT: Record<string, number> = { leftbuttondown: 1, rightbuttondown: 2, middlebuttondown: 4 };
+
+// A view's input event, as main reads its pointer.
+type MouseInput = { type: string; button?: string; globalX?: number; globalY?: number; modifiers?: string[] };
+
+// heldButtons is MouseEvent.buttons after a view's mouse input event. A move
+// names the button it holds, a press the one going down and a release the one
+// coming up; Electron 44 sends no modifiers for a mouse event on Linux
+// (measured), and where it does they name the rest.
+function heldButtons(ie: MouseInput): number {
+  let held = 0;
+  for (const m of ie.modifiers ?? []) held |= HELD_BIT[m.toLowerCase()] ?? 0;
+  const named = BUTTON_BIT[ie.button ?? ''] ?? 0;
+  return ie.type === 'mouseUp' ? held & ~named : held | named;
+}
+
+// The input events that say where the pointer is and what it holds: a leave
+// is not one, since a view parked under a still pointer says it too.
+const POINTER_INPUT = new Set(['mouseMove', 'mouseEnter', 'mouseDown', 'mouseUp']);
+
+// pointerReport is a view's input event as the pointer it reports, or null
+// for any other event.
+export function pointerReport(win: { getContentBounds(): { x: number; y: number } }, ie: MouseInput): PointerReport | null {
+  if (!POINTER_INPUT.has(ie.type)) return null;
+  return { ...toContentPoint(win, { sx: ie.globalX ?? 0, sy: ie.globalY ?? 0 }), buttons: heldButtons(ie) };
+}
+
 // viewPress is a live view's input event as a press on paneId, or null. Main
 // hears a press in every frame before the page can cancel it; a touch's event
 // carries no point, so it lands as a left press on the pane alone.
 export function viewPress(
   win: { getContentBounds(): { x: number; y: number } },
   paneId: string,
-  ie: { type: string; button?: string; globalX?: number; globalY?: number },
+  ie: MouseInput,
 ): ViewPress | null {
   if (ie.type === 'touchStart') return { paneId, button: 0 };
   const button = DOM_BUTTON[ie.button ?? ''];
   if (ie.type !== 'mouseDown' || button === undefined) return null;
-  return { paneId, button, ...toContentPoint(win, { sx: ie.globalX ?? 0, sy: ie.globalY ?? 0 }) };
+  return { paneId, button, ...pointerReport(win, ie) };
 }
 
 // framePress is a press a frame's preload heard (VIEW.press) as a press on

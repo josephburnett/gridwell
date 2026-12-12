@@ -177,6 +177,9 @@ type App struct {
 	// stripScroll is the pointer's last y while a press drags the + menu's
 	// strip (gesture.Armed.StripScroll), nil otherwise.
 	stripScroll *float64
+	// gestureTold is whether main was last told a gesture is in flight; see
+	// tellGesture.
+	gestureTold bool
 
 	// shellAlive caches the ShellTmuxAlive probe by tmux (missing: unknown);
 	// shellAliveProbing single-flights it.

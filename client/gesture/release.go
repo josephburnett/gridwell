@@ -5,9 +5,19 @@ import "strings"
 // MouseEvent.buttons bits. buttons names what is held; MouseEvent.button,
 // what changed.
 const (
-	ButtonsLeft  = 1
-	ButtonsRight = 2
+	ButtonsLeft   = 1
+	ButtonsRight  = 2
+	ButtonsMiddle = 4
 )
+
+// ButtonsOf is the buttons bit of MouseEvent.button b, 0 for a button no
+// gesture is armed by.
+func ButtonsOf(b int) int {
+	if b < 0 || b > 2 {
+		return 0
+	}
+	return [...]int{ButtonsLeft, ButtonsMiddle, ButtonsRight}[b]
+}
 
 // Recovery names the commit path that finishes a release which arrived late.
 type Recovery int
@@ -104,9 +114,10 @@ func Release(button int, armed Armed) Recovery {
 	return FinishNothing
 }
 
-// RecoverRelease reads a move that reports a gesture's own button already up as
-// that release arriving late, so the gesture finishes through its own commit
-// path rather than being cleared.
+// RecoverRelease reads a report from any surface that hears the pointer, the
+// canvas or a live view, of a gesture's own button already up as that release
+// arriving late, so the gesture finishes through its own commit path rather
+// than being cleared.
 func RecoverRelease(buttons int, armed Armed) Recovery {
 	switch {
 	case armed.LeftResize && buttons&ButtonsLeft == 0:
@@ -121,4 +132,11 @@ func RecoverRelease(buttons int, armed Armed) Recovery {
 		return FinishStripScroll
 	}
 	return FinishNothing
+}
+
+// RecoverPress is RecoverRelease for a press of button holding buttons, before
+// the press decides anything (Press): a press of a gesture's own button says
+// that button came up first, so its release was lost.
+func RecoverPress(button, buttons int, armed Armed) Recovery {
+	return RecoverRelease(buttons&^ButtonsOf(button), armed)
 }

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  pointerReport,
   SESSION_PARTITION,
   roundBounds,
   boundsEqual,
@@ -426,4 +427,29 @@ test('framePress takes a press from a frame with its own widget, only as a press
   for (const bad of [undefined, null, {}, { button: 3, sx: 1, sy: 1 }, { button: '0', sx: 1, sy: 1 }, { button: 1 }, { button: 0, sx: 1 }, { button: 0, sx: NaN, sy: 0 }]) {
     assert.equal(framePress(win, 'p1', own, bad), null, JSON.stringify(bad));
   }
+});
+
+// Electron 44 sends no modifiers with a mouse event on Linux (measured): a
+// move names the button it holds, a press the one going down and a release
+// the one coming up. Modifiers, where a platform sends them, name the rest.
+test('pointerReport says what a view\'s mouse event holds', () => {
+  const win = { getContentBounds: () => ({ x: 0, y: 0 }) };
+  const held = (ie: { type: string; button?: string; modifiers?: string[] }) => pointerReport(win, ie)?.buttons;
+  assert.equal(held({ type: 'mouseMove', button: 'none' }), 0);
+  assert.equal(held({ type: 'mouseMove', button: 'right' }), 2);
+  assert.equal(held({ type: 'mouseEnter', button: 'left' }), 1);
+  assert.equal(held({ type: 'mouseDown', button: 'middle' }), 4);
+  assert.equal(held({ type: 'mouseUp', button: 'right' }), 0);
+  assert.equal(held({ type: 'mouseUp', button: 'right', modifiers: ['rightButtonDown', 'leftButtonDown'] }), 1, 'a release is up whatever its modifiers fold in');
+  assert.equal(held({ type: 'mouseMove', button: 'left', modifiers: ['rightbuttondown'] }), 3);
+  assert.equal(held({ type: 'mouseMove' }), 0);
+});
+
+test('pointerReport is a move, an entry, a press or a release, never a leave or a wheel', () => {
+  const win = { getContentBounds: () => ({ x: 100, y: 50 }) };
+  assert.deepEqual(pointerReport(win, { type: 'mouseMove', button: 'right', globalX: 130, globalY: 80 }), { x: 30, y: 30, buttons: 2 });
+  assert.deepEqual(pointerReport(win, { type: 'mouseUp', button: 'right', globalX: 130, globalY: 80 }), { x: 30, y: 30, buttons: 0 });
+  assert.equal(pointerReport(win, { type: 'mouseLeave', button: 'none', globalX: 130, globalY: 80 }), null, 'a view parked under a still pointer says it too');
+  assert.equal(pointerReport(win, { type: 'mouseWheel', globalX: 130, globalY: 80 }), null);
+  assert.equal(pointerReport(win, { type: 'touchStart' }), null);
 });

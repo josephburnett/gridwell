@@ -2,7 +2,7 @@ import { BaseWindow, WebContentsView, Menu, clipboard, session, WebContents } fr
 import type { MenuItemConstructorOptions, MouseInputEvent } from 'electron';
 import * as path from 'node:path';
 import type { WebContentsViewConstructorOptions } from 'electron';
-import type { Bounds, FreezeResult, FrameEvent, NavEvent, ErrorEvent, NoticeSeverity, OpenBelowEvent, FreezeURLEvent, ViewPress, ZoomKeyEvent, EscapeKeyEvent, ViewGoneEvent } from './ipc';
+import type { Bounds, FreezeResult, FrameEvent, NavEvent, ErrorEvent, NoticeSeverity, OpenBelowEvent, FreezeURLEvent, PointerReport, ViewPress, ZoomKeyEvent, EscapeKeyEvent, ViewGoneEvent } from './ipc';
 import {
   SESSION_PARTITION,
   roundBounds,
@@ -24,6 +24,7 @@ import {
   toContentPoint,
   viewPress,
   framePress,
+  pointerReport,
 } from './viewutil';
 import { urlContextMenuTemplate } from './contextmenu';
 import type { ViewFacts } from './mainstats';
@@ -88,6 +89,9 @@ interface Entry extends Guarded {
   userZoom: number;
   captureStreak: StreakState;
   mirrored: MirrorTally;
+  // The pointer as the view last reported it, undefined while a press in a
+  // frame with a widget of its own holds it, which input-event does not hear.
+  pointer?: PointerReport;
 }
 
 // How a view ended outside remove(). close is whether its webContents is still
@@ -114,6 +118,8 @@ interface RegistryCallbacks {
   onEscapeKey?: (ev: EscapeKeyEvent) => void;
   // A view ended outside remove(); see retire().
   onViewGone?: (ev: ViewGoneEvent) => void;
+  // A view heard the pointer while a gesture is in flight; see setGesture.
+  onPointer?: (ev: PointerReport) => void;
 }
 
 // How a view is made, injected so webviews.test.ts runs the registry under
@@ -139,6 +145,8 @@ export class WebviewRegistry {
   // The keyboard's owner the renderer last named: a view's pane, '' for the
   // root. A pane holding no view here is the root's.
   private keyboard = '';
+  // Whether the renderer last said a gesture is in flight.
+  private inFlight = false;
   private readonly rootGuard: Guarded = { paneId: '', presses: 0, focusSettle: null };
   // The e2e reads these through __gwRegistry to tell a synthetic
   // sendInputEvent lost in the input pipeline from a real relay bug.
@@ -169,6 +177,19 @@ export class WebviewRegistry {
   setKeyboard(paneId: string): void {
     this.keyboard = paneId;
     this.applyKeyboard('told');
+  }
+
+  // setGesture stores whether a gesture is in flight: while one is, every
+  // view's pointer is the renderer's, since its release can be heard there.
+  setGesture(inFlight: boolean): void {
+    this.inFlight = inFlight;
+  }
+
+  // pointerOf is the pointer as wc's view last reported it, undefined for any
+  // other webContents or while the view cannot tell.
+  pointerOf(wc: WebContents): PointerReport | undefined {
+    for (const e of this.entries.values()) if (e.view.webContents === wc) return e.pointer;
+    return undefined;
   }
 
   // Test-only: the owner main was last told.
@@ -379,6 +400,7 @@ export class WebviewRegistry {
       const press = framePress(this.win, e.paneId, processes, a);
       if (!press) return;
       e.presses++;
+      e.pointer = undefined;
       this.cb.onPress?.(press);
       return;
     }
@@ -592,8 +614,13 @@ export class WebviewRegistry {
     // isPressInput excludes the registry's own mouseWheel injection.
     e.view.webContents.on('input-event', (_event, input) => {
       if (isPressInput(input.type)) e.presses++;
-      const press = viewPress(this.win, e.paneId, input as Partial<MouseInputEvent> & { type: string });
+      const ie = input as Partial<MouseInputEvent> & { type: string };
+      const press = viewPress(this.win, e.paneId, ie);
       if (press) this.cb.onPress?.(press);
+      const at = pointerReport(this.win, ie);
+      if (!at) return;
+      e.pointer = at;
+      if (this.inFlight && !press) this.cb.onPointer?.(at);
     });
     // A page-initiated navigation makes Chromium focus the new document's
     // widget, and the grab can re-land asynchronously after any one navigation

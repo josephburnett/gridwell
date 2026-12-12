@@ -72,6 +72,19 @@ test('start with the move that made the drag tells it after the forward, counted
   assert.equal(h.traces.at(-1)?.kv?.told, '1');
 });
 
+// The page says the press became a drag only after it ran the move, and main
+// can hear the release first: the forward begins where the view last said the
+// pointer was, its release included, and tells no older move after it.
+test('start with what the view last reported begins the forward there, buttons and all', () => {
+  const h = harness();
+  h.drag.start(h.view, 'p1', { sx: 172, sy: 90 }, { x: 80, y: 40, buttons: 0 });
+  assert.deepEqual(h.sent, [{ channel: EV.rightForward, payload: { id: 1, x: 80, y: 40, buttons: 0 } }]);
+  h.input('mouseLeave');
+  Object.assign(h.cursor, { sx: 180, sy: 90 });
+  h.tick();
+  assert.deepEqual(moves(h.sent), [], 'the clock told the point the forward began at');
+});
+
 test('a leave starts the clock, which tells only a point the page was not told', () => {
   const h = harness();
   h.drag.start(h.view, 'p1');

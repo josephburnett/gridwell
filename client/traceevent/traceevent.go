@@ -507,6 +507,13 @@ func Release(paneID string, button int) Event {
 	return Event{Src: "gesture", Kind: "release", Msg: buttonName(button), KV: kv("pane", paneID)}
 }
 
+// LateRelease is a release that never came, learned from a report of the
+// gesture's own button up (gesture.RecoverRelease): held names the gestures
+// armed then, via the surface that reported it.
+func LateRelease(paneID, held, via string) Event {
+	return Event{Src: "gesture", Kind: "release-late", Msg: via, KV: kv("pane", paneID, "held", held)}
+}
+
 // Cancel is Esc letting go of the drag armed in paneID; what it put back is
 // gesture.Escape's.
 func Cancel(paneID string, relayed bool) Event {

@@ -567,6 +567,9 @@ func TestFlushFailedIsTheTracesOwn(t *testing.T) {
 // A dropped press says why, so a dump tells a gesture left armed from a pane
 // that went.
 func TestPressDroppedSaysWhy(t *testing.T) {
+	if e := LateRelease("p2", "band", "live view"); e.Kind != "release-late" || e.Msg != "live view" || e.KV["held"] != "band" || e.KV["pane"] != "p2" {
+		t.Errorf("LateRelease = %+v", e)
+	}
 	if e := PressDropped("p1", 0, "right-drag"); e.Kind != "press-dropped" || e.KV["why"] != "armed" || e.KV["held"] != "right-drag" {
 		t.Errorf("an armed drop reads %+v", e)
 	}

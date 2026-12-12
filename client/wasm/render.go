@@ -422,6 +422,7 @@ func (a *App) paintFrame() {
 	a.syncShellOverlayPosition()
 	a.syncURLViews()
 	a.applyKeyboard(false)
+	a.tellGesture()
 	a.syncMirrors(rects)
 	a.syncView(rects)
 	a.drawBottomBar()

@@ -142,11 +142,12 @@ func (a *App) onRightDown(p *pane.Pane, r pane.Rect, sx, sy float64, intent drag
 }
 
 // viewPress is a press main heard on a live url view: the pane the view
-// serves and the point, which a touch's press does not carry.
+// serves, whether it has a point, which a touch's press does not carry, and
+// the pointer it reports.
 type viewPress struct {
 	paneID string
-	sx, sy float64
 	at     bool
+	pointerReport
 }
 
 // onViewPress lands a press main heard on a live url view, from any frame of
@@ -155,6 +156,10 @@ type viewPress struct {
 // a right press waits for the view to say it became a drag.
 func (a *App) onViewPress(vp viewPress, button int) {
 	a.emit(traceevent.Press(vp.paneID, button, traceevent.Mods{}, true))
+	defer a.tellGesture()
+	if vp.known {
+		a.recover(gesture.RecoverPress(button, vp.buttons, a.armed()), vp.sx, vp.sy, "live view press")
+	}
 	armed := a.armed()
 	act := gesture.Press(a.trans.Any(), armed)
 	if act == gesture.PressNothing {
@@ -185,8 +190,11 @@ func (a *App) onViewPress(vp viewPress, button int) {
 // onForwardedRightDown begins the right-button pane gesture the last right
 // press over a live url view became, at that press; the view keeps the rest of
 // the drag, which main forwards too. Main hears once that forward id is over:
-// when the gesture it armed is dropped, or now when it armed none.
-func (a *App) onForwardedRightDown(id int) {
+// when the gesture it armed is dropped, or now when it armed none. at is the
+// pointer as the view last reported it, which can be its release: the page
+// says a press became a drag only after main has heard what followed it.
+func (a *App) onForwardedRightDown(id int, at pointerReport) {
+	defer a.tellGesture()
 	vp := a.viewRight
 	a.viewRight = nil
 	before := a.rightDrag
@@ -199,9 +207,20 @@ func (a *App) onForwardedRightDown(id int) {
 	}
 	if rd := a.rightDrag; rd != nil && rd != before {
 		rd.forward = id
+		if at.known {
+			a.pointerAt(at.sx, at.sy, at.buttons, "live view")
+		}
 		return
 	}
 	a.bridgeRightForwardEnded(id)
+}
+
+// pointerReport is the pointer as a surface main hears reported it, buttons
+// known only when the report says what is held.
+type pointerReport struct {
+	sx, sy  float64
+	buttons int
+	known   bool
 }
 
 // onRightMove is the only path that mutates the tree mid-drag; the rest preview.

@@ -169,3 +169,30 @@ func TestArmedHeldNamesEachArm(t *testing.T) {
 		t.Errorf("every arm reads %q", got)
 	}
 }
+
+// A press of a gesture's own button says its release was lost; a press of
+// another button says only what that report holds.
+func TestRecoverPress(t *testing.T) {
+	tests := []struct {
+		name            string
+		button, buttons int
+		armed           Armed
+		want            Recovery
+	}{
+		{"nothing armed", 0, ButtonsLeft, Armed{}, FinishNothing},
+		{"left press, right drag, right up", 0, ButtonsLeft, Armed{RightDrag: true}, FinishRightDrag},
+		{"left press, right drag, right held", 0, ButtonsLeft | ButtonsRight, Armed{RightDrag: true}, FinishNothing},
+		{"left press during a left drag", 0, ButtonsLeft, Armed{Drag: true}, FinishLeftDrag},
+		{"right press during a right copy", 2, ButtonsRight, Armed{RightDrag: true, Drag: true, DragCreates: true}, FinishRightDrag},
+		{"middle press, left drag, left held", 1, ButtonsLeft | ButtonsMiddle, Armed{Drag: true}, FinishNothing},
+		{"middle press, band, left up", 1, ButtonsMiddle, Armed{Band: true}, FinishBand},
+		{"a fourth button holds nothing back", 3, ButtonsLeft, Armed{LeftResize: true}, FinishNothing},
+	}
+	for _, c := range tests {
+		t.Run(c.name, func(t *testing.T) {
+			if got := RecoverPress(c.button, c.buttons, c.armed); got != c.want {
+				t.Errorf("RecoverPress(%d, %d, %+v) = %v, want %v", c.button, c.buttons, c.armed, got, c.want)
+			}
+		})
+	}
+}

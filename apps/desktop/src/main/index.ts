@@ -107,6 +107,7 @@ async function boot(): Promise<void> {
     onZoomKey: forwarder(rootWC, EV.zoomKey),
     onEscapeKey: forwarder(rootWC, EV.escapeKey),
     onViewGone: forwarder(rootWC, EV.viewGone),
+    onPointer: forwarder(rootWC, EV.pointer),
   });
   registry = reg;
   pump = new MirrorPump(async (paneIds) => {

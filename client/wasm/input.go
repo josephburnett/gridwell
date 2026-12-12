@@ -432,6 +432,8 @@ func (a *App) onMouseDown(this js.Value, args []js.Value) any {
 	sx, sy := mouseXY(ev, a.canvas)
 	button, mods := ev.Get("button").Int(), modsOf(ev)
 	a.emit(traceevent.Press(a.paneIDAt(sx, sy), button, mods, false))
+	defer a.tellGesture()
+	a.recover(gesture.RecoverPress(button, ev.Get("buttons").Int(), a.armed()), sx, sy, "press")
 	s := a.pressSite(sx, sy, button, mods)
 	armed := a.armed()
 	s.in.Act = gesture.Press(a.trans.Any(), armed)
@@ -574,10 +576,40 @@ func (a *App) armLeftDrag(s pressSite, sx, sy float64, mods traceevent.Mods) {
 
 func (a *App) onMouseMove(this js.Value, args []js.Value) any {
 	sx, sy := mouseXY(args[0], a.canvas)
-	if !a.finishRelease(gesture.RecoverRelease(args[0].Get("buttons").Int(), a.armed()), sx, sy) {
+	a.pointerAt(sx, sy, args[0].Get("buttons").Int(), "canvas")
+	return nil
+}
+
+// pointerAt is a report of the pointer at (sx, sy) holding buttons from any
+// surface that hears it, via names which: a gesture whose own button it
+// reports up ends there, and any other moves there.
+func (a *App) pointerAt(sx, sy float64, buttons int, via string) {
+	defer a.tellGesture()
+	if !a.recover(gesture.RecoverRelease(buttons, a.armed()), sx, sy, via) {
 		a.moveTo(sx, sy)
 	}
-	return nil
+}
+
+// recover finishes r, a release learned late from a report via names, and
+// records it; false when r finishes nothing.
+func (a *App) recover(r gesture.Recovery, sx, sy float64, via string) bool {
+	if r == gesture.FinishNothing {
+		return false
+	}
+	a.emit(traceevent.LateRelease(a.paneIDAt(sx, sy), a.armed().Held(), via))
+	return a.finishRelease(r, sx, sy)
+}
+
+// tellGesture tells main whether a gesture is in flight, when that changed,
+// so main reports every live view's pointer while one is: a view that hears
+// the pointer is a surface its release can be learned on.
+func (a *App) tellGesture() {
+	in := a.armed().InFlight()
+	if in == a.gestureTold {
+		return
+	}
+	a.gestureTold = in
+	a.bridgeVerb("setGesture", map[string]any{"inFlight": in}, nil, nil)
 }
 
 // moveTo moves every armed gesture, and the menu's hover, to (sx, sy), as
@@ -706,6 +738,7 @@ func (a *App) onMouseUp(this js.Value, args []js.Value) any {
 	sx, sy := mouseXY(args[0], a.canvas)
 	a.emit(traceevent.Release(a.paneIDAt(sx, sy), args[0].Get("button").Int()))
 	a.finishRelease(gesture.Release(args[0].Get("button").Int(), a.armed()), sx, sy)
+	a.tellGesture()
 	return nil
 }
 

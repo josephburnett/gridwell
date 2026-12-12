@@ -22,6 +22,7 @@ const LISTENERS = {
   onEscapeKey: EV.escapeKey,
   onViewGone: EV.viewGone,
   onError: EV.error,
+  onPointer: EV.pointer,
 } as const;
 
 // A listener takes the callback and returns its unsubscribe.
@@ -55,6 +56,8 @@ const VERBS = {
   setKeyboard: CH.setKeyboard,
   // The gesture an onRightForward armed is over; see ForwardArgs.
   rightForwardEnded: CH.rightForwardEnded,
+  // Whether a gesture is in flight; see GestureArgs.
+  setGesture: CH.setGesture,
   removeWebview: CH.remove,
   // What removeWebview answers, the view kept live; a copy's source state.
   snapshotWebview: CH.snapshot,

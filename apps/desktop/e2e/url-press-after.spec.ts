@@ -3,6 +3,7 @@ import { test, expect, homePassword, loginToken } from './fixtures';
 import type { GridwellDriver } from './driver';
 import { dumpViaAPI } from './trace';
 import { XPointer } from './xpointer';
+import { tileAt } from './oracle';
 
 // A left press in the middle of an unfocused live url pane moves pane focus
 // after whatever the pointer did before it over a live view: a scroll, a
@@ -54,10 +55,12 @@ async function twoLive(app: ElectronApplication, gw: GridwellDriver, window: Pag
   return { left, right };
 }
 
-// middle is the middle of paneId's view, in canvas pixels.
+// middle is the middle of paneId's view, in canvas pixels, once it is on its
+// pane: a ghost's landing keeps it parked a moment after its gesture.
 async function middle(app: ElectronApplication, paneId: string): Promise<Pt> {
-  const v = await app.evaluate((_e, id) => (globalThis as any).__gwRegistry.viewBoundsFor(id), paneId);
-  expect(v && v.x >= 0, `${paneId}'s view is on its pane`).toBe(true);
+  const bounds = () => app.evaluate((_e, id) => (globalThis as any).__gwRegistry.viewBoundsFor(id), paneId);
+  await expect.poll(() => bounds().then((v) => v?.x ?? -1), { message: `${paneId}'s view is on its pane` }).toBeGreaterThanOrEqual(0);
+  const v = await bounds();
   return { x: Math.round(v.x + v.width / 2), y: Math.round(v.y + v.height / 2) };
 }
 
@@ -150,6 +153,149 @@ for (const end of ['another view', 'the canvas', 'outside the window'] as const)
       xp.close();
     }
   });
+}
+
+// The page says a right press became a drag at a move, and main can hear the
+// release before that word: the view's input reaches main first, the page's
+// word only once the page ran the move (CI, 2026-12-11, the release outside
+// the window). Main holds the word it heard until the view's release, and
+// the pointer stays outside, so no surface hears it after: the drag ends on
+// what main heard last, the release.
+test('a right-drag from a view ends when the view said so only after its release', async ({ electronApp, gw, home, window }) => {
+  await gw.resizeWindow(electronApp, 900, 600);
+  const { left, right } = await twoLive(electronApp, gw, window, 'gwafterlate');
+  await electronApp.evaluate(({ ipcMain }) => {
+    const g = globalThis as any;
+    const ch = 'gw:view-rightdown'; // VIEW.rightdown
+    const [word] = ipcMain.listeners(ch) as ((e: any, a: unknown) => void)[];
+    ipcMain.removeListener(ch, word);
+    ipcMain.on(ch, (e: any, a: unknown) => {
+      g.__gwWord = 'held';
+      const after = (_ev: unknown, ie: { type: string }) => {
+        if (ie.type !== 'mouseUp') return;
+        e.sender.removeListener('input-event', after);
+        g.__gwWord = 'told';
+        word(e, a);
+      };
+      e.sender.on('input-event', after);
+    });
+  });
+  const word = () => electronApp.evaluate(() => (globalThis as any).__gwWord);
+  const xp = await XPointer.open(electronApp);
+  try {
+    const r = await middle(electronApp, right);
+    const past = { x: r.x + 60, y: r.y };
+    const out = { x: 960, y: r.y };
+    await xp.move(r.x, r.y);
+    await xp.down(3);
+    await glide(xp, r, past, 6);
+    await expect.poll(word, { message: 'the page said the press became a drag' }).toBe('held');
+    await glide(xp, past, out, 6);
+    await xp.up(3);
+    await expect.poll(word, { message: 'main heard the word after the release' }).toBe('told');
+    await expect
+      .poll(() => window.evaluate(() => (window as any).__gridwellTest.idleDetail().rightDrag), { message: 'the right-drag the view announced after its release ended', timeout: 5_000 })
+      .toBe(false);
+    await pressLands(electronApp, gw, home, xp, out, left);
+  } finally {
+    xp.close();
+  }
+});
+
+// A gesture pressed on the canvas whose release never comes: the press is
+// Playwright's, which reaches the root page alone, and no release follows it.
+// The OS pointer then moves over the live view of the other pane, or presses
+// there with no move, and the gesture ends where it is heard, so the press
+// lands. A drag short of its threshold, a pan and a band park only their own
+// pane, so the view hears the pointer (EV.pointer, EV.press); the rest park
+// every view and the canvas hears it. Each kind is pressed in the grid pane
+// on the left: at a text tile's centre, near its corner, on the background,
+// at the pane's edge or on the divider.
+type Press = { at: 'centre' | 'corner' | 'background' | 'edge' | 'divider'; button: 'left' | 'right'; shift?: boolean; dx: number; armed: string };
+const kinds: Record<string, Press> = {
+  'left tile drag short of the threshold': { at: 'centre', button: 'left', dx: 1, armed: 'dragging' },
+  'left tile drag past the threshold': { at: 'centre', button: 'left', dx: 40, armed: 'dragging' },
+  pan: { at: 'background', button: 'left', dx: 40, armed: 'dragging' },
+  'band sweep': { at: 'background', button: 'left', shift: true, dx: 40, armed: 'band' },
+  'divider resize': { at: 'divider', button: 'left', dx: -30, armed: 'leftResize' },
+  'right copy short of the threshold': { at: 'centre', button: 'right', dx: 1, armed: 'rightDrag' },
+  'right copy past the threshold': { at: 'centre', button: 'right', dx: 40, armed: 'rightDrag' },
+  'tile resize': { at: 'corner', button: 'right', dx: 20, armed: 'rightDrag' },
+  swap: { at: 'background', button: 'right', dx: 40, armed: 'rightDrag' },
+  split: { at: 'edge', button: 'right', dx: 60, armed: 'rightDrag' },
+};
+
+for (const [kind, k] of Object.entries(kinds)) {
+  for (const then of ['moves over', 'presses']) {
+    test(`a ${kind} whose release is lost ends when the pointer ${then} a live view`, async ({ electronApp, gw, home, window }) => {
+      await gw.enterSource('home');
+      await gw.splitFocusedPaneVertical();
+      await gw.waitIdle();
+      await goLive(electronApp, gw, window, `gwlost${kind.replace(/[^a-z]/g, '')}${then.length}`, 1);
+      const view = (await gw.focused()).id;
+      const grid = (await gw.panes()).find((p) => p.id !== view)!;
+      await gw.focusPane(grid);
+      const cx = Math.round(grid.cx);
+      const cy = Math.round(grid.cy);
+      await gw.openMenu();
+      await gw.dragCreate('markdown', cx, cy);
+      const tile = tileAt(await gw.getGrid(grid.gridID), 'text', cx, cy)!;
+      expect(tile, 'the text tile landed').toBeTruthy();
+      await gw.waitClientTileAt(grid.id, cx, cy, tile.id);
+      // An open menu parks every live view.
+      const menu = await gw.menu();
+      if (menu.open) await window.mouse.click(menu.plusX, menu.plusY);
+      await expect.poll(() => gw.menu().then((m) => m.open), { message: 'the menu closed' }).toBe(false);
+      await gw.waitIdle();
+      const [tx, ty, tw, th] = [Number(tile.x ?? 0), Number(tile.y ?? 0), Number(tile.w ?? 1), Number(tile.h ?? 1)];
+      const c0 = await gw.cellCenter(grid.id, tx, ty);
+      const cell = (await gw.cellCenter(grid.id, tx + 1, ty)).x - c0.x;
+      const top = { x: c0.x - cell / 2, y: c0.y - cell / 2 };
+      const p = (await gw.panes()).find((q) => q.id === grid.id)!;
+      const at = {
+        centre: { x: top.x + (tw * cell) / 2, y: top.y + (th * cell) / 2 },
+        corner: { x: top.x + cell * 0.15, y: top.y + cell * 0.15 },
+        background: { x: p.x + p.w * 0.25, y: p.y + p.h * 0.85 },
+        edge: { x: p.x + 4, y: p.y + p.h * 0.6 },
+        divider: { x: p.x + p.w - 3, y: p.y + p.h * 0.6 },
+      }[k.at];
+      expect(
+        k.at !== 'background' || at.x < top.x || at.y > top.y + th * cell,
+        `the background press at ${JSON.stringify(at)} misses the tile at ${JSON.stringify(top)}`,
+      ).toBe(true);
+      const xp = await XPointer.open(electronApp);
+      try {
+        const v = await middle(electronApp, view);
+        await xp.move(v.x, v.y);
+        await gw.waitIdle();
+        if (k.shift) await window.keyboard.down('Shift');
+        await window.mouse.move(at.x, at.y);
+        await window.mouse.down({ button: k.button });
+        await window.mouse.move(at.x + k.dx / 2, at.y);
+        await window.mouse.move(at.x + k.dx, at.y);
+        if (k.shift) await window.keyboard.up('Shift');
+        expect(await window.evaluate(() => (window as any).__gridwellTest.idleDetail()), `the ${kind} armed`).toMatchObject({ [k.armed]: true });
+        if (then === 'presses') {
+          // Where the pointer already is: no move comes before the press.
+          await xp.down(1);
+          await xp.up(1);
+          await expect.poll(() => gw.focused().then((f) => f.id), { message: `the press after the ${kind} moved pane focus`, timeout: 5_000 }).toBe(view);
+          return;
+        }
+        await glide(xp, v, { x: v.x + 20, y: v.y + 20 }, 4);
+        await expect
+          .poll(() => window.evaluate(() => { const d = (window as any).__gridwellTest.idleDetail(); return d.dragging || d.leftResize || d.rightDrag || d.band; }), {
+            message: `the ${kind} ended at the pointer the view heard`,
+            timeout: 5_000,
+          })
+          .toBe(false);
+        await pressLands(electronApp, gw, home, xp, { x: v.x + 20, y: v.y + 20 }, view);
+      } finally {
+        xp.close();
+        await window.mouse.up({ button: k.button });
+      }
+    });
+  }
 }
 
 test('a press on a live view lands after a right-click a view hands its page', async ({ electronApp, gw, home, window }) => {
