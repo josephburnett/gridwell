@@ -1,6 +1,9 @@
 package gesture
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 // String names the verdicts in failure messages; production code switches on
 // them and never prints one.
@@ -194,5 +197,51 @@ func TestRecoverPress(t *testing.T) {
 				t.Errorf("RecoverPress(%d, %d, %+v) = %v, want %v", c.button, c.buttons, c.armed, got, c.want)
 			}
 		})
+	}
+}
+
+// Every gesture Armed can hold ends when any surface that hears the pointer,
+// the canvas or a live view, reports its own button up, a move or a press of
+// that button, through the commit path its own release takes. A field added
+// to Armed that puts a gesture in flight fails here until its release and its
+// late release are named.
+func TestEveryArmEndsOnAReportOfItsButtonUp(t *testing.T) {
+	typ := reflect.TypeOf(Armed{})
+	arms := 0
+	for i := 0; i < typ.NumField(); i++ {
+		var a Armed
+		f := reflect.ValueOf(&a).Elem().Field(i)
+		if f.Kind() != reflect.Bool {
+			t.Fatalf("Armed.%s is not a bool: say how a lost release ends it", typ.Field(i).Name)
+		}
+		f.SetBool(true)
+		if !a.InFlight() {
+			continue // a modifier of another arm: DragCreates, Pan
+		}
+		arms++
+		name := typ.Field(i).Name
+		own := -1
+		for b := 0; b <= 2; b++ {
+			if Release(b, a) != FinishNothing {
+				own = b
+			}
+		}
+		if own < 0 {
+			t.Errorf("%s: no button's release finishes it", name)
+			continue
+		}
+		want := Release(own, a)
+		if got := RecoverRelease(0, a); got != want {
+			t.Errorf("%s: a report with no button held = %v, its release = %v", name, got, want)
+		}
+		if got := RecoverPress(own, ButtonsOf(own), a); got != want {
+			t.Errorf("%s: a press of its own button = %v, its release = %v", name, got, want)
+		}
+		if got := RecoverRelease(ButtonsOf(own), a); got != FinishNothing {
+			t.Errorf("%s: a report with its button still held = %v", name, got)
+		}
+	}
+	if arms == 0 {
+		t.Fatal("no field of Armed puts a gesture in flight")
 	}
 }
