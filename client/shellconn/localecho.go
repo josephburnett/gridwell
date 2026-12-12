@@ -119,6 +119,9 @@ func NewLocalEcho() *LocalEcho {
 // Pending is how many guesses wait for the node.
 func (e *LocalEcho) Pending() int { return len(e.guesses) }
 
+// EpochConfirmed is whether a key guessed now is drawn on a slow link.
+func (e *LocalEcho) EpochConfirmed() bool { return !e.blind && e.epoch <= e.confirmedEpoch }
+
 // Key is one key the terminal sent: a printable one-cell character typed at
 // the end of the row, short of the last column, is guessed, and a backspace
 // over this epoch's guesses; anything else starts a new epoch.

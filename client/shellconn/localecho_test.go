@@ -157,6 +157,35 @@ func TestLocalEchoOutputNobodyTypedStartsAnEpoch(t *testing.T) {
 	}
 }
 
+// A key typed before the prompt is drawn is wrong, and its echo is then
+// output nobody typed: showing stays on, but the epoch is unconfirmed, so
+// the next key is not drawn until one of its own echoes.
+func TestLocalEchoAKeyAheadOfThePromptLeavesTheEpochUnconfirmed(t *testing.T) {
+	r := newRig(t)
+	r.slow(100, "a")
+	if !r.e.EpochConfirmed() {
+		t.Fatal("an echoed key did not confirm its epoch")
+	}
+	r.key("\r")
+	r.s = newScreen("", 20)
+	r.node(100, "")
+	r.key("x")
+	r.node(100, "$ ")
+	r.node(100, "x")
+	if s := r.e.Stats(); !s.Showing || s.Wrong != 1 || r.e.EpochConfirmed() {
+		t.Fatalf("x ahead of the prompt: confirmed %v, %+v", r.e.EpochConfirmed(), s)
+	}
+	r.key("y")
+	if got := r.shown(); got != "" {
+		t.Fatalf("a key in an unconfirmed epoch showed %q", got)
+	}
+	r.node(100, "y")
+	r.key("z")
+	if got := r.shown(); got != "z" || !r.e.EpochConfirmed() {
+		t.Fatalf("after its own echo: shown %q, confirmed %v", got, r.e.EpochConfirmed())
+	}
+}
+
 func TestLocalEchoWrongGuessDiscardsAll(t *testing.T) {
 	r := newRig(t)
 	r.slow(100, "a")

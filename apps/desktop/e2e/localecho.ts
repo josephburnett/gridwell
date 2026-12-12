@@ -14,6 +14,7 @@ type Echo = {
   confirmed: number;
   wrong: number;
   pending: number;
+  epochConfirmed: boolean;
   // keys counts each key by what became of it (shellconn.LocalEchoKey), and
   // untyped the epochs output nobody typed started.
   keys: Record<string, number>;
@@ -108,18 +109,25 @@ async function ink(window: Page, url: string, c0: number, c1: number, row: numbe
 // hold it; the echo replaces it; a capture never holds it; and a key typed
 // with echo off is never drawn.
 export async function slowLink(window: Page, gw: GridwellDriver): Promise<void> {
-  // One echoed key confirms the epoch; the delay is smoothed, so a fast
-  // start takes a few to lift.
+  // A guess is drawn once showing is on and an echoed key has confirmed its
+  // epoch. Showing can be on before the first x, and an x typed before the
+  // prompt is drawn confirms nothing (shellconn's
+  // TestLocalEchoAKeyAheadOfThePromptLeavesTheEpochUnconfirmed), so both are
+  // read under the hold y is typed in, once x's echo is parsed and the
+  // prompt before it with it. The delay is smoothed, so a fast start takes
+  // a few to lift.
   let e: Echo;
-  let i = 0;
-  do {
+  for (let i = 0; ; i++) {
     await slowKey(window, 'x');
+    await hook(window, 'holdShellOutput');
     e = await echoOf(window);
-  } while (++i < 8 && !e.showing);
+    if ((e.showing && e.epochConfirmed) || i === 7) break;
+    await hook(window, 'releaseShellOutput');
+  }
   expect(e.showing, `a ${LINK_MS} ms link shows, delay ${e.delayMs}`).toBe(true);
+  expect(e.epochConfirmed, 'an echoed x confirmed the epoch').toBe(true);
   expect(e.inScreen).toContain('xterm-screen');
 
-  await hook(window, 'holdShellOutput');
   await window.keyboard.type('y');
   await expect.poll(async () => (await echoOf(window)).drawn).toBe('y');
   // The typed line is the terminal's last; the attach marker above it is

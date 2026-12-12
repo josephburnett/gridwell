@@ -462,7 +462,7 @@ func (a *App) thLocalEcho(js.Value, []js.Value) any {
 	}
 	return map[string]any{"showing": s.Showing, "delayMs": s.DelayMs, "made": s.Made,
 		"confirmed": s.Confirmed, "wrong": s.Wrong, "pending": conn.echo.Pending(),
-		"keys": keys, "untyped": s.Untyped,
+		"keys": keys, "untyped": s.Untyped, "epochConfirmed": conn.echo.EpochConfirmed(),
 		"drawn": drawn, "draws": a.e2e.localEchoDraws,
 		"inScreen": conn.echoNode.Get("parentNode").Get("className").String()}
 }
