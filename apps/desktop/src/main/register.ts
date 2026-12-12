@@ -99,6 +99,7 @@ export function registerWebviewIpc(
     registry.heardInFrame(view, processes, a);
   });
   on(VIEW.rightdown, ({ sender: view }, at: unknown): void => {
+    ((globalThis as any).__gwDbg ??= []).push(`${Date.now() % 100000} WORD ${JSON.stringify(at)}`);
     drags.start(view, registry.paneOf(view) ?? '', screenPointOf(at), registry.pointerOf(view));
   });
 

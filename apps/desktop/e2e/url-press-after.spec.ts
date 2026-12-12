@@ -77,6 +77,27 @@ async function glide(xp: XPointer, a: Pt, b: Pt, steps = 8): Promise<void> {
   }
 }
 
+
+// DEBUG: main's, the pages' and the root's events, for the macOS job.
+async function dbgArm(app: ElectronApplication, _window: Page): Promise<void> {
+  await app.evaluate(async ({ webContents }) => {
+    for (const w of webContents.getAllWebContents()) {
+      try {
+        await w.executeJavaScript(`(() => { if (window.__plog) return; const t0 = Date.now(); window.__plog = []; for (const ty of ['pointerdown','pointerup','mouseup','mousedown','contextmenu','mouseleave','pointercancel','lostpointercapture']) window.addEventListener(ty, (e) => window.__plog.push((Date.now()%100000)+' '+ty+' b='+e.button+' bs='+e.buttons+' sx='+e.screenX), true); let n=0; window.addEventListener('pointermove', (e) => { if (n++ % 5 === 0) window.__plog.push((Date.now()%100000)+' pointermove bs='+e.buttons+' sx='+e.screenX); }, true); })()`);
+      } catch {}
+    }
+  });
+}
+async function dbgDump(app: ElectronApplication, _window: Page, gw: GridwellDriver, home: string, name: string): Promise<void> {
+  const main = await app.evaluate(() => (globalThis as any).__gwDbg ?? []);
+  const pages = await app.evaluate(async ({ webContents }) =>
+    Promise.all(webContents.getAllWebContents().map(async (w) => { try { return `wc${w.id} ${w.getURL().slice(-40)}: ` + JSON.stringify(await w.executeJavaScript('window.__plog || []')); } catch { return ''; } })),
+  );
+  const token = await loginToken(gw.origin, homePassword(home));
+  const recs = (await dumpViaAPI(gw.origin, token)).filter((l) => ['press', 'press-dropped', 'release', 'release-late', 'drag-follow', 'drag-blind', 'drag-end', 'cancel'].includes(l.kind)).slice(-20).map((l) => `${(l.ct ?? 0) % 100000} ${l.origin} ${l.kind} ${l.msg} ${JSON.stringify(l.kv ?? {})}`);
+  console.log(`DBGMAC ${name}\n` + main.slice(-150).join('\n') + '\n--pages\n' + pages.join('\n') + '\n--client\n' + recs.join('\n') + '\nDBGEND');
+}
+
 // pressLands clicks the left button at the middle of paneId's view and
 // asserts pane focus moved there, naming every press the client dropped.
 async function pressLands(app: ElectronApplication, gw: GridwellDriver, home: string, xp: XPointer, from: Pt, paneId: string): Promise<void> {
@@ -135,6 +156,7 @@ for (const end of ['another view', 'the canvas', 'outside the window'] as const)
     if (end === 'outside the window') await gw.resizeWindow(electronApp, 900, 600);
     const { left, right } = await twoLive(electronApp, gw, window, `gwafterright${end.replace(/[^a-z]/g, '')}`);
     const xp = await XPointer.open(electronApp);
+    await dbgArm(electronApp, window);
     try {
       const r = await middle(electronApp, right);
       const panes = await gw.panes();
@@ -162,6 +184,7 @@ for (const end of ['another view', 'the canvas', 'outside the window'] as const)
       await pressLands(electronApp, gw, home, xp, r, unfocused);
     } finally {
       xp.close();
+      await dbgDump(electronApp, window, gw, home, `end ${end}`).catch(() => {});
     }
   });
 }
@@ -193,6 +216,7 @@ test('a right-drag from a view ends when the view said so only after its release
   });
   const word = () => electronApp.evaluate(() => (globalThis as any).__gwWord);
   const xp = await XPointer.open(electronApp);
+  await dbgArm(electronApp, window);
   try {
     const r = await middle(electronApp, right);
     const past = { x: r.x + 60, y: r.y };
@@ -210,6 +234,7 @@ test('a right-drag from a view ends when the view said so only after its release
     await pressLands(electronApp, gw, home, xp, out, left);
   } finally {
     xp.close();
+    await dbgDump(electronApp, window, gw, home, 'late').catch(() => {});
   }
 });
 
@@ -267,6 +292,7 @@ async function lateReleases(gw: GridwellDriver, home: string): Promise<unknown[]
 test('a held right-drag from a live view stays armed over the view, another view and the canvas, and swaps', async ({ electronApp, gw, home, window }) => {
   const { left, right } = await twoLive(electronApp, gw, window, 'gwheldswap');
   const xp = await XPointer.open(electronApp);
+  await dbgArm(electronApp, window);
   try {
     const r = await middle(electronApp, right);
     const l = await middle(electronApp, left);
@@ -290,6 +316,7 @@ test('a held right-drag from a live view stays armed over the view, another view
     expect(await lateReleases(gw, home), 'no release was learned late').toEqual([]);
   } finally {
     xp.close();
+    await dbgDump(electronApp, window, gw, home, 'held').catch(() => {});
   }
 });
 
