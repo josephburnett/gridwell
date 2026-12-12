@@ -638,21 +638,22 @@ app.whenReady().then(async () => {
   await regB.remove('paneB2');
   console.log('setBounds ok: equal bounds are a no-op, a changed width recomputes the zoom');
 
-  // ── remove() cannot detach: the blank-overlay report ────────────────────
-  // Destroying the window under the registry, which is what a host-side close
-  // does, makes removeChildView throw. remove() must still complete and say why
-  // a blank rectangle is covering a pane.
+  // ── remove() after its window is destroyed, as at quit ──────────────────
+  // A destroyed window throws on a read of contentView and does not close
+  // the pages of the views it held. remove() must resolve, close the page,
+  // and report no detach failure, since a destroyed window shows nothing.
   const detachErrs: string[] = [];
   const doomed = new BaseWindow({ width: 300, height: 200, show: false });
   const regX = new WebviewRegistry(doomed, rootView.webContents, { onError: (ev) => detachErrs.push(ev.message) });
   await regX.place('paneX', 'u1/64', DATA_URL, { x: 0, y: 0, width: 300, height: 200 });
+  const wcX = regX.webContentsFor('paneX')!;
   doomed.destroy();
   await new Promise((r) => setTimeout(r, 200));
+  if (wcX.isDestroyed()) fail('a destroyed window closed its view\'s page itself; remove() need not');
   await regX.remove('paneX'); // must resolve, never throw
-  if (!detachErrs.some((m) => m.includes('failed to detach live view'))) {
-    fail(`a failed detach was not reported (errors: ${JSON.stringify(detachErrs)})`);
-  }
-  console.log('detach failure ok: remove resolved and the blank overlay was reported');
+  if (detachErrs.length) fail(`remove() after the window was destroyed reported: ${JSON.stringify(detachErrs)}`);
+  if (!(await waitFor(() => wcX.isDestroyed(), 2000))) fail('remove() left the page of a view whose window was destroyed open');
+  console.log('destroyed window ok: remove resolved quietly and closed the page');
 
   // ── remove() commits DOM storage before the renderer dies ───────────────
   // Chromium flushes localStorage lazily, so an abrupt close can drop a site's

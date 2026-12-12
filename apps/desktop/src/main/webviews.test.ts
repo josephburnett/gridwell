@@ -106,6 +106,7 @@ interface Rig {
   below: OpenBelowEvent[];
   presses: ViewPress[];
   frames: FrameEvent[];
+  win: { destroyed: boolean; contentView: { removeChildView: (v: FakeView) => void } };
 }
 
 function rig(): Rig {
@@ -123,10 +124,23 @@ function rig(): Rig {
   const below: OpenBelowEvent[] = [];
   const presses: ViewPress[] = [];
   const frames: FrameEvent[] = [];
+  const contentView = {
+    addChildView: (v: FakeView) => children.add(v),
+    removeChildView: (v: FakeView) => children.delete(v),
+  };
+  // A destroyed window throws on every read, as Electron's does.
+  const state = { destroyed: false };
   const win = {
-    contentView: {
-      addChildView: (v: FakeView) => children.add(v),
-      removeChildView: (v: FakeView) => children.delete(v),
+    get destroyed() {
+      return state.destroyed;
+    },
+    set destroyed(v: boolean) {
+      state.destroyed = v;
+    },
+    isDestroyed: () => state.destroyed,
+    get contentView() {
+      if (state.destroyed) throw new TypeError('Object has been destroyed');
+      return contentView;
     },
     setFullScreen: () => {},
     isFullScreen: () => false,
@@ -159,7 +173,7 @@ function rig(): Rig {
     winFocused.now = true;
     for (const fn of winFocus) fn();
   };
-  return { reg, views, errors, gone, navs, root, winFocused, focusWindow, escapes, children, records, below, presses, frames };
+  return { reg, views, errors, gone, navs, root, winFocused, focusWindow, escapes, children, records, below, presses, frames, win: win as unknown as Rig['win'] };
 }
 
 const BOUNDS = { x: 10, y: 20, width: 400, height: 300 };
@@ -248,6 +262,48 @@ test('a renderer that dies under remove() is remove()\'s to report', async () =>
   await r.reg.remove('p1');
   assert.deepEqual(r.gone, []);
   assert.deepEqual(r.errors, []);
+});
+
+test('a remove after its window is destroyed, as at quit, closes the page and says nothing', async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/7', 'https://example.com/', BOUNDS);
+  const wc = r.views[0].webContents!;
+  r.win.destroyed = true;
+
+  await r.reg.removeAll();
+
+  assert.equal(wc.closed, 1, 'the page outlived its window');
+  assert.deepEqual(r.errors, []);
+});
+
+test('a page that closes itself while remove() captures it ends the remove quietly', async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/7', 'https://example.com/', BOUNDS);
+  const view = r.views[0];
+  view.webContents!.capturePage = () => {
+    view.destroy();
+    return Promise.resolve({ isEmpty: () => true, toJPEG: () => null });
+  };
+
+  await r.reg.remove('p1');
+
+  assert.equal(r.children.has(view), false);
+  assert.deepEqual(r.gone, []);
+});
+
+test('a detach that fails on a live window is told, and the page still closes', async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/7', 'https://example.com/', BOUNDS);
+  const wc = r.views[0].webContents!;
+  r.win.contentView.removeChildView = () => {
+    throw new Error('detach refused');
+  };
+
+  await r.reg.remove('p1');
+
+  assert.equal(wc.closed, 1, 'a failed detach left the page running');
+  assert.equal(r.errors.length, 1, JSON.stringify(r.errors));
+  assert.match(r.errors[0].message, /failed to detach live view.*detach refused/);
 });
 
 test('the registry closing a view itself is not a page that closed itself', async () => {

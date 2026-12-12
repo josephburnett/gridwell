@@ -477,14 +477,14 @@ export class WebviewRegistry {
     // bridgeRemove in client/wasm/url_stream_client.go drops an empty freeze
     // rather than writing back, so a good preview survives.
     const freeze = await this.stateOf(e, 'view crashed while closing — preview not updated');
-    // Even when the capture failed: the renderer has dropped this pane, so a
-    // view left attached sits blank over what it ascended into.
+    // Even when the capture failed: a view left attached sits blank over what
+    // it ascended into, and its page outlives a window destroyed under it.
     try {
-      this.win.contentView.removeChildView(e.view);
-      e.view.webContents.close();
+      if (!this.win.isDestroyed()) this.win.contentView.removeChildView(e.view);
     } catch (err) {
       this.reportErr('failed to detach live view — ascend may leave a blank overlay: ' + String(err));
     }
+    e.view.webContents?.close();
     this.trace(viewDestroyed(paneId, e.tileId, freeze.url, freeze.jpegBase64, e.mirrored));
     this.applyKeyboard('remove');
     return freeze;
