@@ -41,6 +41,12 @@ func bridgeCaps() caps.Bridge {
 	}
 }
 
+// coarsePointer is caps.Caps.Coarse, read from the page.
+func coarsePointer() bool {
+	mq := js.Global().Get("matchMedia")
+	return mq.Truthy() && js.Global().Call("matchMedia", "(pointer: coarse)").Get("matches").Truthy()
+}
+
 // viewBounds is a content-box rectangle in CSS px, what panebox.ContentBox
 // produces and WebContentsView.setBounds consumes.
 type viewBounds struct {

@@ -104,6 +104,7 @@ func (a *App) openEntryModal(e entry, onSubmit func(string), onCancel func()) {
 
 	doc.Call("getElementById", "gw-url-title").Set("textContent", e.title)
 	doc.Call("getElementById", "gw-url-label").Set("textContent", e.label)
+	a.typingFont(input, 13) // larger under a finger, which the card fits
 	input.Set("placeholder", e.placeholder)
 	input.Set("value", "")
 	errEl.Set("textContent", "")

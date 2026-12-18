@@ -33,6 +33,15 @@ func (a *App) element(tag, id string, style map[string]string) js.Value {
 	return e
 }
 
+// typingFont gives el, an element the page focuses for typing, the font
+// caps.Caps.TypingFont answers for px, and answers the scale that draws it at
+// px.
+func (a *App) typingFont(el js.Value, px float64) float64 {
+	font, scale := a.caps.TypingFont(px)
+	el.Get("style").Set("fontSize", pxf(font))
+	return scale
+}
+
 func setBoundsPx(style js.Value, left, top, width, height float64) {
 	style.Set("left", pxf(left))
 	style.Set("top", pxf(top))
@@ -128,11 +137,10 @@ func (a *App) ensureFileTextarea() {
 	ta := a.element("textarea", "gw-text-editor", map[string]string{"position": "absolute", "display": "none",
 		"background": a.pal.FileInnerBg, "color": a.pal.TextFg, "border": "0", "outline": "none",
 		// border-box so the padding fits inside the width and height
-		// textTextareaBox returns; content-box would overhang the pane's right
+		// placeTextarea sets; content-box would overhang the pane's right
 		// and bottom border strokes.
 		"boxSizing": "border-box",
-		"padding":   strconv.FormatFloat(mst.pad, 'f', 3, 64) + "px", "margin": "0", "resize": "none",
-		"fontFamily": mst.monospace, "fontSize": pxf(mst.codePx),
+		"margin":    "0", "resize": "none", "fontFamily": mst.monospace,
 		"lineHeight": strconv.FormatFloat(rawTextLineHeight, 'f', 2, 64), "zIndex": "5", "caretColor": a.pal.TextFg})
 	ta.Set("spellcheck", false)
 	ta.Set("autocapitalize", "off")
@@ -197,7 +205,7 @@ func (a *App) ensureFileTextarea() {
 		if p == nil || p.ContentID() == "" || p.ContentID() != a.overlays.lastTextareaTileID {
 			return nil
 		}
-		a.scrollText(p, p.TextScrollX, a.overlays.textTextarea.Get("scrollTop").Float()/a.textScaleFor(p))
+		a.scrollText(p, p.TextScrollX, a.overlays.textTextarea.Get("scrollTop").Float()/a.textareaScale(p))
 		return nil
 	})
 	ta.Call("addEventListener", "scroll", a.overlays.textTextareaScrollCb)
@@ -236,11 +244,7 @@ func (a *App) refreshFileOverlay() {
 		return
 	}
 	style := ta.Get("style")
-	left, top, width, height, fontPx := a.textTextareaBox(p, r)
-
-	setBoundsPx(style, left, top, width, height)
-	style.Set("clipPath", a.overlayClip(p))
-	style.Set("fontSize", pxf(fontPx))
+	a.placeTextarea(p, r)
 	style.Set("display", "block")
 
 	// Sync the textarea singleton to the focused tile; textedit.DecideTextareaSync
@@ -281,7 +285,7 @@ func (a *App) refreshFileOverlay() {
 	a.overlays.lastTextareaTileID = dec.NewLastTileID
 	// Reflect saved scroll in; on later calls the user's own scroll wins.
 	if ta.Get("scrollTop").Float() == 0 && p.TextScrollY > 0 {
-		ta.Set("scrollTop", p.TextScrollY*a.textScaleFor(p))
+		ta.Set("scrollTop", p.TextScrollY*a.textareaScale(p))
 	}
 }
 
@@ -308,18 +312,31 @@ func (a *App) syncTextOverlayPosition() {
 	if r.W <= 0 || r.H <= 0 {
 		return
 	}
-	left, top, width, height, fontPx := a.textTextareaBox(p, r)
-	style := a.overlays.textTextarea.Get("style")
-	setBoundsPx(style, left, top, width, height)
-	style.Set("fontSize", pxf(fontPx))
+	a.placeTextarea(p, r)
+}
+
+// placeTextarea lays the editor over pane rect r. Its font is the canvas
+// painter's codePx at the pane's live scale, so focused and blurred raw text
+// are the same size (see drawMarkdownText), drawn by a transform where
+// typingFont gives it a larger one.
+func (a *App) placeTextarea(p *pane.Pane, r pane.Rect) {
+	ta := a.overlays.textTextarea
+	b, fontPx := panebox.TextareaBox(r, textSideInset, a.defaultMarkdownStyle().codePx, a.textScaleFor(p))
+	k := a.typingFont(ta, fontPx)
+	style := ta.Get("style")
+	setBoundsPx(style, b.X, b.Y, b.W/k, b.H/k)
+	style.Set("padding", strconv.FormatFloat(a.defaultMarkdownStyle().pad/k, 'f', 3, 64)+"px")
+	style.Set("transformOrigin", "0 0")
+	style.Set("transform", "scale("+strconv.FormatFloat(k, 'f', -1, 64)+")")
 	style.Set("clipPath", a.overlayClip(p))
 }
 
-func (a *App) textTextareaBox(p *pane.Pane, r pane.Rect) (left, top, width, height, fontPx float64) {
-	// The font size is the canvas painter's codePx at the pane's live scale,
-	// so focused and blurred raw text are the same size. See drawMarkdownText.
-	b, fp := panebox.TextareaBox(r, textSideInset, a.defaultMarkdownStyle().codePx, a.textScaleFor(p))
-	return b.X, b.Y, b.W, b.H, fp
+// textareaScale is the editor's own px per text unit: textScaleFor's, over
+// the transform placeTextarea draws it by.
+func (a *App) textareaScale(p *pane.Pane) float64 {
+	s := a.textScaleFor(p)
+	_, k := a.caps.TypingFont(a.defaultMarkdownStyle().codePx * s)
+	return s / k
 }
 
 // textSideInset is the reading margin between the pane edge and the text. It

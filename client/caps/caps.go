@@ -20,6 +20,9 @@ type Caps struct {
 	// HostTrace is whether the host keeps a trace half of its own, which a
 	// dump must have it hand over first.
 	HostTrace bool
+	// Coarse is whether the page's primary pointer is a finger, which the
+	// page reads (pointer: coarse) and no host declares.
+	Coarse bool
 }
 
 // Bridge is what the native host declares it can do, window.gridwell's caps
@@ -40,13 +43,29 @@ func NoBridge() Bridge { return Bridge{} }
 
 // Derive runs once before the handshake with shellsDisabled unknown and again
 // when that fact lands, and not after.
-func Derive(bridge Bridge, shellsDisabled bool) Caps {
+func Derive(bridge Bridge, coarse, shellsDisabled bool) Caps {
 	return Caps{
 		LiveURL:    bridge.LiveURL,
 		ChoiceMenu: bridge.ChoiceMenu,
 		Shells:     !shellsDisabled,
 		HostTrace:  bridge.Trace,
+		Coarse:     coarse,
 	}
+}
+
+// TypingFloorPx is the least font iOS Safari focuses a field at without
+// zooming the page onto it, a zoom it does not undo (Joe, 2026-12-17: "when
+// I type text elements end up much larger").
+const TypingFloorPx = 16.0
+
+// TypingFont is the font an element the page focuses for typing is given for
+// a design size of px, never under TypingFloorPx under a finger, and the
+// scale that draws it at px.
+func (c Caps) TypingFont(px float64) (font, scale float64) {
+	if !c.Coarse || px <= 0 || px >= TypingFloorPx {
+		return px, 1
+	}
+	return TypingFloorPx, px / TypingFloorPx
 }
 
 // Label names this kind of client in the view it tells the node (SetView):

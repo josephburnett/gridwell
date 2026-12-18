@@ -211,3 +211,84 @@ test('phone: no finger gesture zooms or scrolls the page, on any surface', async
   await ascend();
   await gw.deleteTileCell(cx + 2, cy);
 });
+
+// iOS Safari zooms the page onto a field it focuses whose font is under 16
+// CSS px, and does not zoom back. Chromium does not, so this holds the rule
+// rather than the zoom: every surface the keyboard's owner can be in the
+// browser (gesture.Keyboard's input, raw editor and terminal; a live page is
+// the desktop's) is focused by its own gesture, and the element holding the
+// keyboard has a font of at least 16 px. Dismissing each leaves the page
+// still, and so does a keyboard-sized shrink of the viewport while it is up.
+test('phone: every typing surface has a font iOS does not zoom to, and leaves the page still', async ({
+  gw,
+  window,
+}) => {
+  test.setTimeout(240_000);
+  await gw.enterSource('home');
+  const f = await gw.focused();
+  const [cx, cy] = [Math.round(f.cx), Math.round(f.cy)];
+  const seen = new Set<string>();
+  const typing = async (what: string, owner: string) => {
+    await expect
+      .poll(async () => {
+        const k = await window.evaluate(() => (window as any).__gridwellTest.keyboard());
+        return [k.owner, k.holds];
+      }, { message: `${what} holds the keyboard` })
+      .toEqual([owner, true]);
+    seen.add(owner);
+    const px = await window.evaluate(() => parseFloat(getComputedStyle(document.activeElement!).fontSize));
+    expect.soft(px, `${what}: the focused element's font`).toBeGreaterThanOrEqual(16);
+    // The on-screen keyboard takes the bottom of the screen and gives it back.
+    await touches(window, async (s) => {
+      await s.send('Emulation.setDeviceMetricsOverride', { ...phone, height: phone.height - 300, deviceScaleFactor: 3, mobile: true });
+      await window.waitForTimeout(150);
+      await s.send('Emulation.setDeviceMetricsOverride', { ...phone, deviceScaleFactor: 3, mobile: true });
+    });
+    await expectStill(window, `${what} with the keyboard up and down`);
+  };
+
+  await gw.openMenu();
+  await gw.dragCreate('markdown', cx, cy);
+  await gw.descendCell(cx, cy);
+  await expect.poll(async () => (await gw.focused()).textMode).toBe('text');
+  await window.touchscreen.tap(...(Object.values(await middle(window, '#gw-text-editor')()) as [number, number]));
+  await typing('a raw text', 'editor');
+  // Drawn at the canvas's size, over the box the painter lays the text in.
+  type Box = { x: number; y: number; w: number; h: number };
+  const [box, drawn] = await window.evaluate((): [Box, Box] => {
+    const r = document.getElementById('gw-text-editor')!.getBoundingClientRect();
+    return [(window as any).__gridwellTest.textInnerBox() as Box, { x: r.x, y: r.y, w: r.width, h: r.height }];
+  });
+  for (const k of ['x', 'y', 'w', 'h'] as const) expect(Math.abs(drawn[k] - box[k]), `the editor's ${k}`).toBeLessThan(0.5);
+  await gw.ascendViaCrumb();
+  await expectStill(window, 'a raw text left');
+
+  await gw.openMenu();
+  await gw.dragCreate('url', cx + 1, cy);
+  await gw.descendCell(cx + 1, cy);
+  await window.locator('#gw-url-modal.open').waitFor({ timeout: 5_000 });
+  await typing('the entry modal', 'input');
+  await window.click('#gw-url-cancel');
+  await expect(window.locator('#gw-url-modal.open')).toHaveCount(0);
+  await gw.waitIdle();
+  await expectStill(window, 'the entry modal closed');
+  if ((await gw.focused()).textFocus !== '') await gw.ascendViaCrumb();
+
+  await gw.openMenu();
+  await gw.dragCreate('shell', cx + 2, cy);
+  await gw.descendCell(cx + 2, cy);
+  await gw.shellAttached();
+  await typing('a live shell', 'terminal');
+  // The shell's name in the bar, renamed.
+  await gw.clickBarName('right');
+  await window.locator('#gw-rename-input').waitFor({ timeout: 5_000 });
+  await typing('the rename input', 'input');
+  await window.keyboard.press('Escape');
+  await expect(window.locator('#gw-rename-input')).toHaveCount(0);
+  await expectStill(window, 'the rename input closed');
+  await gw.ascendViaCrumb();
+  await expectStill(window, 'a live shell left');
+  await gw.deleteTileCell(cx + 2, cy);
+
+  expect([...seen].sort(), 'every typing owner the browser has was focused').toEqual(['editor', 'input', 'terminal']);
+});

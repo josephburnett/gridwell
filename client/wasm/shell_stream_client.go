@@ -309,6 +309,8 @@ func (a *App) openShellStream(p *pane.Pane, tileID, key string) {
 	fitAddon := js.Global().Get("FitAddon").Get("FitAddon").New()
 	term.Call("loadAddon", fitAddon)
 	term.Call("open", container)
+	// The hidden field xterm types through; its letters are never seen.
+	a.typingFont(term.Get("textarea"), 13)
 	renderAddon, rendererKind := attachShellRenderer(term)
 
 	touchFns := a.installOverlayTouch(container, overlayTouchClaim)

@@ -646,7 +646,7 @@ func main() {
 		touch:             touchgest.New(),
 		errs:              errsurface.New(),
 		tr:                tr,
-		caps:              caps.Derive(bridgeCaps(), false),
+		caps:              caps.Derive(bridgeCaps(), coarsePointer(), false),
 		fetch:             newFetchState(),
 		shellAlive:        map[string]bool{},
 		shellAliveProbing: map[string][]func(bool){},
@@ -748,7 +748,7 @@ func (a *App) bootstrap() {
 	a.takeMenu(sources)
 	// shells_disabled folds into caps at boot, the one owner of what this client
 	// can do.
-	a.caps = caps.Derive(bridgeCaps(), sources.ShellsDisabled)
+	a.caps = caps.Derive(bridgeCaps(), coarsePointer(), sources.ShellsDisabled)
 	// Boot-time, immutable, read only by webAddress.
 	a.contentToken = sources.ContentToken
 	a.home = rpc.HomeGrid(sources)

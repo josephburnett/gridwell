@@ -140,8 +140,9 @@ type renameInput struct {
 func (a *App) openNameInputAt(value string, width float64, position func(st js.Value), onCommit func(string), onCancel func()) {
 	in := a.element("input", "gw-rename-input", map[string]string{"position": "absolute", "zIndex": "8",
 		"background": a.pal.MenuBg, "border": "1px solid " + a.pal.FocusBorder, "borderRadius": "10px",
-		"padding": "1px 10px", "font": "12px sans-serif", "color": a.pal.MenuItemHi, "outline": "none",
+		"padding": "1px 10px", "fontFamily": "sans-serif", "color": a.pal.MenuItemHi, "outline": "none",
 		"width": pxf(width)})
+	a.typingFont(in, 12) // larger under a finger, which the bar fits
 	in.Set("value", value)
 	position(in.Get("style"))
 
