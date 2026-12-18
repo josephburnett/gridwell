@@ -16,9 +16,9 @@ type Highlighter func(lang, src string) (html string, ok bool)
 
 // HighlightMax is the most bytes of code one document colours, in its
 // order, and a block past what is left shows uncoloured: a highlight runs on
-// the page's one thread, a 64 KiB file in one 50 ms task on a slow machine,
-// and a bigger document would stall the page longer.
-const HighlightMax = 64 << 10
+// the page's one thread, a 127 KiB Go file in about 40 ms in the gate's
+// page, and a bigger document would stall the page longer.
+const HighlightMax = 128 << 10
 
 // highlights colours one document's code blocks until HighlightMax bytes
 // are spent, holding each block a document marks aside from its sanitizer.

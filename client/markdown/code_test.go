@@ -78,6 +78,12 @@ func TestHighlightMaxBoundsADocument(t *testing.T) {
 	if got := RenderCodeHTML([]byte(at+"x"), "go", f.hl); f.calls != 1 || strings.Contains(got, "hljs") {
 		t.Errorf("a file past HighlightMax is coloured")
 	}
+	// Joe, 2026-12-18, of colouring past 64 KB up to 128 KB: "go ahead and
+	// raise it".
+	f.calls = 0
+	if got := RenderCodeHTML([]byte("func"+strings.Repeat(" ", 100<<10)), "go", f.hl); f.calls != 1 || !strings.Contains(got, keyword) {
+		t.Errorf("a 100 KiB file is not coloured")
+	}
 }
 
 // Code holding markup is inert text, and a highlighter's output holding
