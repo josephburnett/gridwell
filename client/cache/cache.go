@@ -533,6 +533,23 @@ func (c *Cache) ResyncSet(source string) []string {
 	return out
 }
 
+// Resync is the catch-up of a gap in what source told: the grids to read
+// again (ResyncSet), whose answers age each held row's body as events would
+// (PutGrid). A clean body served through source whose row no held grid
+// holds, a link target's, no answer can age, so once its source answers it is
+// dropped and its next read asks; while the source is dark it stays, the last
+// answer it gave.
+func (c *Cache) Resync(source string) []string {
+	c.mu.Lock()
+	for id := range c.content {
+		if ServedBy(id, source) && !c.darkLocked(id) && c.rowLocked(id) == nil {
+			c.dropCleanLocked(id)
+		}
+	}
+	c.mu.Unlock()
+	return c.ResyncSet(source)
+}
+
 // KnownGridIDs returns the set of grid ids the cache currently holds.
 func (c *Cache) KnownGridIDs() []string { return c.ResyncSet(EverySource) }
 

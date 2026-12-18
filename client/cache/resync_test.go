@@ -160,3 +160,66 @@ func TestReachesCoversTheSourceItselfAndEveryNodeBehindIt(t *testing.T) {
 		t.Errorf("ServedBy(%q, %q) = true; a namespace is not something it serves", conn, conn)
 	}
 }
+
+// A gap's catch-up leaves no held copy that may be stale: re-reading the
+// grids Resync names ages each held row and the body or layout it names, and
+// a body whose row no held grid holds, a link target's, which no re-read can
+// age, is dropped, so the next read of any of them misses and asks.
+func TestAGapsResyncLeavesNoHeldCopyStale(t *testing.T) {
+	const (
+		g      = node + "/7"
+		text   = node + "/11"
+		layout = node + "/12"
+		link   = node + "/13"
+		target = node + "/40" // on a grid this client never read
+	)
+	rows := func(v int64) []*gridwellv1.Tile {
+		return []*gridwellv1.Tile{
+			{Id: text, GridId: g, Kind: rpc.KindText, Version: v},
+			{Id: layout, GridId: g, Kind: rpc.KindWorkspace, Version: v},
+			{Id: link, GridId: g, Kind: rpc.KindText, LinkTargetId: target, Link: true},
+		}
+	}
+	c := New()
+	c.PutGrid(&gridwellv1.Grid{Id: g}, rows(1))
+	for _, id := range []string{text, layout, target} {
+		c.PutFetchedContent(id, []byte("before the gap"), rpc.ContentBasis{Version: 1}, c.AskContent(id))
+	}
+	c.NoteStream(true)
+	c.NoteStream(false)
+	// The gap: every row and body changes, and no event says so.
+	c.NoteStream(true)
+	for _, id := range c.Resync(EverySource) {
+		if id != g {
+			t.Fatalf("Resync names %s, a grid the cache does not hold", id)
+		}
+		c.PutGrid(&gridwellv1.Grid{Id: g}, rows(2))
+	}
+	if r := c.rowLocked(text); r == nil || r.Version != 2 {
+		t.Errorf("the text's row after the catch-up = %v, want the re-read version 2", r)
+	}
+	for _, id := range []string{text, layout, target} {
+		if b, ok := c.TileContent(id); ok {
+			t.Errorf("%s still serves %q after the gap's catch-up, so a read of it would not ask", id, b)
+		}
+	}
+}
+
+// A source going dark resyncs too, and its last answer is what it shows
+// until it answers again: a body no held row names is dropped only once its
+// source is back.
+func TestADarkSourcesResyncKeepsItsLastBody(t *testing.T) {
+	target := farHome + "/40"
+	c := New()
+	c.PutFetchedContent(target, []byte("last answer"), rpc.ContentBasis{Version: 1}, c.AskContent(target))
+	c.NoteHealth(conn, false)
+	c.Resync(conn)
+	if _, ok := c.TileContent(target); !ok {
+		t.Fatal("the dark connection's resync dropped the body it last answered")
+	}
+	c.NoteHealth(conn, true)
+	c.Resync(conn)
+	if _, ok := c.TileContent(target); ok {
+		t.Error("the connection is back and its resync kept a body no re-read ages")
+	}
+}

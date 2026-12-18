@@ -1179,7 +1179,7 @@ func (a *App) retryKick(resync bool, source string) {
 		a.fetch.contents.CancelIf(served)
 		a.fetch.previews.CancelIf(served)
 		a.fetch.menus.CancelIf(reaches)
-		held := append(stuck, a.c.ResyncSet(source)...)
+		held := append(stuck, a.c.Resync(source)...)
 		a.emit(traceevent.EventsResync(source, len(latched)+len(held)))
 		for _, gid := range held {
 			a.fetchGrid(gid)
