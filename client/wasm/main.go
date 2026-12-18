@@ -1269,9 +1269,8 @@ func (a *App) gridIDForPane(p *pane.Pane) string {
 func (a *App) gridIDForPathFrom(anchor string, p []string) string {
 	return pane.ResolveLeafGrid(anchor, p,
 		func(gid, doorID string) (string, bool, bool) {
-			g, ok := a.c.Grid(gid)
+			g, ok := nav.PaintRead(func() (*cache.Grid, bool) { return a.c.Grid(gid) }, func() { a.fetchGrid(gid) })
 			if !ok {
-				a.fetchGrid(gid)
 				return "", false, false
 			}
 			w, ok := g.Tiles[doorID]

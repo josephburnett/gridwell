@@ -22,6 +22,7 @@ import (
 	"github.com/josephburnett/gridwell/client/errsurface"
 	"github.com/josephburnett/gridwell/client/markdown"
 	"github.com/josephburnett/gridwell/client/menu"
+	"github.com/josephburnett/gridwell/client/nav"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/panebox"
 	"github.com/josephburnett/gridwell/client/textedit"
@@ -757,10 +758,11 @@ func (a *App) drawNodeWithPreview(n *gridwellv1.Tile, x, y, w, h, parentCellSize
 		return
 	}
 	// One level: drawChildPreview paints its children through the flat drawNode.
-	child, haveChild := a.c.Grid(n.ChildGridId)
-	if writable, _ := a.gridWritable(n.GridId); !haveChild && door.PreviewAsked(n, writable) {
-		a.fetchGridFor(n.ChildGridId, true)
-	}
+	child, haveChild := nav.PaintRead(func() (*cache.Grid, bool) { return a.c.Grid(n.ChildGridId) }, func() {
+		if writable, _ := a.gridWritable(n.GridId); door.PreviewAsked(n, writable) {
+			a.fetchGridFor(n.ChildGridId, true)
+		}
+	})
 	fillRectC(a.cctx, x, y, w, h, a.pal.Bg)
 
 	// previewCell is parentCell times the door's intrinsic ratio, so the path
@@ -948,11 +950,8 @@ func (a *App) landBody(tileID string, data []byte, basis rpc.ContentBasis, asked
 // tileBody reads through ReadContent, keyed by ContentID, so a leaf link
 // renders the one shared copy of its target's bytes.
 func (a *App) tileBody(n *gridwellv1.Tile) ([]byte, bool) {
-	if b, ok := a.c.TileContent(rpc.ContentID(n)); ok {
-		return b, true
-	}
-	a.fetchTileContent(rpc.ContentID(n))
-	return nil, false
+	id := rpc.ContentID(n)
+	return nav.PaintRead(func() ([]byte, bool) { return a.c.TileContent(id) }, func() { a.fetchTileContent(id) })
 }
 
 // drawChildPreview paints the cached child grid at previewCell px. Child

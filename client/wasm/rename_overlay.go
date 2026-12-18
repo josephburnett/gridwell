@@ -13,6 +13,7 @@ import (
 	"github.com/josephburnett/gridwell/client/cache"
 	"github.com/josephburnett/gridwell/client/contentrow"
 	"github.com/josephburnett/gridwell/client/door"
+	"github.com/josephburnett/gridwell/client/nav"
 	"github.com/josephburnett/gridwell/client/outbox"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/traceevent"
@@ -102,10 +103,8 @@ func (a *App) doorFind(p *pane.Pane) (*gridwellv1.Tile, door.Kind) {
 	if p.Depth() > 1 {
 		anchor, path := p.AnchorPathAt(p.Depth() - 2)
 		if gid := a.gridIDForPathFrom(anchor, path); gid != "" {
-			if g, ok := a.c.Grid(gid); ok {
+			if g, ok := nav.PaintRead(func() (*cache.Grid, bool) { return a.c.Grid(gid) }, func() { a.fetchGrid(gid) }); ok {
 				parent = g.Tiles
-			} else {
-				a.fetchGrid(gid)
 			}
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/cache"
 	"github.com/josephburnett/gridwell/client/contentrow"
+	"github.com/josephburnett/gridwell/client/nav"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/textedit"
 )
@@ -45,14 +46,14 @@ func (a *App) cachedTileByID(id string) *gridwellv1.Tile {
 	return found
 }
 
-// findTileByID kicks a background fetch on a miss, since the id may name a
-// tile whose grid was never visited, so a later draw resolves.
+// findTileByID reads the row by id on a miss (nav.PaintRead), since the id
+// may name a tile whose grid was never visited, so a later draw resolves.
 func (a *App) findTileByID(id string) *gridwellv1.Tile {
-	if t := a.cachedTileByID(id); t != nil {
-		return t
-	}
-	a.fetchTileByID(id)
-	return nil
+	t, _ := nav.PaintRead(func() (*gridwellv1.Tile, bool) {
+		t := a.cachedTileByID(id)
+		return t, t != nil
+	}, func() { a.fetchTileByID(id) })
+	return t
 }
 
 // contentRow is the row whose content facts t presents (contentrow.Of), from

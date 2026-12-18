@@ -227,6 +227,19 @@ func ReadGrid(gridID string, w World) Plan {
 	return pl.plan()
 }
 
+// PaintRead is a paint's read of a grid, row or body it shows: the held copy
+// whether or not it is current, and ask only on a miss, since asking for a
+// held copy not current would ask on every paint of a dark or untold source
+// and each answer paints again (Joe, 2026-12-18). The catch-up of a gap is
+// cache.Resync's; ask's claim makes it one read per paint batch.
+func PaintRead[T any](held func() (T, bool), ask func()) (T, bool) {
+	v, ok := held()
+	if !ok {
+		ask()
+	}
+	return v, ok
+}
+
 // URLWritable reports whether the one history writer may write now: a popstate
 // restore in flight owns the URL until its last step hands it back.
 func (m *Machine) URLWritable() bool { return !m.urlRestoring }

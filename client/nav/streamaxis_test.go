@@ -4,9 +4,11 @@ package nav
 // event stream open and with it down. A held grid is current only while the
 // stream tells its changes (CLAUDE.md, Decisions: "Navigation asks for a grid
 // or a row only when the cache does not hold it current"), so with the stream
-// open a read of a held grid asks nothing and with it down it asks again. The
-// count is the read decisions found in the code that no row runs, which
-// test/boundary records off TestStreamAxis/count.
+// open a read of a held grid asks nothing and with it down it asks again. A
+// read inside a paint is decided otherwise (paintReads). The count is the
+// read decisions found in the code that no row runs and no decision enters,
+// which test/boundary's TestStreamAxisIsZero holds at zero off
+// TestStreamAxis/count.
 
 import (
 	"fmt"
@@ -177,6 +179,32 @@ var shimReads = []string{"fetchGrid", "fetchGridFor", "refetchGrid", "fetchTileC
 // shimHeld are the shim's lookups of one held grid, row or body.
 var shimHeld = []string{"Grid", "TileContent", "cachedTileByID"}
 
+// paintRead is a decided read a paint makes of what it shows: what it reads,
+// whether that is a grid, a row or a body, and the decision that enters it.
+type paintRead struct {
+	what, kind, decision string
+}
+
+// paintReadsDecided is option 1 as put to Joe on the factory tile "Ratchet:
+// reads inside a paint", and his answer.
+const paintReadsDecided = `"A paint reads only when it holds nothing. Record that as the rule. No behaviour change." (Joe, 2026-12-18: "I think I'll just go with your recommendation. 👍")`
+
+// paintReads are the functions of client/wasm that read inside a paint, each
+// through nav.PaintRead: the held copy served whether or not it is current,
+// the node asked only on a miss, and a gap caught up by the reconnect's
+// re-read (cache.Resync). TestPaintReads runs each one's open and gap cells,
+// and unrunReads counts a paint read this table does not name, one it names
+// that no function makes, and a serve-or-ask outside nav.PaintRead.
+var paintReads = map[string]paintRead{
+	"chainCrumbTile":      {"a tile crumb's parent grid", "grid", paintReadsDecided},
+	"gridIDForPathFrom":   {"a grid on the walk of a place", "grid", paintReadsDecided},
+	"doorFind":            {"the parent grid of the bar's door", "grid", paintReadsDecided},
+	"drawNodeWithPreview": {"a door's preview grid", "grid", paintReadsDecided},
+	"findTileByID":        {"a row by id, from every held grid", "row", paintReadsDecided},
+	"tileBody":            {"a text's body, a link target's included", "body", paintReadsDecided},
+	"workspaceLayout":     {"a workspace tile's layout", "layout", paintReadsDecided},
+}
+
 // unrunReads are the read decisions no row runs: a planner function that
 // asks for a grid, a row or a body by the currency predicate with no row, a
 // read of World.Current outside World.current, and a function of client/wasm
@@ -210,28 +238,178 @@ func unrunReads(t *testing.T, rows []streamRow) []string {
 			out = append(out, at+": a planner read with no row")
 		}
 	})
+	painting := map[string]bool{}
+	catchUp := false
 	eachFunc(t, filepath.Join("..", "wasm"), func(at string, fd *ast.FuncDecl) {
 		if slices.Contains(shimExecutors, fd.Name.Name) {
 			return
 		}
-		asks, held := slices.Contains(shimReads, fd.Name.Name), false
+		asks, held, paints, resyncs := slices.Contains(shimReads, fd.Name.Name), false, false, false
 		ast.Inspect(fd.Body, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
 			if !ok {
 				return true
 			}
-			if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
-				asks = asks || slices.Contains(shimReads, sel.Sel.Name)
-				held = held || slices.Contains(shimHeld, sel.Sel.Name)
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
 			}
+			if sel.Sel.Name == "PaintRead" {
+				paints = true
+				if len(call.Args) != 2 || calls(call.Args[0], shimReads) {
+					out = append(out, at+": a paint read whose held side asks")
+				}
+				return false
+			}
+			asks = asks || slices.Contains(shimReads, sel.Sel.Name)
+			held = held || slices.Contains(shimHeld, sel.Sel.Name)
+			resyncs = resyncs || sel.Sel.Name == "Resync"
 			return true
 		})
-		if asks && held {
+		catchUp = catchUp || resyncs && asks
+		switch {
+		case asks && held:
 			out = append(out, at+": the shim decides between a held copy and asking")
+		case paints && paintReads[fd.Name.Name].what == "":
+			out = append(out, at+": a paint read the decided table does not name")
+		case paints:
+			painting[fd.Name.Name] = true
 		}
 	})
+	for fn := range paintReads {
+		if !painting[fn] {
+			out = append(out, "client/wasm "+fn+": a decided paint read no function makes through nav.PaintRead")
+		}
+	}
+	if !catchUp {
+		out = append(out, "client/wasm: no function reads again the grids cache.Resync names, so no paint read's gap is caught up")
+	}
 	sort.Strings(out)
 	return out
+}
+
+// calls reports whether n calls a method or function named one of names.
+func calls(n ast.Node, names []string) bool {
+	found := false
+	ast.Inspect(n, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && slices.Contains(names, sel.Sel.Name) {
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
+}
+
+// paintWorld is what a paint reads, held at version v: a grid holding a text,
+// a workspace tile and a link to a target on a grid the cache never read,
+// with the layout's and the target's bodies.
+const (
+	paintGrid   = "n1abcde/7"
+	paintText   = "n1abcde/11"
+	paintLayout = "n1abcde/12"
+	paintTarget = "n1abcde/40"
+)
+
+func paintRows(v int64) []*gridwellv1.Tile {
+	return []*gridwellv1.Tile{
+		{Id: paintText, GridId: paintGrid, Kind: rpc.KindText, Version: v},
+		{Id: paintLayout, GridId: paintGrid, Kind: rpc.KindWorkspace, Version: v},
+		{Id: "n1abcde/13", GridId: paintGrid, Kind: rpc.KindText, LinkTargetId: paintTarget, Link: true},
+	}
+}
+
+// paintHeld is the shim's lookup for a paint read of kind, from c alone, and
+// the version of the copy it serves.
+func paintHeld(c *cache.Cache, kind string) func() (int64, bool) {
+	body := func(id string) func() (int64, bool) {
+		return func() (int64, bool) { _, ok := c.TileContent(id); return 1, ok }
+	}
+	switch kind {
+	case "grid":
+		return func() (int64, bool) {
+			g, ok := c.Grid(paintGrid)
+			if !ok {
+				return 0, false
+			}
+			return g.Tiles[paintText].GetVersion(), true
+		}
+	case "row":
+		return func() (int64, bool) {
+			for _, gid := range c.KnownGridIDs() {
+				if g, ok := c.Grid(gid); ok && g.Tiles[paintText] != nil {
+					return g.Tiles[paintText].Version, true
+				}
+			}
+			return 0, false
+		}
+	case "body":
+		return body(paintTarget)
+	case "layout":
+		return body(paintLayout)
+	}
+	return nil
+}
+
+// TestPaintReads runs each decided paint read through nav.PaintRead: with the
+// stream open and in a gap a held copy is served and nothing is asked, a miss
+// asks once, and once the stream is back the catch-up (cache.Resync, the
+// grids it names read again) leaves the paint serving what the node holds
+// now or asking for it.
+func TestPaintReads(t *testing.T) {
+	hold := func() *cache.Cache {
+		c := cache.New()
+		c.PutGrid(&gridwellv1.Grid{Id: paintGrid}, paintRows(1))
+		for _, id := range []string{paintLayout, paintTarget} {
+			c.PutFetchedContent(id, []byte("v1"), rpc.ContentBasis{Version: 1}, c.AskContent(id))
+		}
+		return c
+	}
+	for fn, r := range paintReads {
+		if r.decision == "" || paintHeld(cache.New(), r.kind) == nil {
+			t.Errorf("%s: no decision or no kind a paint reads", fn)
+			continue
+		}
+		for _, open := range []bool{true, false} {
+			state := map[bool]string{true: "open", false: "gap"}[open]
+			t.Run(fn+": held, "+state, func(t *testing.T) {
+				c := hold()
+				c.NoteStream(open)
+				asked := 0
+				if _, ok := PaintRead(paintHeld(c, r.kind), func() { asked++ }); !ok || asked != 0 {
+					t.Errorf("%s with the stream %s: served = %v, asked %d times; a held copy is served and nothing asked (%s)", r.what, state, ok, asked, r.decision)
+				}
+			})
+			t.Run(fn+": miss, "+state, func(t *testing.T) {
+				c := cache.New()
+				c.NoteStream(open)
+				asked := 0
+				if _, ok := PaintRead(paintHeld(c, r.kind), func() { asked++ }); ok || asked != 1 {
+					t.Errorf("%s missing with the stream %s: served = %v, asked %d times; want asked once", r.what, state, ok, asked)
+				}
+			})
+		}
+		t.Run(fn+": after a gap", func(t *testing.T) {
+			c := hold()
+			c.NoteStream(true)
+			c.NoteStream(false)
+			c.NoteStream(true)
+			reread := c.Resync(cache.EverySource)
+			if !slices.Equal(reread, []string{paintGrid}) {
+				t.Fatalf("the catch-up reads %v again, want the held grid %s", reread, paintGrid)
+			}
+			c.PutGrid(&gridwellv1.Grid{Id: paintGrid}, paintRows(2))
+			asked := 0
+			v, ok := PaintRead(paintHeld(c, r.kind), func() { asked++ })
+			if ok && (r.kind == "body" || r.kind == "layout" || v != 2) {
+				t.Errorf("%s after the gap's catch-up serves the copy from before it", r.what)
+			}
+			if !ok && asked != 1 {
+				t.Errorf("%s after the gap's catch-up missed and asked %d times, want once", r.what, asked)
+			}
+		})
+	}
 }
 
 // eachFunc visits every function of the package in dir's non-test files.

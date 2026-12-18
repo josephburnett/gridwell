@@ -9,6 +9,7 @@ import (
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/barslot"
 	"github.com/josephburnett/gridwell/client/bartitle"
+	"github.com/josephburnett/gridwell/client/cache"
 	"github.com/josephburnett/gridwell/client/contentrow"
 	"github.com/josephburnett/gridwell/client/errsurface"
 	"github.com/josephburnett/gridwell/client/nav"
@@ -398,16 +399,15 @@ func (a *App) drawChainCrumb(cr pane.Crumb, s wsbar.Segment, top float64, select
 	})
 }
 
-// chainCrumbTile resolves a tile crumb's row from the cache, kicking a
-// fetch of its containing grid on a miss.
+// chainCrumbTile resolves a tile crumb's row from the cache, reading its
+// containing grid on a miss (nav.PaintRead).
 func (a *App) chainCrumbTile(cr pane.Crumb) *gridwellv1.Tile {
 	gid := a.gridIDForPathFrom(cr.ParentAnchor, cr.ParentPath)
 	if gid == "" {
 		return nil
 	}
-	g, ok := a.c.Grid(gid)
+	g, ok := nav.PaintRead(func() (*cache.Grid, bool) { return a.c.Grid(gid) }, func() { a.fetchGrid(gid) })
 	if !ok {
-		a.fetchGrid(gid)
 		return nil
 	}
 	t, ok := g.Tiles[cr.TileID]

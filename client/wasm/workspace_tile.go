@@ -10,20 +10,17 @@ import (
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 
 	"github.com/josephburnett/gridwell/client/errsurface"
+	"github.com/josephburnett/gridwell/client/nav"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/panepreview"
 	"github.com/josephburnett/gridwell/client/theme"
 )
 
 // workspaceLayout is panepreview.Layouts over the content cache; the memo
-// policy is that package's. A missing body kicks its fetch here.
+// policy is that package's. A missing body is read here (nav.PaintRead).
 func (a *App) workspaceLayout(n *gridwellv1.Tile) (*pane.Tree, bool) {
 	return a.views.paneLayouts.Tree(n.Id, n.BlobId, a.c.BodyGen(n.Id), func() ([]byte, bool) {
-		body, ok := a.c.TileContent(n.Id)
-		if !ok {
-			a.fetchTileContent(n.Id)
-		}
-		return body, ok
+		return nav.PaintRead(func() ([]byte, bool) { return a.c.TileContent(n.Id) }, func() { a.fetchTileContent(n.Id) })
 	})
 }
 

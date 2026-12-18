@@ -692,7 +692,8 @@ func parityCells(t *testing.T, root string) int {
 }
 
 // streamAxisReads is the client's read decisions no stream-axis row runs
-// with this client's stream open and down, as TestStreamAxis/count logs it.
+// with this client's stream open and down and no decision enters, as
+// TestStreamAxis/count logs it.
 func streamAxisReads(t *testing.T, root string) int {
 	return loggedCount(t, root, "./client/nav/", "TestStreamAxis", "stream axis count")
 }
@@ -727,6 +728,14 @@ func loggedCount(t *testing.T, dir, pkg, test, label string) int {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// TestStreamAxisIsZero holds the stream axis at the floor the stream-axis row
+// reached, so it is a permanent test rather than a ledger row.
+func TestStreamAxisIsZero(t *testing.T) {
+	if n := streamAxisReads(t, repoRoot(t)); n != 0 {
+		t.Errorf("client/nav/streamaxis_test.go counts %d: move each read decision into the planner, its verdict read from cache.Current, with a row whose open and gap cells pass, or make a paint's read through nav.PaintRead and name it in paintReads", n)
+	}
 }
 
 // TestDeviceAxisIsZero holds the device axis at the floor the device-axis
