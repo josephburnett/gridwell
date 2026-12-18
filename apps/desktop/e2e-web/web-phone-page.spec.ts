@@ -292,3 +292,37 @@ test('phone: every typing surface has a font iOS does not zoom to, and leaves th
 
   expect([...seen].sort(), 'every typing owner the browser has was focused').toEqual(['editor', 'input', 'terminal']);
 });
+
+// Safari scrolls the page to bring a focused field above the keyboard, past
+// the end of a page that has no more to show, and can leave it scrolled when
+// the field goes. Chromium gives no keyboard, so the page here is given the
+// length Safari gives it (a spacer below the canvas) and scrolled as Safari
+// scrolls it: with no field, and while a field holds the keyboard.
+test('phone: a scroll the browser makes is undone once no field holds the keyboard', async ({ gw, window }) => {
+  await gw.enterSource('home');
+  const scroll = () =>
+    window.evaluate(() => {
+      const spacer = document.createElement('div');
+      spacer.id = 'safari-length';
+      spacer.style.height = '2000px';
+      document.body.appendChild(spacer);
+      globalThis.scrollTo(0, 300);
+    });
+  const unscroll = () => window.evaluate(() => document.getElementById('safari-length')?.remove());
+
+  await scroll();
+  await expectStill(window, 'a scroll with no field');
+  await unscroll();
+
+  const f = await gw.focused();
+  const [cx, cy] = [Math.round(f.cx), Math.round(f.cy)];
+  await gw.openMenu();
+  await gw.dragCreate('url', cx, cy);
+  await gw.descendCell(cx, cy);
+  await window.locator('#gw-url-modal.open').waitFor({ timeout: 5_000 });
+  await scroll();
+  await window.click('#gw-url-cancel');
+  await gw.waitIdle();
+  await expectStill(window, 'a scroll while the entry modal was open, closed');
+  await unscroll();
+});

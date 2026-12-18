@@ -7,10 +7,12 @@
   <link rel="stylesheet" href="/vendor/xterm/xterm.min.css">
   <style>
     html, body { margin: 0; padding: 0; height: 100%; background: var(--gw-bg, #0c0d11); color: var(--gw-text-fg, #d8d9de); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-    body { overflow: hidden; }
-    /* No double-tap or pinch zoom of the page; see the touchmove guard below. */
+    /* The page never scrolls: its root is the viewport, fixed, and nothing
+       overflows it; see the scroll guard below. No double-tap or pinch zoom
+       either; see the touchmove guard. */
+    html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; }
     html { touch-action: pan-x pan-y; }
-    #canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+    #canvas { display: block; width: 100%; height: 100%; outline: none; }
 
     /* Every color below is a --gw- custom property the wasm client writes onto
        the root element from client/theme; the literals here are only the ground
@@ -165,6 +167,18 @@
     document.addEventListener("touchmove", (e) => {
       if (e.touches.length > 1) e.preventDefault();
     }, { passive: false });
+
+    // A scroll the browser makes, as Safari's to bring a focused field above
+    // the keyboard, is undone once no field holds the keyboard (Joe,
+    // 2026-12-17: "sometimes the grid is offset and I have to "scroll" to
+    // recenter the whole ui").
+    const back = () => {
+      const field = document.activeElement && document.activeElement.matches("input, textarea");
+      if (!field && (scrollX || scrollY)) scrollTo(0, 0);
+    };
+    addEventListener("scroll", back);
+    document.addEventListener("focusout", () => setTimeout(back));
+    if (window.visualViewport) visualViewport.addEventListener("resize", back);
   </script>
   <script>
     // Boot with a visible pulse: the wasm is tens of MB, and on a slow link a
