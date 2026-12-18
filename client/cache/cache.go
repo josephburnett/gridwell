@@ -711,7 +711,12 @@ func (c *Cache) Apply(ev *gridwellv1.Event) bool {
 		if n == nil {
 			return false
 		}
-		return c.storeLocked(c.admitLocked(n, byStream), p.TileChanged.GetContentChanged())
+		// A body a link shows is held by its target's id on no held grid,
+		// so the body this ages is a change no grid shows.
+		_, held := c.content[n.Id]
+		stored := c.storeLocked(c.admitLocked(n, byStream), p.TileChanged.GetContentChanged())
+		_, kept := c.content[n.Id]
+		return stored || held && !kept
 	case *gridwellv1.Event_TileRemoved:
 		r := p.TileRemoved
 		if r == nil {
