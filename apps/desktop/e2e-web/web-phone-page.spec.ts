@@ -83,8 +83,9 @@ const middle = (window: Page, sel: string) => async (): Promise<Pt> => {
 
 // Every finger gesture on every surface leaves the page where it was. place
 // brings the surface on screen, again if a gesture took it down, and answers
-// the point to press.
-test('phone: no finger gesture zooms or scrolls the page, on any surface', async ({ gw, window }) => {
+// the point to press. The fingers are CDP's, so Chromium's alone.
+test('phone: no finger gesture zooms or scrolls the page, on any surface', async ({ gw, window, browserName }) => {
+  test.skip(browserName !== 'chromium', 'multi-touch is injected over CDP');
   test.setTimeout(300_000);
   await expectStill(window, 'boot');
   await gw.enterSource('home');
@@ -222,6 +223,7 @@ test('phone: no finger gesture zooms or scrolls the page, on any surface', async
 test('phone: every typing surface has a font iOS does not zoom to, and leaves the page still', async ({
   gw,
   window,
+  browserName,
 }) => {
   test.setTimeout(240_000);
   await gw.enterSource('home');
@@ -238,8 +240,9 @@ test('phone: every typing surface has a font iOS does not zoom to, and leaves th
     seen.add(owner);
     const px = await window.evaluate(() => parseFloat(getComputedStyle(document.activeElement!).fontSize));
     expect.soft(px, `${what}: the focused element's font`).toBeGreaterThanOrEqual(16);
-    // The on-screen keyboard takes the bottom of the screen and gives it back.
-    await touches(window, async (s) => {
+    // The on-screen keyboard takes the bottom of the screen and gives it
+    // back, by CDP's metrics.
+    if (browserName === 'chromium') await touches(window, async (s) => {
       await s.send('Emulation.setDeviceMetricsOverride', { ...phone, height: phone.height - 300, deviceScaleFactor: 3, mobile: true });
       await window.waitForTimeout(150);
       await s.send('Emulation.setDeviceMetricsOverride', { ...phone, deviceScaleFactor: 3, mobile: true });
