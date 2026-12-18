@@ -1219,7 +1219,11 @@ These were decided deliberately. Do not reverse one without a new decision.
   raster) keyed by `cache.BodyGen`, which every change to the bytes moves,
   an unsaved edit included, so no picture outlives the bytes it was made
   of. A slot's last picture stands in only while its successor rasterizes
-  (`rasterprev.Cache`). A pane's rendered overlay lays the document out at
+  (`rasterprev.Cache`). A raster is held only while a paint draws it, plus
+  `rasterprev.Allowance` of the most recently drawn others shed to their
+  bitmaps, and is made again from the held bytes when its tile is next
+  drawn (Joe, 2026-12-18: "why wouldn't we just cache the *contents* and
+  render on demand?"). A pane's rendered overlay lays the document out at
   its raster's width, scrollbar gutter kept, so it wraps the same lines
   focused or not (`markdown.RenderedInset`, 2026-10-09).
 - The browser's cookies and storage are host-local: one set for every live

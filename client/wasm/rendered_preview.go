@@ -28,6 +28,10 @@ import (
 // reader.
 const renderedPreviewMaxH = 4000.0
 
+// rasterBuildMs is what one paint spends making rendered previews' pictures
+// (rasterprev.Cache.SetBuildBudget), a third of a frame.
+const rasterBuildMs = 6.0
+
 // xhtmlOf is html written as XML through the DOM: the SVG foreignObject is
 // an XML context, and goldmark's HTML5 output is not well-formed XML.
 func xhtmlOf(html string) string {
@@ -66,10 +70,27 @@ type svgRaster struct {
 	crop   markdown.Crop
 }
 
-// Bytes is the svg, the picture decoded from it and the bitmap.
+// svgImageHeld is what a loaded SVG image of a rendered document holds in
+// the renderer, whatever its width: 120 of them, 64 or 512 px wide and 4000
+// tall, held 260 to 313 MB in the e2e gate's Chromium (2026-12-18), where
+// their pixels would be 123 MB or 983 MB.
+const svgImageHeld = 2 << 20
+
+// Bytes is the svg, the image loaded from it until it is shed, and the
+// bitmap.
 func (r *svgRaster) Bytes() int {
-	return len(r.svg) + r.JSImage.Bytes() + int(r.crop.W*r.crop.H)*4
+	n := len(r.svg) + int(r.crop.W*r.crop.H)*4
+	if r.JSImage.Truthy() {
+		n += svgImageHeld
+	}
+	return n
 }
+
+// Truthy is whether r draws: its image, or once shed its bitmap.
+func (r *svgRaster) Truthy() bool { return r.JSImage.Truthy() || r.bitmap.Truthy() }
+
+// Shed lets the image go and keeps the bitmap (rasterprev.Shedder).
+func (r *svgRaster) Shed() { r.JSImage.Revoke() }
 
 // Revoke closes the bitmap with the image.
 func (r *svgRaster) Revoke() {
@@ -96,16 +117,24 @@ func (r *svgRaster) makeBitmap(c markdown.Crop) {
 }
 
 // drawRaster draws d of r on ctx from its bitmap when that holds d's
-// source, else from the image, and makes the bitmap d's rows.
-func drawRaster(ctx js.Value, r *svgRaster, d markdown.RasterDraw, dpr float64) {
+// source, else from the image, and makes the bitmap d's rows. A shed r
+// draws the rows its bitmap holds and reports false: it is to be made again.
+func drawRaster(ctx js.Value, r *svgRaster, d markdown.RasterDraw, dpr float64) bool {
 	if bd, ok := d.From(r.crop, dpr); ok && r.bitmap.Truthy() {
 		ctx.Call("drawImage", r.bitmap, bd.SX, bd.SY, bd.SW, bd.SH, bd.DX, bd.DY, bd.DW, bd.DH)
-		return
+		return true
+	}
+	if !r.JSImage.Truthy() {
+		if bd, ok := d.Within(r.crop); ok && r.bitmap.Truthy() {
+			ctx.Call("drawImage", r.bitmap, bd.SX, bd.SY, bd.SW, bd.SH, bd.DX, bd.DY, bd.DW, bd.DH)
+		}
+		return false
 	}
 	ctx.Call("drawImage", r.Val(), d.SX, d.SY, d.SW, d.SH, d.DX, d.DY, d.DW, d.DH)
-	if c := d.CropFor(r.Val().Get("naturalWidth").Float(), r.Val().Get("naturalHeight").Float()); r.Truthy() && c.W > 0 && c.H > 0 {
+	if c := d.CropFor(r.Val().Get("naturalWidth").Float(), r.Val().Get("naturalHeight").Float()); c.W > 0 && c.H > 0 {
 		r.makeBitmap(c)
 	}
+	return true
 }
 
 // renderedLinks are the line boxes of the raster's links, in its px: the svg
@@ -193,7 +222,9 @@ func (a *App) drawRenderedPreview(n *gridwellv1.Tile, frame markdown.PreviewFram
 	if !ok {
 		return nil
 	}
-	drawRaster(a.cctx, sr, d, a.win.Get("devicePixelRatio").Float())
+	if !drawRaster(a.cctx, sr, d, a.win.Get("devicePixelRatio").Float()) && made == k {
+		a.views.renderedPrev.Remake(k)
+	}
 	a.noteTextPreview(n.Id, &d, made.Bucket)
 	return &previewDraw{sr, d}
 }

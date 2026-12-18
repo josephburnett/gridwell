@@ -284,11 +284,14 @@ type viewCaches struct {
 
 func newViewCaches(onPreviewDecodeErr, onRasterErr func(tileID string), onLayoutErr func(tileID string, err error)) viewCaches {
 	ras := &svgRasterizer{}
+	rasters := rasterprev.NewCache(ras, onRasterErr)
+	perf := js.Global().Get("performance")
+	rasters.SetBuildBudget(func() float64 { return perf.Call("now").Float() }, rasterBuildMs)
 	return viewCaches{
 		rasterizer:   ras,
 		urlPreview:   preview.NewCache(preview.NewJSDecoder(), onPreviewDecodeErr),
 		wrapCache:    map[string][]string{},
-		renderedPrev: rasterprev.NewCache(ras, onRasterErr),
+		renderedPrev: rasters,
 		renderedHTML: textedit.NewRenderedHTML(hljsHighlight, xhtmlOf),
 		previewDraws: map[string]previewDraw{},
 		paneLayouts:  panepreview.NewLayouts(onLayoutErr),

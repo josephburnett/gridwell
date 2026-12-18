@@ -142,4 +142,13 @@ func TestARasterDrawsFromTheBitmapThatHoldsIt(t *testing.T) {
 	if got := low.CropFor(600, 12000); got != (Crop{0, 1400, 600, 150}) {
 		t.Errorf("the crop asked for = %+v", got)
 	}
+	// A raster that kept only its bitmap draws the rows it holds, where
+	// they fall, while it is made again.
+	part := RasterDraw{SY: 1400, SH: 100, SW: 600, DY: 20, DW: 300, DH: 50}
+	if got, ok := part.Within(Crop{0, 0, 600, 1440}); !ok || got != (RasterDraw{SX: 0, SY: 1400, SW: 600, SH: 40, DX: 0, DY: 20, DW: 300, DH: 20}) {
+		t.Errorf("the rows a bitmap holds = %+v, %v", got, ok)
+	}
+	if _, ok := low.Within(Crop{0, 0, 600, 1000}); ok {
+		t.Error("a bitmap holding none of a draw's rows draws them")
+	}
 }

@@ -5,11 +5,18 @@ import "testing"
 type fakeRaster struct {
 	svg     string
 	revoked bool
+	shed    bool
 }
 
 func (r *fakeRaster) Truthy() bool { return !r.revoked }
 func (r *fakeRaster) Revoke()      { r.revoked = true }
-func (r *fakeRaster) Bytes() int   { return len(r.svg) }
+func (r *fakeRaster) Shed()        { r.shed = true }
+func (r *fakeRaster) Bytes() int {
+	if r.shed {
+		return 1
+	}
+	return len(r.svg)
+}
 
 // fakeRasterizer queues calls so a test resolves them in any order. A
 // synchronous one would always resolve in call order and hide the superseded
@@ -384,5 +391,162 @@ func TestHeldCountsLoadedRasters(t *testing.T) {
 	c.Drop("t1")
 	if n, b := c.Held(); n != 0 || b != 0 {
 		t.Errorf("after a drop, held %d rasters of %d bytes", n, b)
+	}
+}
+
+// paintOf is one paint that draws each key, then ends.
+func paintOf(c *Cache, keys ...Key) {
+	for _, k := range keys {
+		c.Ensure(k, svgOK(k.TileID+"-"+string(rune('a'+int(k.Bucket)%26))), nil)
+	}
+	c.EndPaint()
+}
+
+func tileKey(id string, bucket float64) Key { return Key{TileID: id, Bytes: 1, Bucket: bucket} }
+
+// A paint keeps the pictures it drew, and of the rest the most recently
+// drawn while their bytes fit the allowance; a dropped one is revoked and
+// made again from the text when its tile is next drawn (Joe, 2026-12-18:
+// "why wouldn't we just cache the *contents* and render on demand?").
+func TestAPaintKeepsWhatItDrewAndTheAllowance(t *testing.T) {
+	ras := &fakeRasterizer{}
+	c := NewCache(ras, nil)
+	c.allow = 2 // two shed pictures' bytes (fakeRaster.Bytes)
+	a, b, d, e := tileKey("tA", 64), tileKey("tB", 64), tileKey("tD", 64), tileKey("tE", 64)
+	paintOf(c, a)
+	paintOf(c, b)
+	paintOf(c, d)
+	got := map[string]*fakeRaster{}
+	for len(ras.pending) > 0 {
+		r := ras.resolve(0)
+		got[r.svg[:2]] = r
+	}
+	// e alone is drawn now: of a, b and d the two most recent stay.
+	paintOf(c, e)
+	if !got["tA"].revoked {
+		t.Error("the least recently drawn picture past the allowance is kept")
+	}
+	if got["tB"].revoked || got["tD"].revoked {
+		t.Error("a picture within the allowance was dropped")
+	}
+	if st := c.States(); st["tA"].Ready || !st["tB"].Ready || !st["tD"].Ready {
+		t.Errorf("states after the paint: %+v", st)
+	}
+	calls := ras.calls
+	paintOf(c, a)
+	if ras.calls != calls+1 {
+		t.Error("a dropped picture is not made again when its tile is drawn")
+	}
+	// What a paint draws is kept whatever the allowance.
+	c.allow = 0
+	ras.resolve(len(ras.pending) - 1)
+	paintOf(c, a, b)
+	if st := c.States(); !st["tA"].Ready || !st["tB"].Ready || st["tD"].Ready {
+		t.Errorf("with no allowance a paint keeps only what it drew: %+v", st)
+	}
+}
+
+// A tile's other width buckets are the first to go once the bucket it is
+// drawn at is ready, before a less recently drawn tile, and not before it is
+// ready: until then the nearest one stands in, so a zoom across a bucket
+// never shows raw source. A tile drawn at two widths in one paint, in two
+// panes, keeps both.
+func TestOtherBucketsGoOnceTheCurrentIsReady(t *testing.T) {
+	ras := &fakeRasterizer{}
+	c := NewCache(ras, nil)
+	c.allow = 1 // one shed picture's bytes
+	paintOf(c, tileKey("tB", 64))
+	other := ras.resolve(0)
+	paintOf(c, tileKey("tA", 64))
+	old := ras.resolve(0)
+	r, made, ok := c.Ensure(tileKey("tA", 72), svgOK("tA-72"), nil)
+	c.EndPaint()
+	if !ok || r != Raster(old) || made.Bucket != 64 || old.revoked {
+		t.Fatal("the drawn bucket's stand-in was dropped while its successor rasterizes")
+	}
+	ras.resolve(0)
+	paintOf(c, tileKey("tA", 72))
+	if !old.revoked || other.revoked {
+		t.Error("another bucket of a tile on screen outlived a less recent tile")
+	}
+	if n, _ := c.Held(); n != 2 {
+		t.Errorf("held %d rasters, want the drawn bucket's and the other tile's", n)
+	}
+	c.allow = 0
+	paintOf(c, tileKey("tA", 72), tileKey("tA", 91))
+	ras.resolve(0)
+	paintOf(c, tileKey("tA", 72), tileKey("tA", 91))
+	if n, _ := c.Held(); n != 2 {
+		t.Errorf("a tile drawn at two widths in one paint holds %d rasters, want 2", n)
+	}
+}
+
+// A raster the paint did not draw sheds all but what draws it where it was
+// drawn, so the allowance holds many; one asked to draw what it no longer
+// holds is made again, standing in until its successor lands.
+func TestARasterOffScreenShedsAndIsRemadeWhenItNoLongerFits(t *testing.T) {
+	ras := &fakeRasterizer{}
+	c := NewCache(ras, nil)
+	a, b := tileKey("tA", 64), tileKey("tB", 64)
+	paintOf(c, a, b)
+	ra, rb := ras.resolve(0), ras.resolve(0)
+	paintOf(c, a, b)
+	paintOf(c, a)
+	if ra.shed || !rb.shed || rb.revoked {
+		t.Fatalf("after a paint drew a alone: a shed %v, b shed %v, b revoked %v", ra.shed, rb.shed, rb.revoked)
+	}
+	if r, _, ok := c.Ensure(b, svgOK("tB-m"), nil); !ok || r != Raster(rb) {
+		t.Fatal("a shed raster within the allowance is not drawn again")
+	}
+	calls := ras.calls
+	c.Remake(b)
+	c.EndPaint()
+	r, made, ok := c.Ensure(b, svgOK("tB-m"), nil)
+	if ras.calls != calls+1 || !ok || r != Raster(rb) || made != b {
+		t.Fatalf("a remade raster: %d calls, stand-in %v %v %+v", ras.calls-calls, r == Raster(rb), ok, made)
+	}
+	c.Remake(b) // the stand-in asked again while its successor runs starts nothing
+	if r, _, _ := c.Ensure(b, svgOK("tB-m"), nil); ras.calls != calls+1 || r != Raster(rb) {
+		t.Error("a raster being remade was remade again")
+	}
+	fresh := ras.resolve(0)
+	if r, _, _ := c.Ensure(b, svgOK("tB-m"), nil); r != Raster(fresh) || !rb.revoked {
+		t.Error("the remade raster did not replace the shed one")
+	}
+}
+
+// A paint builds pictures until the budget is spent; a miss past it stands
+// in, the paint ends owing a paint, and the next one builds it. An edited
+// tile whose build waits keeps showing its last picture.
+func TestABuildPastTheBudgetWaitsForALaterPaint(t *testing.T) {
+	ras := &fakeRasterizer{}
+	c := NewCache(ras, nil)
+	now := 0.0
+	c.SetBuildBudget(func() float64 { return now }, 5)
+	build := func(s string) func() (string, bool) {
+		return func() (string, bool) { now += 3; return s, true }
+	}
+	c.Ensure(tileKey("tA", 64), build("a"), nil)
+	c.Ensure(tileKey("tB", 64), build("b"), nil)
+	if _, _, ok := c.Ensure(tileKey("tC", 64), build("c"), nil); ok || ras.calls != 2 {
+		t.Fatalf("%d builds in a paint whose budget two spent, stand-in %v", ras.calls, ok)
+	}
+	if !c.EndPaint() {
+		t.Fatal("a paint that left a build waiting does not ask for another")
+	}
+	c.Ensure(tileKey("tC", 64), build("c"), nil)
+	if ras.calls != 3 {
+		t.Fatalf("the next paint built %d, want the one left waiting", ras.calls-2)
+	}
+	if c.EndPaint() {
+		t.Error("a paint that built everything it asked for asks for another")
+	}
+	ra := ras.resolve(0)
+	edited := tileKey("tA", 64)
+	edited.Bytes = 2
+	c.Ensure(tileKey("tX", 64), build("x"), nil)
+	c.Ensure(tileKey("tY", 64), build("y"), nil)
+	if r, _, ok := c.Ensure(edited, build("a2"), nil); !ok || r != Raster(ra) {
+		t.Error("an edited tile whose build waits does not show its last picture")
 	}
 }

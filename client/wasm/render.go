@@ -460,6 +460,9 @@ func (a *App) paintFrame() {
 	// mirror's cadence.
 	a.scheduleWorkspaceSave(pane.LayoutFingerprint(a.tree))
 	a.scheduleFramingSave(pane.FramingFingerprint(a.tree))
+	if a.views.renderedPrev.EndPaint() {
+		a.scheduleDraw(traceevent.WhyRaster)
+	}
 }
 
 // layoutPanes reserves the notice row, shared with input hit-testing.

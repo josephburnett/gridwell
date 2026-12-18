@@ -114,6 +114,20 @@ func (d RasterDraw) From(c Crop, dpr float64) (RasterDraw, bool) {
 	return d, true
 }
 
+// Within is the part of d whose source lies in c, drawn from a bitmap of c
+// where it falls: what a raster that kept only its bitmap draws while it is
+// made again. False when c holds none of it.
+func (d RasterDraw) Within(c Crop) (RasterDraw, bool) {
+	x0, y0 := math.Max(d.SX, c.X), math.Max(d.SY, c.Y)
+	x1, y1 := math.Min(d.SX+d.SW, c.X+c.W), math.Min(d.SY+d.SH, c.Y+c.H)
+	if x1 <= x0 || y1 <= y0 || d.SW <= 0 || d.SH <= 0 {
+		return d, false
+	}
+	kx, ky := d.DW/d.SW, d.DH/d.SH
+	return RasterDraw{SX: x0 - c.X, SY: y0 - c.Y, SW: x1 - x0, SH: y1 - y0,
+		DX: d.DX + (x0-d.SX)*kx, DY: d.DY + (y0-d.SY)*ky, DW: (x1 - x0) * kx, DH: (y1 - y0) * ky}, true
+}
+
 // ToScreen is where the raster px (rx, ry) lands on screen under d.
 func (d RasterDraw) ToScreen(rx, ry float64) (float64, float64) {
 	return d.DX + (rx-d.SX)*d.DW/d.SW, d.DY + (ry-d.SY)*d.DH/d.SH

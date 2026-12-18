@@ -64,7 +64,24 @@ async function enter(
   expect((await gw.focused()).gridID, 'descended into the door').toBe(grid);
   // A grid's first visit fits what it holds.
   for (let i = 0; i < 60 && (await gw.focused()).zoom > zoom; i++) await gw.wheelAtFocusedCenter(60);
+  for (let i = 0; i < 60 && (await gw.focused()).zoom < zoom * 0.95; i++) await gw.wheelAtFocusedCenter(-30);
   return { grid, f: await gw.focused(), entered };
+}
+
+// held is what the page's caches hold (the stats record's held rows) and
+// the renderer's working set, which is what the pictures cost.
+async function held(window: Page, gw: GridwellDriver, home: any, electronApp: any): Promise<Record<string, number>> {
+  const token = await loginToken(gw.origin, homePassword(home));
+  const d = await dumpNow(window, gw.origin, token);
+  const s = clientStats(d.lines.filter((r) => r.cid === d.cid)) ?? {};
+  const renderer: number = await electronApp.evaluate(({ app }: any) =>
+    Math.max(...app.getAppMetrics().filter((m: any) => m.type === 'Tab').map((m: any) => m.memory.workingSetSize)));
+  const n = (k: string) => Number(s[k] ?? 0);
+  return {
+    rasters: n('rasters_n'), rasterMB: n('rasters_bytes') / 2 ** 20, previews: n('previews_n'), previewMB: n('previews_bytes') / 2 ** 20,
+    rows: n('rows_n'), bodies: n('bodies_n'), bodyMB: n('bodies_bytes') / 2 ** 20,
+    rendererMB: renderer / 1024,
+  };
 }
 
 // measure runs the wheel bursts in and out at the pane center and a pan
@@ -78,7 +95,7 @@ function tally(rs: TraceLine[]): Record<string, number> {
   return out;
 }
 
-async function measure(window: Page, gw: GridwellDriver, home: any, f: PaneInfo, testInfo: TestInfo,
+async function measure(window: Page, gw: GridwellDriver, home: any, electronApp: any, f: PaneInfo, testInfo: TestInfo,
   extra: Record<string, unknown> = {}) {
   const token = await loginToken(gw.origin, homePassword(home));
   const before = await dumpNow(window, gw.origin, token);
@@ -138,6 +155,7 @@ async function measure(window: Page, gw: GridwellDriver, home: any, f: PaneInfo,
     // frozen a second.
     longTasks: longTasks(after.lines.filter((r) => r.origin !== 'client' || r.cid === after.cid)),
     stats: clientStats(after.lines.filter((r) => r.cid === after.cid)),
+    held: await held(window, gw, home, electronApp),
   };
   console.log(`perf-many-texts ${testInfo.title.slice(0, 12)} ${JSON.stringify(report)}`);
   await testInfo.attach('perf', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
@@ -197,7 +215,7 @@ test('a grid of many long texts zooms and pans within the paint budget', async (
   };
   expect(report.reads, `the first paint's bodies ride one read a paint: ${JSON.stringify(report)}`).toBeLessThanOrEqual(10);
   expect(report.bodies, 'every body landed').toBe(ids.size);
-  await measure(window, gw, home, f, testInfo, report);
+  await measure(window, gw, home, electronApp, f, testInfo, report);
 });
 
 test('a grid of many doors over many tiles zooms and pans within the paint budget', async ({ gw, home, window, electronApp }, testInfo) => {
@@ -215,7 +233,7 @@ test('a grid of many doors over many tiles zooms and pans within the paint budge
     }
   }, 0.25);
   await gw.waitIdle();
-  await measure(window, gw, home, f, testInfo, { doors: 24, children });
+  await measure(window, gw, home, electronApp, f, testInfo, { doors: 24, children });
 });
 
 // codeNote is a note left rendered holding a fenced Go block of 2 to 6 KB,
@@ -256,6 +274,86 @@ for (const [lang, how] of [['go', 'coloured'], ['', 'uncoloured']]) {
       )
       .toBe(ids.size);
     await gw.waitIdle();
-    await measure(window, gw, home, f, testInfo, { notes: ids.size, how });
+    await measure(window, gw, home, electronApp, f, testInfo, { notes: ids.size, how });
   });
 }
+
+// A picture is held only while its tile is on screen, plus the allowance
+// (Joe, 2026-12-18, of a page that kept every picture it ever drew: "this is
+// ridiculous. why wouldn't we just cache the *contents* and render on
+// demand?"): a pan across 400 rendered notes and back holds the pictures of
+// the tiles on screen, each svgImageHeld's 2 MiB and its bitmap, and at most
+// rasterprev.Allowance of others, all the way; the start shows its
+// pictures again; and the pan paints within the budget, which it does into
+// tiles it has not drawn because one paint makes at most rasterBuildMs of
+// pictures (80 ms p95 when every new tile was made in the paint that met it).
+const ALLOWANCE_MB = 128;
+const PICTURE_MB = 2.5;
+test('a pan across many rendered notes holds only the pictures on screen', async ({ gw, home, window, electronApp }, testInfo) => {
+  test.setTimeout(300_000);
+  const COLS = 50;
+  const at = new Map<string, [number, number]>();
+  const { f } = await enter(gw, electronApp, async (grid) => {
+    // Row 0 is left empty, for the pan's press.
+    for (let j = 0; j < 8; j++) {
+      await Promise.all(Array.from({ length: COLS }, async (_, i) => {
+        const y = j < 4 ? j - 4 : j - 3;
+        const t = await createText(gw.origin, grid, i - 7, y, codeNote(j * COLS + i, 'go'));
+        await setTextScroll(gw.origin, t.id, { x: 0, y: 0, w: 0, h: 0, mode: 'rendered' });
+        at.set(t.id, [i - 7, y]);
+      }));
+    }
+  }, 1);
+  // The tiles whose cell meets the pane now.
+  const onScreen = async (): Promise<string[]> => {
+    const p = await gw.focused();
+    const [a, b] = [await gw.cellCenter(p.id, Math.round(p.cx), 0), await gw.cellCenter(p.id, Math.round(p.cx) + 1, 0)];
+    const half = (b.x - a.x) / 2;
+    const out: string[] = [];
+    for (const [id, [x, y]] of at) {
+      const c = await window.evaluate(([pid, cx, cy]) => (window as any).__gridwellTest.cellCenter(pid, cx, cy), [p.id, x, y] as [string, number, number]);
+      if (c.x + half > p.x && c.x - half < p.x + p.w && c.y + half > p.y && c.y - half < p.y + p.h) out.push(id);
+    }
+    return out;
+  };
+  const rastersShown = async (ids: string[]): Promise<number> => {
+    const tp: Record<string, { kind: string }> = await window.evaluate(() => (window as any).__gridwellTest.textPreviews());
+    return ids.filter((id) => tp[id]?.kind === 'raster').length;
+  };
+  const start = await onScreen();
+  await expect.poll(() => rastersShown(start), { timeout: 90_000 }).toBe(start.length);
+  await gw.waitIdle();
+
+  const token = await loginToken(gw.origin, homePassword(home));
+  const mark = Math.max(0, ...(await dumpNow(window, gw.origin, token)).lines.map((r) => r.seq ?? 0));
+  const row = (await gw.cellCenter(f.id, Math.round(f.cx), 0)).y;
+  const steps: Record<string, number>[] = [];
+  // The row is three pane widths from the start: two to its end, two back.
+  for (const dir of [-1, -1, 1, 1]) {
+    const x0 = dir > 0 ? f.x + 40 : f.x + f.w - 40;
+    await window.mouse.move(x0, row);
+    await window.mouse.down();
+    await window.mouse.move(x0 + dir * (f.w - 80), row, { steps: 20 });
+    await window.mouse.up();
+    await gw.waitIdle();
+    const shown = await onScreen();
+    await expect.poll(() => rastersShown(shown), { timeout: 60_000, message: 'the tiles on screen show their pictures' }).toBe(shown.length);
+    await gw.waitIdle();
+    const h = await held(window, gw, home, electronApp);
+    steps.push({ onScreen: shown.length, ...h });
+    expect(h.rasterMB, `bytes held past the tiles on screen and the allowance: ${JSON.stringify(steps)}`)
+      .toBeLessThanOrEqual(shown.length * PICTURE_MB + ALLOWANCE_MB);
+  }
+  expect(new Set(await onScreen()), 'the pan came back to the start').toEqual(new Set(start));
+  expect(await rastersShown(start), 'the start shows its pictures again').toBe(start.length);
+
+  const after = await dumpNow(window, gw.origin, token);
+  const ms = after.lines.filter((r) => r.origin === 'client' && r.cid === after.cid && (r.seq ?? 0) > mark && r.src === 'render' && r.kind === 'draw')
+    .map((r) => Number(r.kv?.ms ?? 0));
+  const report = { tiles: at.size, draws: ms.length, p95: pct(ms, 0.95), max: Math.max(...ms),
+    longTasks: longTasks(after.lines.filter((r) => r.cid === after.cid && (r.seq ?? 0) > mark)), steps };
+  console.log(`perf-many-texts pan ${JSON.stringify(report)}`);
+  await testInfo.attach('perf', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
+  expect(report.longTasks.maxMs, `no task blocks the page ${LONG_TASK_FAIL_MS} ms`).toBeLessThan(LONG_TASK_FAIL_MS);
+  expect(report.p95, `p95 paint ms over budget: ${JSON.stringify(report)}`).toBeLessThanOrEqual(P95_BUDGET_MS);
+});
