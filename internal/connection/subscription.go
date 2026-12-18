@@ -33,6 +33,7 @@ var tellFarWait = 10 * time.Second
 type farSubscription struct {
 	session string
 	grids   []string // the far node's own ids; guarded by Server.mu
+	tiles   []string // the link targets shown, as grids is
 	kick    chan struct{}
 }
 
@@ -63,24 +64,33 @@ func (s *Server) farLocked(name string) *farSubscription {
 // passes each connection its part. It never dials: a share waits for the
 // connection's transport, whose tellFar sends it.
 func (s *Server) SetView(_ context.Context, req *gridwellv1.SetViewRequest) (*gridwellv1.SetViewResponse, error) {
-	shares := map[string][]string{}
-	for _, id := range req.GetShownGridIds() {
-		if first, rest, ok := rpc.SplitID(id); ok && !rpc.IsTileSegment(first) {
-			shares[first] = append(shares[first], rest)
-		}
-	}
+	grids, tiles := byConnection(req.GetShownGridIds()), byConnection(req.GetShownTileIds())
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for name := range shares {
+	for name := range grids {
+		s.farLocked(name)
+	}
+	for name := range tiles {
 		s.farLocked(name)
 	}
 	for name, f := range s.far {
-		if g := shares[name]; !slices.Equal(g, f.grids) {
-			f.grids = g
+		if g, t := grids[name], tiles[name]; !slices.Equal(g, f.grids) || !slices.Equal(t, f.tiles) {
+			f.grids, f.tiles = g, t
 			f.poke()
 		}
 	}
 	return &gridwellv1.SetViewResponse{}, nil
+}
+
+// byConnection cuts "<conn>/<far id>" ids into each connection's far ids.
+func byConnection(ids []string) map[string][]string {
+	shares := map[string][]string{}
+	for _, id := range ids {
+		if first, rest, ok := rpc.SplitID(id); ok && !rpc.IsTileSegment(first) {
+			shares[first] = append(shares[first], rest)
+		}
+	}
+	return shares
 }
 
 // tellFar sends a connection's share for as long as its transport lives, on
@@ -94,13 +104,13 @@ func (s *Server) tellFar(ctx context.Context, name string, client namespace.Name
 	told := false
 	for {
 		s.mu.Lock()
-		grids := slices.Clone(f.grids)
+		grids, tiles := slices.Clone(f.grids), slices.Clone(f.tiles)
 		s.mu.Unlock()
-		if len(grids) > 0 || told {
+		if len(grids) > 0 || len(tiles) > 0 || told {
 			cctx, cancel := context.WithTimeout(ctx, tellFarWait)
-			_, err := client.SetView(cctx, &gridwellv1.SetViewRequest{Session: f.session, Label: farLabel, ShownGridIds: grids})
+			_, err := client.SetView(cctx, &gridwellv1.SetViewRequest{Session: f.session, Label: farLabel, ShownGridIds: grids, ShownTileIds: tiles})
 			cancel()
-			told = len(grids) > 0
+			told = len(grids) > 0 || len(tiles) > 0
 			switch {
 			case ctx.Err() != nil:
 			case err == nil:

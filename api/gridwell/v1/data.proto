@@ -962,6 +962,10 @@ message SetViewRequest {
   // outermost first; empty outside every workspace tile. panes are the tree of the
   // innermost.
   repeated string workspace_tiles     = 5;
+  // shown_tile_ids is the targets of the links on screen, which a session
+  // shows as the tiles themselves: the source owning each watches it as it
+  // watches a grid it shows, the files its directory.
+  repeated string shown_tile_ids      = 6;
 }
 message SetViewResponse {}
 

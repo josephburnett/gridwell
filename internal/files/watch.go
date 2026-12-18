@@ -32,7 +32,7 @@ import (
 const debounceWindow = 200 * time.Millisecond
 
 // SetView takes the files' share of the node's subscription as the
-// directories shown. A directory the OS will not watch leaves live updates
+// directories shown, and the directory of each link target shown. A directory the OS will not watch leaves live updates
 // off, told false, until a view it takes; each directory the view adds is
 // listed again, since a change between a client's read and the watch is
 // otherwise told by nothing.
@@ -43,8 +43,14 @@ func (s *Source) SetView(_ context.Context, req *pb.SetViewRequest) (*pb.SetView
 			shown = append(shown, dir)
 		}
 	}
+	var targets []string
+	for _, id := range req.GetShownTileIds() {
+		if _, dir, err := tilePath(id); err == nil {
+			targets = append(targets, dir)
+		}
+	}
 	s.scopeMu.Lock()
-	s.shown = shown
+	s.shown, s.targets = shown, targets
 	maps.DeleteFunc(s.links, func(d string, _ []string) bool { return !slices.Contains(shown, d) })
 	scope := s.scopeLocked()
 	s.scopeMu.Unlock()
@@ -85,9 +91,10 @@ func (s *Source) noteLinks(dir string, entries []listed) {
 	}
 }
 
-// scopeLocked is the directories shown and those they link into.
+// scopeLocked is the directories shown, those they link into and those link
+// targets sit in.
 func (s *Source) scopeLocked() []string {
-	scope := slices.Clone(s.shown)
+	scope := append(slices.Clone(s.shown), s.targets...)
 	for _, d := range s.shown {
 		scope = append(scope, s.links[d]...)
 	}

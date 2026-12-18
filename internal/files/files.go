@@ -63,11 +63,14 @@ type Source struct {
 	// door says it, so a listing opens no subdirectory.
 	refused map[string]string
 
-	// shown is the directories some session shows, and links, per directory,
-	// the directories its symlinks to files land in; the watch follows both.
+	// shown is the directories some session shows, links, per directory,
+	// the directories its symlinks to files land in, and targets the
+	// directories holding what a link on screen shows; the watch follows all
+	// three.
 	scopeMu sync.Mutex
 	shown   []string
 	links   map[string][]string
+	targets []string
 
 	// served is, per directory, what a client may hold of it (settle).
 	servedMu sync.Mutex

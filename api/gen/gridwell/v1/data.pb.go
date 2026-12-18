@@ -4170,8 +4170,12 @@ type SetViewRequest struct {
 	// outermost first; empty outside every workspace tile. panes are the tree of the
 	// innermost.
 	WorkspaceTiles []string `protobuf:"bytes,5,rep,name=workspace_tiles,json=workspaceTiles,proto3" json:"workspace_tiles,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// shown_tile_ids is the targets of the links on screen, which a session
+	// shows as the tiles themselves: the source owning each watches it as it
+	// watches a grid it shows, the files its directory.
+	ShownTileIds  []string `protobuf:"bytes,6,rep,name=shown_tile_ids,json=shownTileIds,proto3" json:"shown_tile_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetViewRequest) Reset() {
@@ -4235,6 +4239,13 @@ func (x *SetViewRequest) GetPanes() []*ViewPane {
 func (x *SetViewRequest) GetWorkspaceTiles() []string {
 	if x != nil {
 		return x.WorkspaceTiles
+	}
+	return nil
+}
+
+func (x *SetViewRequest) GetShownTileIds() []string {
+	if x != nil {
+		return x.ShownTileIds
 	}
 	return nil
 }
@@ -5302,13 +5313,14 @@ const file_gridwell_v1_data_proto_rawDesc = "" +
 	"\x03all\x18\b \x01(\bR\x03allJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04\"\x16\n" +
 	"\x14SetSelectionResponse\",\n" +
 	"\x10SubscribeRequest\x12\x18\n" +
-	"\asession\x18\x01 \x01(\tR\asession\"\xbc\x01\n" +
+	"\asession\x18\x01 \x01(\tR\asession\"\xe2\x01\n" +
 	"\x0eSetViewRequest\x12\x18\n" +
 	"\asession\x18\x01 \x01(\tR\asession\x12$\n" +
 	"\x0eshown_grid_ids\x18\x02 \x03(\tR\fshownGridIds\x12\x14\n" +
 	"\x05label\x18\x03 \x01(\tR\x05label\x12+\n" +
 	"\x05panes\x18\x04 \x03(\v2\x15.gridwell.v1.ViewPaneR\x05panes\x12'\n" +
-	"\x0fworkspace_tiles\x18\x05 \x03(\tR\x0eworkspaceTiles\"\x11\n" +
+	"\x0fworkspace_tiles\x18\x05 \x03(\tR\x0eworkspaceTiles\x12$\n" +
+	"\x0eshown_tile_ids\x18\x06 \x03(\tR\fshownTileIds\"\x11\n" +
 	"\x0fSetViewResponse\"\x9e\x01\n" +
 	"\bViewPane\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +

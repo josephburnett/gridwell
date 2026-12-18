@@ -5,6 +5,7 @@ package server
 // new union is cut by owner and handed to every namespace as its whole share.
 
 import (
+	"cmp"
 	"context"
 	"strconv"
 	"strings"
@@ -59,26 +60,34 @@ func viewLine(v *pb.SetViewRequest) string {
 // spreadSubscription hands every namespace its share of union, an empty one
 // included, since a share that emptied must stop being watched. A share is
 // keyed as namespaceRow keys it: the owner id, and the transport's under the
-// node's own. A grid whose namespace this node does not declare is nobody's
-// to watch.
-func (s *Server) spreadSubscription(union []string) {
-	traceUnion(union)
+// node's own. A grid or a link target whose namespace this node does not
+// declare is nobody's to watch.
+func (s *Server) spreadSubscription(union *pb.SetViewRequest) {
+	traceUnion(union.ShownGridIds)
 	type owner struct {
 		uuid    string
 		transit bool
 	}
-	shares := map[owner][]string{}
-	for _, id := range union {
-		if _, local, uuid, transit, ok := s.resolve(id); ok {
-			if !transit {
-				uuid = rpc.OwnerNamespaceOf(id, s.cfg.ID)
+	shares := map[owner]*pb.SetViewRequest{}
+	cut := func(ids []string, field func(*pb.SetViewRequest) *[]string) {
+		for _, id := range ids {
+			if _, local, uuid, transit, ok := s.resolve(id); ok {
+				if !transit {
+					uuid = rpc.OwnerNamespaceOf(id, s.cfg.ID)
+				}
+				if shares[owner{uuid, transit}] == nil {
+					shares[owner{uuid, transit}] = &pb.SetViewRequest{}
+				}
+				f := field(shares[owner{uuid, transit}])
+				*f = append(*f, local)
 			}
-			shares[owner{uuid, transit}] = append(shares[owner{uuid, transit}], local)
 		}
 	}
+	cut(union.ShownGridIds, func(v *pb.SetViewRequest) *[]string { return &v.ShownGridIds })
+	cut(union.ShownTileIds, func(v *pb.SetViewRequest) *[]string { return &v.ShownTileIds })
 	// A refusal is the namespace's own news, on its stream (namespace.Namespace).
 	for _, n := range s.namespaces() {
-		_, err := n.NS.SetView(context.Background(), &pb.SetViewRequest{ShownGridIds: shares[owner{n.UUID, n.Transit}]})
+		_, err := n.NS.SetView(context.Background(), cmp.Or(shares[owner{n.UUID, n.Transit}], &pb.SetViewRequest{}))
 		if err != nil && status.Code(err) != gcodes.Unimplemented {
 			trace.Emit("view", "refused", err.Error(), map[string]string{"ns": n.UUID})
 		}

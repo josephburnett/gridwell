@@ -29,7 +29,8 @@ func (h *hungFar) SetView(ctx context.Context, req *gridwellv1.SetViewRequest) (
 
 // A far node that stops answering holds one share for tellFarWait and no
 // longer: the newer share behind it still reaches the node once it answers,
-// as a view labelled as another node's under the connection's session.
+// its link targets with its grids, as a view labelled as another node's
+// under the connection's session.
 func TestTellFarIsBoundedByTellFarWait(t *testing.T) {
 	old := tellFarWait
 	tellFarWait = 50 * time.Millisecond
@@ -43,13 +44,17 @@ func TestTellFarIsBoundedByTellFarWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	go s.tellFar(ctx, "geneva", far)
-	if _, err := s.SetView(ctx, &gridwellv1.SetViewRequest{ShownGridIds: []string{"geneva/p/2", "other/p/3"}}); err != nil {
+	if _, err := s.SetView(ctx, &gridwellv1.SetViewRequest{ShownGridIds: []string{"geneva/p/2", "other/p/3"},
+		ShownTileIds: []string{"geneva/p/~L2E", "other/p/4"}}); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case got := <-far.calls:
 		if !slices.Equal(got.GetShownGridIds(), []string{"p/2"}) {
 			t.Errorf("the far node was told %v, want its own share [p/2]", got.GetShownGridIds())
+		}
+		if !slices.Equal(got.GetShownTileIds(), []string{"p/~L2E"}) {
+			t.Errorf("the far node was told the link targets %v, want its own [p/~L2E]", got.GetShownTileIds())
 		}
 		if got.GetLabel() != farLabel || got.GetSession() == "" || len(got.GetPanes()) != 0 {
 			t.Errorf("the far node was told %v, want a pane-less %q view under a session", got, farLabel)

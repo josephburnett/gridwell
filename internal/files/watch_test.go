@@ -473,3 +473,32 @@ func TestAWindowOfWritesListsTheDirectoryOnce(t *testing.T) {
 		t.Errorf("a window of %d writes listed the directory %d times, want once", len(paths), reads)
 	}
 }
+
+// A link on screen shows its target as the target itself, so the directory
+// holding a file a view shows through a link is watched, and the file's
+// change told, until no view shows it; the directory itself is not shown.
+func TestALinkTargetShownWatchesItsDirectory(t *testing.T) {
+	f := newFixture(t)
+	hidden := f.mkdir("hidden")
+	p := f.write("hidden/t.txt", "one")
+	ev := f.events()
+	if _, err := f.s.SetView(context.Background(), &pb.SetViewRequest{ShownTileIds: []string{idOf(p)}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.watched(); len(got) != 1 || got[0] != hidden {
+		t.Fatalf("watched %v, want the target's directory", got)
+	}
+	time.Sleep(10 * time.Millisecond)
+	if err := os.WriteFile(p, []byte("two!"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	await(t, ev, "the target's change", tileChanged(p))
+	f.show()
+	if got := f.watched(); len(got) != 0 {
+		t.Errorf("a target no view shows is still watched: %v", got)
+	}
+	if err := os.WriteFile(p, []byte("three"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	quiet(t, ev, "a target no view shows told", tileChanged(p))
+}

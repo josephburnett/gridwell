@@ -12,7 +12,7 @@ import (
 // the window is inside; label; and Showing, with strip, the templates grid
 // while a + menu's strip shows it, else "". leaf and tiles are Showing's.
 func View(t *Tree, levels *Levels, laidOut map[string]Rect, label string, leaf func(anchor string, path []string) string, tiles func(grid string) map[string]*gridwellv1.Tile, strip string) *gridwellv1.SetViewRequest {
-	shown := Showing(t, levels, laidOut, leaf, tiles)
+	shown, targets := Showing(t, levels, laidOut, leaf, tiles)
 	if strip != "" && !slices.Contains(shown, strip) {
 		shown = append(shown, strip)
 		slices.Sort(shown)
@@ -21,6 +21,7 @@ func View(t *Tree, levels *Levels, laidOut map[string]Rect, label string, leaf f
 		Label:          label,
 		WorkspaceTiles: levels.tileIDs(),
 		ShownGridIds:   shown,
+		ShownTileIds:   targets,
 	}
 	t.Walk(func(p *Pane) {
 		if _, ok := laidOut[p.ID]; !ok {

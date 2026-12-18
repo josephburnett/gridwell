@@ -77,7 +77,7 @@ func TestShowing(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			tr, laid := c.build()
-			if got := Showing(tr, &Levels{}, laid, fakeLeaf, noTiles); !reflect.DeepEqual(got, c.want) {
+			if got, _ := Showing(tr, &Levels{}, laid, fakeLeaf, noTiles); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("Showing = %v, want %v", got, c.want)
 			}
 		})
@@ -92,7 +92,7 @@ func TestShowingALevelShowsOnlyItsOwnTree(t *testing.T) {
 	var lv Levels
 	lv.Push(Level{OuterTree: outer, OriginPane: outer.Focus, TileID: "pt/4", GridID: "outer/1"})
 	inner := TreeAtPlace("w1:", "inner/1", nil, rpc.ViewOf(0, 0, 1))
-	got := Showing(inner, &lv, allLaidOut(inner), fakeLeaf, noTiles)
+	got, _ := Showing(inner, &lv, allLaidOut(inner), fakeLeaf, noTiles)
 	if !reflect.DeepEqual(got, []string{"inner/1", "outer/1"}) || strings.Contains(strings.Join(got, ","), "g-w3") {
 		t.Errorf("Showing = %v, want the level in front and the workspace tile's grid", got)
 	}
@@ -146,8 +146,59 @@ func TestShowingDoorPreviews(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			tr, laid := c.build()
-			if got := Showing(tr, &Levels{}, laid, fakeLeaf, tiles); !reflect.DeepEqual(got, c.want) {
+			if got, _ := Showing(tr, &Levels{}, laid, fakeLeaf, tiles); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("Showing = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// A leaf link on screen draws its target's content, so its target is shown
+// while the link is, and stops being shown when the link leaves the screen;
+// the link a pane stands in is shown the same way. A door link shows its
+// grid, not a target.
+func TestShowingLinkTargets(t *testing.T) {
+	grids := map[string]map[string]*gridwellv1.Tile{
+		"p/1": {
+			"text": {Id: "text", Kind: rpc.KindText, X: 0, Y: 0, W: 1, H: 1},
+			"l1":   {Id: "l1", Kind: rpc.KindText, Link: true, X: 1, Y: 1, W: 2, H: 2, LinkTargetId: "far/~L2EvYg"},
+			"l2":   {Id: "l2", Kind: rpc.KindURL, Link: true, X: -2, Y: 0, W: 1, H: 1, LinkTargetId: "far/7"},
+			"off":  {Id: "off", Kind: rpc.KindText, Link: true, X: 100, Y: 100, W: 1, H: 1, LinkTargetId: "far/9"},
+			"door": {Id: "door", Kind: rpc.KindDoor, Link: true, X: 2, Y: -2, W: 1, H: 1, ChildGridId: "far/c"},
+		},
+	}
+	tiles := func(g string) map[string]*gridwellv1.Tile { return grids[g] }
+	cases := []struct {
+		name  string
+		build func() (*Tree, map[string]Rect)
+		want  []string
+	}{
+		{"the links on screen show their targets", func() (*Tree, map[string]Rect) {
+			tr := TreeAtPlace("", "p/1", nil, rpc.ViewOf(0, 0, 1))
+			return tr, allLaidOut(tr)
+		}, []string{"far/7", "far/~L2EvYg"}},
+		{"a link scrolled off screen shows nothing, one scrolled on shows its target", func() (*Tree, map[string]Rect) {
+			tr := TreeAtPlace("", "p/1", nil, rpc.ViewOf(100, 100, 1))
+			return tr, allLaidOut(tr)
+		}, []string{"far/9"}},
+		{"a pane standing in a link shows its target", func() (*Tree, map[string]Rect) {
+			tr := TreeAtPlace("", "p/1", nil, rpc.ViewOf(0, 0, 1))
+			tr.FocusedPane().Push(ContentFrame("l1", Footprint{W: 2, H: 2}, 1, "", 0, 0))
+			return tr, allLaidOut(tr)
+		}, []string{"far/~L2EvYg"}},
+		{"a hidden pane's links show nothing", func() (*Tree, map[string]Rect) {
+			tr := TreeAtPlace("", "q/1", nil, rpc.ViewOf(0, 0, 1))
+			first := tr.FocusedPane()
+			second, _ := tr.Split(Vertical)
+			second.Stack = StackAt("p/1", nil, "")
+			return tr, map[string]Rect{first.ID: {W: 800, H: 600}}
+		}, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tr, laid := c.build()
+			if _, got := Showing(tr, &Levels{}, laid, fakeLeaf, tiles); !reflect.DeepEqual(got, c.want) {
+				t.Errorf("Showing targets = %v, want %v", got, c.want)
 			}
 		})
 	}

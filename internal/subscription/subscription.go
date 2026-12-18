@@ -1,8 +1,8 @@
 // Package subscription owns what the node's clients are showing: each session's
 // view (SetView), counted while that session's event stream is open and
 // listed away for AwayFor after its last stream closes, and the union of every
-// counted view's shown grids, which is what the node's sources are asked to
-// watch. It lives in memory only; nothing here is a node fact.
+// counted view's shown grids and link targets, which is what the node's
+// sources are asked to watch. It lives in memory only; nothing here is a node fact.
 package subscription
 
 import (
@@ -30,8 +30,8 @@ type Book struct {
 	mu       sync.Mutex
 	sessions map[string]*session
 	idle     []string // sessions with no stream open, oldest first
-	union    []string
-	spread   func(union []string)
+	union    *pb.SetViewRequest
+	spread   func(union *pb.SetViewRequest)
 	now      func() time.Time
 }
 
@@ -58,10 +58,11 @@ type Session struct {
 // Away, it watches nothing: only an open stream counts toward the union.
 const AwayFor = 10 * time.Minute
 
-// New builds an empty book. spread hears each new union, in order, under the
-// book's lock, so it must not block.
-func New(spread func(union []string)) *Book {
-	return &Book{sessions: map[string]*session{}, spread: spread, now: time.Now}
+// New builds an empty book. spread hears each new union, its shown grids and
+// link targets each sorted and each once, in order, under the book's lock, so
+// it must not block.
+func New(spread func(union *pb.SetViewRequest)) *Book {
+	return &Book{sessions: map[string]*session{}, union: &pb.SetViewRequest{}, spread: spread, now: time.Now}
 }
 
 // Open counts one event stream under id until close. A session counts only
@@ -107,11 +108,11 @@ func (b *Book) Set(id string, v *pb.SetViewRequest) {
 	b.recount()
 }
 
-// Union is every grid a counted session shows.
-func (b *Book) Union() []string {
+// Union is everything a counted session shows.
+func (b *Book) Union() *pb.SetViewRequest {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return slices.Clone(b.union)
+	return proto.CloneOf(b.union)
 }
 
 // Sessions is every session that has said what it shows, open or away for no
@@ -178,19 +179,21 @@ func traced(id string, s *session, state string) {
 }
 
 func (b *Book) recount() {
-	var u []string
+	u := &pb.SetViewRequest{}
 	for _, s := range b.sessions {
 		if s.streams > 0 {
-			u = append(u, s.view.GetShownGridIds()...)
+			u.ShownGridIds = append(u.ShownGridIds, s.view.GetShownGridIds()...)
+			u.ShownTileIds = append(u.ShownTileIds, s.view.GetShownTileIds()...)
 		}
 	}
-	slices.Sort(u)
-	u = slices.Compact(u)
-	if slices.Equal(u, b.union) {
+	slices.Sort(u.ShownGridIds)
+	slices.Sort(u.ShownTileIds)
+	u.ShownGridIds, u.ShownTileIds = slices.Compact(u.ShownGridIds), slices.Compact(u.ShownTileIds)
+	if proto.Equal(u, b.union) {
 		return
 	}
 	b.union = u
 	if b.spread != nil {
-		b.spread(slices.Clone(u))
+		b.spread(proto.CloneOf(u))
 	}
 }

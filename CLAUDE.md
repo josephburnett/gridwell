@@ -702,6 +702,17 @@ These were decided deliberately. Do not reverse one without a new decision.
   node keeps an away session's view for `subscription.AwayFor` after its last
   stream closes, listed as away and watching nothing, so an agent sees a
   phone that went to the background, marked away in `sessions` (2026-10-18).
+- A link on screen shows its target as the target itself (Joe, 2026-12-18:
+  "definitely watch the link source. showing old text breaks the
+  consistency of the environment. a link should appear and behave just
+  like the real thing (except the dashed link and behaviors that are
+  necessary by its nature)"). The view lists the target of every leaf link
+  drawn in a pane's rect, and of the link a pane stands in, beside the grids
+  (`SetView.shown_tile_ids`, `pane.Showing`); the target's owner watches it
+  as it watches a grid shown, the files the directory holding it, across
+  every hop, and stops when no view lists it. The change reaches the link
+  as the target's own event, and the body it ages is a change the client
+  paints (`cache.Apply`).
 - A node has no grid of its own. A connection lands on the far node's home.
   The + menu's top row is one swatch per declared door: a node's home and
   a connection's far home are places and get a row, and each root is one

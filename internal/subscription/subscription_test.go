@@ -16,7 +16,7 @@ func shown(grids ...string) *pb.SetViewRequest {
 
 func record() (*Book, *[][]string) {
 	var heard [][]string
-	b := New(func(u []string) { heard = append(heard, u) })
+	b := New(func(u *pb.SetViewRequest) { heard = append(heard, u.ShownGridIds) })
 	return b, &heard
 }
 
@@ -100,6 +100,28 @@ func TestOverlappingStreamsKeepTheSession(t *testing.T) {
 	}
 }
 
+// A link's target is shown as its grid is, from the open stream to its close,
+// and a view that stops showing it takes it out of the union.
+func TestLinkTargetsJoinTheUnion(t *testing.T) {
+	var heard []*pb.SetViewRequest
+	b := New(func(u *pb.SetViewRequest) { heard = append(heard, u) })
+	closeA := b.Open("a")
+	b.Set("a", &pb.SetViewRequest{ShownGridIds: []string{"n/1"}, ShownTileIds: []string{"p/~L2E"}})
+	b.Set("b", &pb.SetViewRequest{ShownTileIds: []string{"q/7"}})
+	if got := b.Union(); !slices.Equal(got.ShownTileIds, []string{"p/~L2E"}) || !slices.Equal(got.ShownGridIds, []string{"n/1"}) {
+		t.Fatalf("union = %v, want the open session's grid and target", got)
+	}
+	b.Set("a", shown("n/1"))
+	if got := b.Union(); len(got.ShownTileIds) != 0 {
+		t.Fatalf("a target no view shows is still in the union: %v", got.ShownTileIds)
+	}
+	b.Set("a", &pb.SetViewRequest{ShownGridIds: []string{"n/1"}, ShownTileIds: []string{"p/~L2E"}})
+	closeA()
+	if last := heard[len(heard)-1]; len(last.ShownTileIds) != 0 || len(last.ShownGridIds) != 0 {
+		t.Errorf("after the stream closed the union spread = %v, want empty", last)
+	}
+}
+
 // Only a change is spread: the same union said again is silence.
 func TestSpreadOnlyOnChange(t *testing.T) {
 	b, heard := record()
@@ -117,7 +139,7 @@ func TestSpreadOnlyOnChange(t *testing.T) {
 func union(b *Book) []string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return slices.Clone(b.union)
+	return slices.Clone(b.union.ShownGridIds)
 }
 
 // A session's view is listed once a stream carrying it is open, with when it

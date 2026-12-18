@@ -28,7 +28,8 @@ import (
 	"github.com/josephburnett/gridwell/internal/trace"
 )
 
-// subscriptionSink is a namespace that records the last share it was handed.
+// subscriptionSink is a namespace that records the last share it was handed,
+// its grids and then each link target as "tile:<id>".
 type subscriptionSink struct {
 	namespacetest.Unimplemented
 	mu    sync.Mutex
@@ -52,6 +53,9 @@ func (s *subscriptionSink) SetView(_ context.Context, req *gridwellv1.SetViewReq
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.share, s.heard = slices.Clone(req.ShownGridIds), s.heard+1
+	for _, id := range req.ShownTileIds {
+		s.share = append(s.share, "tile:"+id)
+	}
 	return &gridwellv1.SetViewResponse{}, nil
 }
 
@@ -149,6 +153,26 @@ func TestSubscriptionCrossesAConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	sink.await(t, []string{rpc.KeyTileID("/5")})
+	closeSub()
+	sink.await(t, nil)
+}
+
+// A link target a client shows is its owner's to watch as a grid it shows is,
+// here or across a connection, cut to each owner and peeled to its own ids,
+// and taken back with the stream.
+func TestALinkTargetReachesItsOwner(t *testing.T) {
+	sink := &subscriptionSink{}
+	h := newTransportHarness(t, []config.ConnectionConfig{{Name: "geneva", Addr: "/s"}}, nil,
+		func(reg *server.Sources, _ *store.Store) {
+			reg.Files = sink
+		})
+	ctx := context.Background()
+
+	closeSub := subscribed(h.localCl)
+	if err := h.localCl.SetView(ctx, &gridwellv1.SetViewRequest{ShownTileIds: []string{farFileID("/5/a.txt")}}); err != nil {
+		t.Fatal(err)
+	}
+	sink.await(t, []string{"tile:" + rpc.KeyTileID("/5/a.txt")})
 	closeSub()
 	sink.await(t, nil)
 }

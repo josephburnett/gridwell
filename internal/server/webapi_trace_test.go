@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/api/tracewire"
 	"github.com/josephburnett/gridwell/client/shellwire"
@@ -141,7 +142,7 @@ func TestAViewUnionRecordCountsItsGrids(t *testing.T) {
 	for i := range 300 {
 		union = append(union, "nounion/"+strconv.Itoa(1000+i))
 	}
-	srv.spreadSubscription(union)
+	srv.spreadSubscription(&gridwellv1.SetViewRequest{ShownGridIds: union})
 	records := trace.Default().Snapshot()
 	for i := len(records) - 1; i >= 0; i-- {
 		rec := records[i]

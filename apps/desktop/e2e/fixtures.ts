@@ -29,13 +29,18 @@ export interface FilesRoot {
 // list. Callers remove the returned dir on teardown.
 export function seedHome(roots: FilesRoot[] = [], extraYaml = ''): string {
   const home = makeHome();
+  fs.writeFileSync(path.join(home, 'server.yaml'), filesYaml(roots) + extraYaml);
+  return home;
+}
+
+// server.yaml's files: section declaring roots, '' for none.
+function filesYaml(roots: FilesRoot[]): string {
   let yaml = '';
   if (roots.length) {
     yaml += 'files:\n';
     for (const r of roots) yaml += `    - root: ${JSON.stringify(r.root)}\n      label: ${JSON.stringify(r.label)}\n`;
   }
-  fs.writeFileSync(path.join(home, 'server.yaml'), yaml + extraYaml);
-  return home;
+  return yaml;
 }
 
 // A second `gridwell serve` a spec reaches through a direct connection. A node
@@ -48,9 +53,9 @@ export interface FarNode {
 
 // Boots a fresh node on a loopback port and waits for its banner. Its
 // connection socket lives under its home, which the local node dials.
-async function spawnFarNode(label: string): Promise<FarNode> {
+async function spawnFarNode(label: string, roots: FilesRoot[]): Promise<FarNode> {
   const home = makeHome();
-  fs.writeFileSync(path.join(home, 'server.yaml'), '');
+  fs.writeFileSync(path.join(home, 'server.yaml'), filesYaml(roots));
   const port = await freePort();
   const child = spawn(serveBin(), ['serve', '--bind', `127.0.0.1:${port}`], {
     env: { ...process.env, ...treeEnv(), ...homeEnv(home) },
@@ -169,6 +174,9 @@ type Fixtures = {
   // Far nodes to boot and connect directly, one row each in the + menu: the
   // second writable space a cross-namespace spec needs.
   extraNodes: string[];
+  // Set with test.use({ farFilesRoots: [...] }): the roots every far node
+  // declares, so its files are a source this node reaches.
+  farFilesRoots: FilesRoot[];
   // Set with test.use({ farDelayMs: n }) to put n ms each way on every far
   // node's hop (delayRelay); 0 dials each far node's socket directly.
   farDelayMs: number;
@@ -218,6 +226,7 @@ export async function keyboardHeld(app: ElectronApplication, win: Page): Promise
 export const test = base.extend<Fixtures>({
   filesRoots: [[], { option: true }],
   extraNodes: [[], { option: true }],
+  farFilesRoots: [[], { option: true }],
   farDelayMs: [0, { option: true }],
   extraYaml: ['', { option: true }],
   forceDeviceScaleFactor: [0, { option: true }],
@@ -266,12 +275,12 @@ export const test = base.extend<Fixtures>({
     { auto: true, timeout: 40_000 },
   ],
 
-  home: async ({ filesRoots, extraNodes, farDelayMs, extraYaml }, use) => {
+  home: async ({ filesRoots, extraNodes, farFilesRoots, farDelayMs, extraYaml }, use) => {
     // Far nodes come up before the local node, so its boot-time connect learns
     // each landing synchronously. They go down after the app closes, because
     // this fixture's teardown runs after electronApp's.
     const far: FarNode[] = [];
-    for (const label of extraNodes) far.push(await spawnFarNode(label));
+    for (const label of extraNodes) far.push(await spawnFarNode(label, farFilesRoots));
     const relays: net.Server[] = [];
     let yaml = extraYaml;
     if (far.length) {
