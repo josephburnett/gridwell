@@ -62,7 +62,8 @@ job is to find the next one (2026-10-21, 2026-10-22).
    owners, and every cell is "same" or a decision named here; a decision is
    a row edit, never a sentence. Held by the parity table, at zero
    (`TestParityIsZero`), the device axis, mouse and touch on every
-   surface, at zero (`TestDeviceAxisIsZero`), and by the flag guard on the proto (`rpc.Flags`,
+   surface, at zero (`TestDeviceAxisIsZero`), the stream axis, every read
+   with the stream open and in a gap, at zero (`TestStreamAxisIsZero`), and by the flag guard on the proto (`rpc.Flags`,
    `TestFlags`): every wire flag is an axis the table carries, or a
    presentation fact with its reason, and the `axes` row counts the
    uncarried ones.
@@ -452,7 +453,12 @@ These were decided deliberately. Do not reverse one without a new decision.
   not told is read on every move). The
   event stream keeps those true, so coming back to one reads nothing; a stream
   gap still re-reads every held grid. The planner decides
-  (`nav` `planner.fetchGrid`), never the executor (2026-10-14).
+  (`nav` `planner.fetchGrid`), never the executor (2026-10-14). A paint
+  reads only when it holds nothing (Joe, 2026-12-18: "I think I'll just go
+  with your recommendation."): a grid, row or body a paint shows is served
+  held, current or not, and asked for only on a miss (`nav.PaintRead`), since
+  asking for every copy not current would ask on each paint of a dark or
+  untold source; the reconnect's re-read covers its gap (`cache.Resync`).
 - A copy is eager and deep. COW was tried and removed. A copy keeps its
   name and whether it was typed, across any namespace boundary as within
   home: a url follows its page title until a rename latches the name, and a
