@@ -8,8 +8,8 @@ package touchgest_test
 // names. A cell no pure verdict can run, or one
 // whose events carry Select on a surface whose Select arm is
 // client/wasm/touch.go's, is not same, unless a decision leaves that finger
-// gesture there to the browser (browsers) or to what the machine gives it
-// today (asToday). The count, the cells not same, the mouse gestures with no
+// gesture there to the browser (browsers), to nothing (nothing) or to what
+// the machine gives it today (asToday). The count, the cells not same, the mouse gestures with no
 // touch form and no decision, and the surfaces and bar actions no row names,
 // is held at zero by test/boundary's TestDeviceAxisIsZero off
 // TestDeviceAxis/count.
@@ -19,6 +19,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -119,16 +120,32 @@ var browsers = map[string][]struct {
 	"rendered view":    {{tapsBrowsers, tapAndRight}, {asIs, theRest}},
 }
 
+// nothing is the CLAUDE.md line, per surface, deciding that a finger gesture
+// there does nothing: the surface's claim takes none of it into the machine,
+// and the page cancels it for the browser (web/index.html), which
+// web-phone-page.spec.ts sees leave the page unzoomed and web-touch.spec.ts's
+// "a finger is the browser's" sees make no pane gesture.
+var nothing = map[string]struct {
+	decision string
+	gestures []string
+}{
+	"circle menu":   {pinchNothing, pinches},
+	"url prompt":    {pinchNothing, pinches},
+	"rendered view": {pinchNothing, pinches},
+}
+
 const (
 	oneFingerBrowsers = `"in a text shown raw and a live shell one finger is the browser's, with no right-button form" (Joe, 2026-12-06, "Browser's")`
 	tapsBrowsers      = `"on the circle menu, the entry modal and a rendered text a finger taps, and has no right-button form" (Joe, 2026-12-06, "Browser's")`
 	asIs              = `"on these five surfaces every finger gesture is as it is today: the browser's for one finger, and two fingers do what they do now" (Joe, 2026-12-06, "Leave as is")`
+	pinchNothing      = `"on the circle menu, the entry modal and a rendered text a pinch does nothing, since on a phone the browser's pinch zooms the page" (Joe, 2026-12-17)`
 )
 
 var (
 	oneFinger   = []string{"click", "drag", "right-click", "right-drag"}
 	tapAndRight = []string{"click", "right-click", "right-drag"}
-	theRest     = []string{"drag", "middle-click", "wheel in", "wheel out"}
+	theRest     = []string{"drag", "middle-click"}
+	pinches     = []string{"wheel in", "wheel out"}
 )
 
 // asToday is asIs on a text shown raw and a live shell, whose two fingers
@@ -172,6 +189,28 @@ func browsersHole(s surface, g deviceGesture) string {
 		return "decided the browser's, and the surface takes the finger into the machine"
 	}
 	return ""
+}
+
+// nothingHole is why the cell g over s, decided nothing, is not held: "" when
+// the surface's claim leaves the finger out of the machine, as the browser's
+// is, and the page cancels a move of two fingers for the browser.
+func nothingHole(s surface, g deviceGesture) string {
+	if h := browsersHole(s, g); h != "" {
+		return h
+	}
+	if !pageCancelsPinch() {
+		return "decided nothing, and web/index.html leaves a pinch to the browser"
+	}
+	return ""
+}
+
+// pageCancelsPinch reports whether the page cancels Safari's gesture events
+// and a move of two fingers wherever it lands.
+func pageCancelsPinch() bool {
+	b, err := os.ReadFile(filepath.Join("..", "..", "web", "index.html"))
+	page := string(b)
+	return err == nil && strings.Contains(page, `"gesturestart"`) &&
+		strings.Contains(page, "if (e.touches.length > 1) e.preventDefault();")
 }
 
 // record is what a verdict reads of a gesture: the button of its press,
@@ -395,6 +434,9 @@ func cell(s surface, g deviceGesture) string {
 		if slices.Contains(b.gestures, g.name) {
 			return browsersHole(s, g)
 		}
+	}
+	if n, ok := nothing[s.name]; ok && slices.Contains(n.gestures, g.name) {
+		return nothingHole(s, g)
 	}
 	if want, ok := asToday[s.name][g.name]; ok {
 		return asTodayHole(s, g, want)

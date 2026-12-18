@@ -8,6 +8,8 @@
   <style>
     html, body { margin: 0; padding: 0; height: 100%; background: var(--gw-bg, #0c0d11); color: var(--gw-text-fg, #d8d9de); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
     body { overflow: hidden; }
+    /* No double-tap or pinch zoom of the page; see the touchmove guard below. */
+    html { touch-action: pan-x pan-y; }
     #canvas { display: block; width: 100vw; height: 100vh; outline: none; }
 
     /* Every color below is a --gw- custom property the wasm client writes onto
@@ -151,6 +153,18 @@
     document.addEventListener("drop", (e) => {
       if (!textDrop(e)) e.preventDefault();
     });
+
+    // The page never zooms: a pinch is the pane's or nothing (Joe,
+    // 2026-12-17). Safari ignores the viewport meta's limits, so its gesture
+    // events are cancelled, and so is any move of two fingers wherever it
+    // lands, an overlay that leaves one finger to the browser included.
+    const still = (e) => e.preventDefault();
+    for (const t of ["gesturestart", "gesturechange", "gestureend"]) {
+      document.addEventListener(t, still, { passive: false });
+    }
+    document.addEventListener("touchmove", (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
   </script>
   <script>
     // Boot with a visible pulse: the wasm is tens of MB, and on a slow link a
