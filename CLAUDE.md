@@ -712,7 +712,15 @@ These were decided deliberately. Do not reverse one without a new decision.
   as it watches a grid shown, the files the directory holding it, across
   every hop, and stops when no view lists it. The change reaches the link
   as the target's own event, and the body it ages is a change the client
-  paints (`cache.Apply`).
+  paints (`cache.Apply`). A link takes from its target its picture, its
+  name, its text mode, scroll and content zoom, its read-only and its
+  freeze, and reads dead when the target goes; its dashed border, its
+  placement, its id and its selection stay its own (Joe, 2026-12-18: "I
+  agree. fix 1-5. keep 6. I know that changes behavior."). It is drawn
+  from its target's row, held off any grid and read on a paint's miss
+  (`contentrow.Shown`, `cache.PutTarget`); a rename of it renames the
+  target and the store refuses one of a link row, a pane in it writes the
+  target's framing, and a symlink keeps its file name.
 - A node has no grid of its own. A connection lands on the far node's home.
   The + menu's top row is one swatch per declared door: a node's home and
   a connection's far home are places and get a row, and each root is one
