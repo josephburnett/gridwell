@@ -58,3 +58,27 @@ func TestARenameOfALinkRenamesItsTargetOnEveryAPI(t *testing.T) {
 		t.Fatalf("SetTile rename of a dead link = %v, want the dead verdict", err)
 	}
 }
+
+// A link to a file keeps the name the file's row last had as its label, so
+// once the file goes the dead link reads that name, here and after a
+// reload, since the label is a stored fact (Joe, 2026-12-19).
+func TestALinkToAFileKeepsItsLastNameWhenTheFileGoes(t *testing.T) {
+	n := newMCPNode(t)
+	s, err := n.agent(t, bearer(testPassword))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := filepath.Join(n.dir, "page.pdf")
+	if err := os.WriteFile(page, []byte("%PDF-1.4\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := landed(t, items(t, s, "copy", map[string]any{"id": rpc.QualifyID(rpc.UUIDOf(n.root), rpc.KeyTileID(page)), "grid": n.root, "link": true})[0])
+	landed(t, items(t, s, "rename", map[string]any{"id": link.ID, "name": "the report"})[0])
+	if err := os.Remove(page); err != nil {
+		t.Fatal(err)
+	}
+	r, err := newRouter(n.srv).GetTile(context.Background(), &gridwellv1.GetTileRequest{TileId: link.ID})
+	if err != nil || r.GetTile().GetAltText() != "the report" {
+		t.Fatalf("the link's label = %q, %v, want the file's last name", r.GetTile().GetAltText(), err)
+	}
+}

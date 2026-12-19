@@ -16,7 +16,7 @@ import (
 // state. Captures carry no claim and no bump; the address the page landed on
 // is content, WriteContent's url arm.
 func (s *Store) SetURLState(ctx context.Context, tileIDStr string, jpeg []byte, title, history string) (*gridwellv1.Tile, error) {
-	return s.tileWrite(ctx, "SetURLState", tileIDStr, func(tx *sql.Tx, tileID int64) error {
+	return s.tileWrite(ctx, "SetURLState", tileIDStr, func(tx *sql.Tx, tileID int64, events *[]*gridwellv1.Event) error {
 		if _, err := s.loadForWrite(ctx, tx, tileID, rpc.KindURL, ErrNotURLTile); err != nil {
 			return err
 		}
@@ -30,6 +30,9 @@ func (s *Store) SetURLState(ctx context.Context, tileIDStr string, jpeg []byte, 
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE tiles SET alt_text = ?, updated_at = ? WHERE id = ? AND alt_user = 0`,
 				title, s.now().Unix(), tileID); err != nil {
+				return err
+			}
+			if err := s.labelLinksTx(ctx, tx, tileID, events); err != nil {
 				return err
 			}
 		}
@@ -128,6 +131,9 @@ func (s *Store) setAltTx(ctx context.Context, tx *sql.Tx, tileID int64, alt stri
 	} else if n == 0 {
 		return nil // the capture deferred to a user-owned name: no edit
 	}
+	if err := s.labelLinksTx(ctx, tx, tileID, events); err != nil {
+		return err
+	}
 	if user {
 		_, err = s.finishContentEdit(ctx, tx, tileID, events)
 		return err
@@ -143,7 +149,7 @@ const contentZoomSet = `content_zoom = ?`
 // claim and no bump. Doors are refused: their view_zoom is the grid viewport,
 // a different fact with its own writer.
 func (s *Store) SetContentZoom(ctx context.Context, tileIDStr string, contentZoom rpc.ContentZoom) (*gridwellv1.Tile, error) {
-	return s.tileWrite(ctx, "SetContentZoom", tileIDStr, func(tx *sql.Tx, tileID int64) error {
+	return s.tileWrite(ctx, "SetContentZoom", tileIDStr, func(tx *sql.Tx, tileID int64, _ *[]*gridwellv1.Event) error {
 		n, err := s.loadForWrite(ctx, tx, tileID, "", nil)
 		if err != nil {
 			return err

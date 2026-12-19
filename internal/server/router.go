@@ -813,6 +813,9 @@ func (rt *router) watchSource(ctx context.Context, n namespaceRow, events chan<-
 					// the one record holding both keys.
 					trace.Emit("router", "event", "qualify", map[string]string{
 						"key": rpc.EventKey(q), "local": rpc.EventKey(ev), "ns": n.UUID})
+					if n.Transit {
+						rt.srv.labelLinks(ctx, q)
+					}
 					select {
 					case events <- q:
 						return nil
@@ -822,6 +825,23 @@ func (rt *router) watchSource(ctx context.Context, n namespaceRow, events chan<-
 				}, func() { established(); settled() })
 		},
 	}.Run(ctx)
+}
+
+// labelLinks records the name a far row's source told onto home's links to
+// it (store.LabelLinks), as home's own writes do in their transaction, so a
+// dead link keeps the last name it was told. Each open stream tells it; the
+// second finds nothing to write.
+func (s *Server) labelLinks(ctx context.Context, ev *pb.Event) {
+	t := ev.GetTileChanged().GetTile()
+	home, ok := s.src.Home.(interface {
+		LabelLinks(ctx context.Context, target, name string) error
+	})
+	if t == nil || rpc.LeafLink(t) || !ok {
+		return
+	}
+	if err := home.LabelLinks(ctx, t.GetId(), t.GetAltText()); err != nil {
+		trace.Emit("router", "event", "label links: "+err.Error(), map[string]string{"id": t.GetId()})
+	}
 }
 
 // reportHealth pushes an EventSourceHealth down the path a namespace's own

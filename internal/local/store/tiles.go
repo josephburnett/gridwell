@@ -297,7 +297,7 @@ const (
 // SetTextScroll updates a text tile's scroll and its rendered or text
 // mode. Like SetFraming this is framing, not content: no claim, no bump.
 func (s *Store) SetTextScroll(ctx context.Context, tileIDStr string, textX, textY, textW, textH int64, textMode string) (*gridwellv1.Tile, error) {
-	return s.tileWrite(ctx, "SetTextScroll", tileIDStr, func(tx *sql.Tx, tileID int64) error {
+	return s.tileWrite(ctx, "SetTextScroll", tileIDStr, func(tx *sql.Tx, tileID int64, _ *[]*gridwellv1.Event) error {
 		n, err := s.loadForWrite(ctx, tx, tileID, rpc.KindText, ErrNotTextTile)
 		if err != nil {
 			return err

@@ -489,7 +489,8 @@ func (n *FileRows) Rename(tileID, version int64, name string) (changed bool, err
 // the row as claimed, "" for a write that lands where the row already is.
 // A write bumps the version.
 func (n *FileRows) userContent(verb string, tileID, version int64, decide func(*gridwellv1.Tile) (string, any, error)) (changed bool, err error) {
-	err = n.write(verb, tileRow(tileID), func(ctx context.Context, tx *sql.Tx) error {
+	ctx := context.Background()
+	err = n.s.withMutation(ctx, verb, func(tx *sql.Tx, events *[]*gridwellv1.Event) error {
 		var t gridwellv1.Tile
 		if err := liveRow(ctx, tx, files, tileID, tileColumns, scanDests(tilesColumns, &t)...); err != nil {
 			return err
@@ -505,8 +506,11 @@ func (n *FileRows) userContent(verb string, tileID, version int64, decide func(*
 			return err
 		}
 		changed = true
-		return n.s.bumpTileVersion(ctx, tx, tileID)
-	})
+		if err := n.s.bumpTileVersion(ctx, tx, tileID); err != nil {
+			return err
+		}
+		return n.s.labelLinksTx(ctx, tx, tileID, events)
+	}, "~:"+tileRow(tileID))
 	return changed && err == nil, err
 }
 

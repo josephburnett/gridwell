@@ -187,7 +187,8 @@ for (const where of ['home', 'far']) {
     await expect
       .poll(async () => (await getTile(gw.origin, url.id)).altText, { message: 'the target took the name', timeout: 10_000 })
       .toBe(`typed on ${where}`);
-    expect((await getTile(gw.origin, l.id)).altText, 'the link row stays as it was').toBe('made as');
+    expect((await getTile(gw.origin, l.id)).altText, "the link row keeps its target's last name").toBe(`typed on ${where}`);
+    expect((await getTile(gw.origin, l.id)).version, 'and its version').toBe(l.version);
     await gw.ascendViaCrumb();
     await expect.poll(async () => (await drawnAs(window, l.id))?.name, { timeout: 5_000 }).toBe(`typed on ${where}`);
   });
@@ -242,5 +243,29 @@ for (const where of ['home', 'far']) {
       .poll(() => deadOn(window, String(l.gridId)), { message: 'the link lives again', timeout: 10_000 })
       .not.toContain(l.id);
     await expect.poll(() => painted(window, l.id), { timeout: 10_000 }).toContain('back');
+  });
+
+  test(`a dead link to a ${where} file keeps its last name across a reload`, async ({ gw, window }) => {
+    const { node, root } = await filesOf(gw, where);
+    const dir = path.join(root, `named-${where}`);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'page.pdf');
+    fs.writeFileSync(file, '%PDF-1.4\n');
+    const target = await getTile(gw.origin, fileID(node, file));
+    const l = await createLinkHere(gw, target, 'made as');
+    const name = async () => (await drawnAs(window, l.id))?.name;
+    await expect.poll(name, { message: "the file's name", timeout: 10_000 }).toBe('page.pdf');
+    await renameTile(gw.origin, target.id, `kept on ${where}`);
+    await expect.poll(name, { message: "the file's new name", timeout: 5_000 }).toBe(`kept on ${where}`);
+    await expect
+      .poll(async () => (await getTile(gw.origin, l.id)).altText, { message: 'the link keeps it', timeout: 5_000 })
+      .toBe(`kept on ${where}`);
+
+    fs.rmSync(file, { force: true });
+    await expect.poll(() => deadOn(window, String(l.gridId)), { timeout: 10_000 }).toContain(l.id);
+    await window.reload();
+    await window.waitForFunction(() => !!(window as any).__gridwellTest, null, { timeout: 30_000 });
+    await expect.poll(() => deadOn(window, String(l.gridId)), { message: 'dead after the reload', timeout: 15_000 }).toContain(l.id);
+    expect(await name(), 'a dead link keeps its last name across a reload').toBe(`kept on ${where}`);
   });
 }

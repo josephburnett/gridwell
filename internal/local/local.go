@@ -562,3 +562,9 @@ func tileResp(t *gridwellv1.Tile, err error) (*gridwellv1.TileResponse, error) {
 	}
 	return &gridwellv1.TileResponse{Tile: t}, nil
 }
+
+// LabelLinks records the name a far node told for its row target onto the
+// home links to it (store.LabelLinks).
+func (p *Home) LabelLinks(ctx context.Context, target, name string) error {
+	return p.st.LabelLinks(ctx, target, name)
+}

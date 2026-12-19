@@ -18,7 +18,7 @@ import (
 // wire field are named url_frozen, from before a shell could be frozen;
 // neither can be renamed.
 func (s *Store) SetFrozen(ctx context.Context, tileIDStr string, frozen bool, claim *bool) (*gridwellv1.Tile, error) {
-	return s.tileWrite(ctx, "SetFrozen", tileIDStr, func(tx *sql.Tx, tileID int64) error {
+	return s.tileWrite(ctx, "SetFrozen", tileIDStr, func(tx *sql.Tx, tileID int64, _ *[]*gridwellv1.Event) error {
 		return s.setFrozenTx(ctx, tx, home, tileID, frozen, claim)
 	})
 }

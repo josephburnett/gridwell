@@ -87,6 +87,9 @@ func (s *Store) writeTextContent(ctx context.Context, tileID, version int64, dat
 			alt, s.now().Unix(), tileID); err != nil {
 			return nil, err
 		}
+		if err := s.labelLinksTx(ctx, tx, tileID, events); err != nil {
+			return nil, err
+		}
 		return s.finishContentEdit(ctx, tx, tileID, events)
 	})
 }
