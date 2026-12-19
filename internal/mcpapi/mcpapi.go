@@ -20,6 +20,7 @@ import (
 	"github.com/josephburnett/gridwell/api/gwerr"
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/contentrow"
+	"github.com/josephburnett/gridwell/client/menu"
 	"github.com/josephburnett/gridwell/client/urlnorm"
 	"github.com/josephburnett/gridwell/internal/local/store"
 	"github.com/josephburnett/gridwell/internal/namespace"
@@ -47,7 +48,7 @@ Templates. ` + templates + `
 Gridwell references. ` + references
 
 // createDoc is create's description, which docs/mcp.md says word for word.
-const createDoc = `Creates text, url, door and workspace tiles as the + menu makes them, a list of items applied in order, a verdict per item: each a w×h tile in grid, 1×1 unless w and h say, at the cell named in at, or at the first free cell or at or below the cell named in near; the node refuses a tile over another or a size it does not allow, and at with near. A text is born with its body, its name the body's first line; a url needs its address, http or https, a bare host taken as https; a door holds a new grid of its own, its child_grid; a workspace tile has no panes until it is first entered. A url, door or workspace tile given a name has it typed; with none a url follows its page title. On a directory's grid each is a Gridwell tile over it, nothing on disk. A shell, a file and a directory are refused.`
+const createDoc = `Creates text, url, door and workspace tiles, files and directories, as the + menu makes them, a list of items applied in order, a verdict per item: each a w×h tile in grid, 1×1 unless w and h say, at the cell named in at, or at the first free cell or at or below the cell named in near; the node refuses a tile over another or a size it does not allow, and at with near. A text is born with its body, its name the body's first line; a url needs its address, http or https, a bare host taken as https; a door holds a new grid of its own, its child_grid; a workspace tile has no panes until it is first entered. A url, door or workspace tile given a name has it typed; with none a url follows its page title. On a directory's grid each is a Gridwell tile over it, nothing on disk. A file or a directory, 1×1 with its name, is made on a directory's disk as the + menu's file and directory make it, the file empty: refused on a grid that is not a directory's, on a directory that cannot be written and where the name is taken. A shell is refused.`
 
 // templates is the section docs/mcp.md says word for word under "Templates".
 const templates = `The + menu's templates are the tiles of home's templates grid, an
@@ -394,13 +395,13 @@ func (d *toolset) createText(ctx context.Context, it writeTextItem) (Verdict, er
 }
 
 type createItem struct {
-	Kind    string `json:"kind" jsonschema:"what to make, as the + menu makes it: text, url, door or workspace"`
+	Kind    string `json:"kind" jsonschema:"what to make, as the + menu makes it: text, url, door, workspace, file or directory"`
 	Grid    string `json:"grid" jsonschema:"the grid to create the tile in"`
 	Near    *Cell  `json:"near,omitempty" jsonschema:"a cell to land at, or below it in its column when taken"`
 	At      *Cell  `json:"at,omitempty" jsonschema:"the exact cell of its top-left corner, refused by the node over a tile"`
 	W       int64  `json:"w,omitempty" jsonschema:"its width in cells; 0 is 1"`
 	H       int64  `json:"h,omitempty" jsonschema:"its height in cells; 0 is 1"`
-	Name    string `json:"name,omitempty" jsonschema:"a url's, door's or workspace tile's typed name; a text's is its body's first line"`
+	Name    string `json:"name,omitempty" jsonschema:"a url's, door's or workspace tile's typed name, or a file's or directory's name on disk; a text's is its body's first line"`
 	Address string `json:"address,omitempty" jsonschema:"a url's address, which it needs: http or https, a bare host taken as https"`
 	Body    string `json:"body,omitempty" jsonschema:"a text's body, markdown; its first line is the tile's name"`
 }
@@ -409,8 +410,46 @@ type createIn struct {
 	Items []createItem `json:"items" jsonschema:"the tiles to create, applied in order"`
 }
 
-// noDisk is why create makes neither of the + menu's disk primitives.
-const noDisk = "refused: the MCP API writes nothing to disk; on a directory's grid create makes a Gridwell tile over it"
+// diskKinds are the + menu's file and directory swatches, each the tile kind
+// its menu.DiskCreate is sent with.
+var diskKinds = map[string]string{"file": rpc.KindText, "directory": rpc.KindDoor}
+
+// createOnDisk is the create a file or directory swatch sends once its name
+// is typed, refused where the swatch's drop is (menu.DropOn), so the disk
+// makes it, O_EXCL or mkdir, and refuses a name already there.
+func (d *toolset) createOnDisk(ctx context.Context, it createItem, kind string) (Verdict, error) {
+	switch {
+	case it.Body != "" || it.Address != "":
+		return Verdict{}, errors.New("refused: a file or a directory is made empty; write_text writes a file once it is made")
+	case it.W > 1 || it.H > 1:
+		return Verdict{}, errors.New("refused: a file or a directory is made 1×1, as the + menu makes it")
+	case it.At != nil && it.Near != nil:
+		return Verdict{}, errors.New("refused: an item names at, the exact cell, or near, a cell to land at or below, not both")
+	}
+	r := menu.Release{Target: true, Disk: true, SameNode: true, TilesKnown: true, Directory: rpc.IsFilesID(it.Grid)}
+	if r.Directory {
+		g, err := d.rt.GetGrid(ctx, &pb.GetGridRequest{GridId: it.Grid})
+		if err != nil {
+			return Verdict{}, refusal(err)
+		}
+		r.DiskWritable, r.AcceptsTiles = g.GetGrid().GetAcceptsFiles(), g.GetGrid().GetAcceptsTiles()
+	}
+	if drop, why := menu.DropOn(r); drop != menu.DropCreate {
+		return Verdict{}, errors.New("refused: " + why)
+	}
+	var x, y int64
+	var err error
+	if it.At != nil {
+		x, y = it.At.X, it.At.Y
+	} else if x, y, err = d.slot(ctx, it.Grid, it.Near.near(), nil, 1, 1); err != nil {
+		return Verdict{}, err
+	}
+	req, ok := menu.DiskCreate(it.Grid, kind, it.Name, x, y)
+	if !ok {
+		return Verdict{}, errors.New("refused: a file or a directory needs its name")
+	}
+	return d.landed(d.rt.CreateTile(ctx, req))
+}
 
 func (d *toolset) create(ctx context.Context, _ *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, WriteOut, error) {
 	return each(in.Items, func(it createItem) (Verdict, error) { return d.createTile(ctx, it) })
@@ -420,10 +459,11 @@ func (d *toolset) create(ctx context.Context, _ *mcp.CallToolRequest, in createI
 // at at, or at the first free cell or at or below near; the node judges the
 // placement. A new tile claims nothing.
 func (d *toolset) createTile(ctx context.Context, it createItem) (Verdict, error) {
+	if kind, ok := diskKinds[it.Kind]; ok {
+		return d.createOnDisk(ctx, it, kind)
+	}
 	k := rpc.KindOf(it.Kind)
 	switch {
-	case it.Kind == "file" || it.Kind == "directory":
-		return Verdict{}, errors.New(noDisk)
 	case k.Tmux:
 		return Verdict{}, errors.New("refused: shells are not reachable through the MCP API")
 	case k == (rpc.KindCaps{}):

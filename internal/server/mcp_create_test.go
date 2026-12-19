@@ -86,7 +86,7 @@ func TestAnMCPCreateRefusesAnItemWithTheReasonAndLandsTheRest(t *testing.T) {
 	for i, want := range map[int]string{
 		0: `not "panes"`, 2: "please enter a URL", 3: "only http and https", 4: "only a url holds an address",
 		5: "first line", 6: "only a text is born with a body", 7: "names the grid",
-		8: "shells are not reachable through the MCP API", 9: "writes nothing to disk", 10: "writes nothing to disk",
+		8: "shells are not reachable through the MCP API", 9: "a file is made in a directory", 10: "a file is made in a directory",
 	} {
 		if !strings.Contains(got[i].Verdict, want) {
 			t.Errorf("item %d = %q, want it saying %q", i, got[i].Verdict, want)
