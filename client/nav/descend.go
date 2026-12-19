@@ -343,7 +343,7 @@ func (m *Machine) autoLiveOnDescent(paneID string, tile, target *gridwellv1.Tile
 	switch verdict {
 	case shellconn.AutoLiveURL:
 		pl.add(Effect{Kind: EffOpenStream, PaneID: paneID, TileID: tile.Id,
-			Stream: StreamURL})
+			Tile: tile, Stream: StreamURL})
 	case shellconn.AutoLiveShell:
 		pl.add(Effect{Kind: EffOpenStream, PaneID: paneID, TileID: tile.Id,
 			Stream: StreamShell, Key: key})

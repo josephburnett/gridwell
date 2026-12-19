@@ -325,7 +325,7 @@ func (a *App) barSlotClick(button int) {
 					a.openShellStream(p, t.Id, key)
 				}
 			} else {
-				a.openURLStream(p, t.Id)
+				a.openURLStream(p, t)
 			}
 		}
 	case barslot.ModeFreeze:

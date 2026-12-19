@@ -63,3 +63,40 @@ test('clicking the menu url swatch descends into an off-grid ephemeral visit', a
   const e = await window.evaluate(() => (window as any).__gridwellTest.errors());
   expect(e.notices, 'no error notices from the ephemeral round trip').toHaveLength(0);
 });
+
+// The visit's row is in no grid the client holds until the scratch grid's
+// read, which the descent starts, lands; the landing goes live on the row it
+// carries, so a read slower than the transition (macos-press, 2026-12-18)
+// cannot leave the pane descended with no view.
+test('a url visit goes live while the scratch grid read is still out', async ({ electronApp, window, gw }) => {
+  await gw.enterSource('home');
+  const scratchGridID = await gw.scratchGridID('home');
+  const wcBefore = await electronApp.evaluate(({ webContents }) => webContents.getAllWebContents().length);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let heldReads = 0;
+  await window.route('**/gridwell.v1.Gridwell/GetGrid', async (r) => {
+    if ((r.request().postData() ?? '').includes(scratchGridID)) {
+      heldReads++;
+      await held;
+    }
+    await r.continue();
+  });
+  try {
+    await gw.clickMenuSwatch('url');
+    await window.locator('#gw-url-modal.open').waitFor({ timeout: 5_000 });
+    await window.fill('#gw-url-input', `${gw.origin}/wasm_exec.js?scratchheld=1`);
+    await window.locator('#gw-url-form').evaluate((f: HTMLFormElement) => f.requestSubmit());
+    await expect.poll(() => heldReads, { message: 'the descent read the scratch grid' }).toBeGreaterThan(0);
+    await expect
+      .poll(() => electronApp.evaluate(({ webContents }) => webContents.getAllWebContents().length), {
+        message: 'the view is placed with the scratch grid read held',
+        timeout: 10_000,
+      })
+      .toBeGreaterThan(wcBefore);
+  } finally {
+    release();
+  }
+  await gw.waitIdle();
+  expect((await gw.focused()).textFocus, 'the pane is in the visit').not.toBe('');
+});

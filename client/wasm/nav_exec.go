@@ -249,7 +249,12 @@ func (a *App) navOpenStream(e nav.Effect) {
 	}
 	switch e.Stream {
 	case nav.StreamURL:
-		a.openURLStream(p, e.TileID)
+		// A visit's row is in no cached grid until its scratch grid's read
+		// lands, so the landing's row stands in for the cache's.
+		if t, ok := a.tileForPane(p, e.TileID); ok {
+			e.Tile = t
+		}
+		a.openURLStream(p, e.Tile)
 	case nav.StreamShell:
 		a.openShellStream(p, e.TileID, e.Key)
 	}

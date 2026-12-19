@@ -69,11 +69,10 @@ func (a *App) webAddress(t *gridwellv1.Tile) string {
 	return urlview.Address(row, rpc.PageURL(a.origin, a.contentToken, row.Id))
 }
 
-// openURLStream goes live; what that does to the row is
+// openURLStream goes live on row t; what that does to the row is
 // shellconn.DecideGoLive's.
-func (a *App) openURLStream(p *pane.Pane, tileID string) {
-	t, ok := a.tileForPane(p, tileID)
-	if !ok || !rpc.WebContent(t) {
+func (a *App) openURLStream(p *pane.Pane, t *gridwellv1.Tile) {
+	if !rpc.WebContent(t) {
 		return
 	}
 	plan, ok := shellconn.DecideGoLive(a.caps.LiveURL, t.UrlFrozen, rpc.LeafLink(t))

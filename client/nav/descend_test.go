@@ -343,6 +343,21 @@ func TestDescendContentOverContentAnimatesInTheGridBehind(t *testing.T) {
 	}
 }
 
+// A visit's row is in no cached grid until its scratch grid's read lands, so
+// the url go-live carries the row the landing decided on.
+func TestALandedURLGoesLiveOnTheRowItCarries(t *testing.T) {
+	w := baseWorld(gridPane("pane1", "g1"))
+	w.Door = &DoorWorld{}
+	w.Caps = caps.Caps{LiveURL: true}
+	visit := &gridwellv1.Tile{Id: "v1", Kind: rpc.KindURL, GridId: "scratch", W: 1, H: 1, UrlString: "https://example.com"}
+	m := New()
+	tr := only(t, m.Do(descendGesture("pane1", visit), w), EffStartTransition)
+	open := only(t, m.Land(tr.Land, w), EffOpenStream)
+	if open.Tile == nil || open.Tile.Id != visit.Id || open.Tile.UrlString != visit.UrlString {
+		t.Fatalf("open stream carries %v, want the visit's row", open.Tile)
+	}
+}
+
 func TestDescendLandGoesLive(t *testing.T) {
 	cases := []struct {
 		name  string
