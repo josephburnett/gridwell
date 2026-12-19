@@ -24,7 +24,7 @@ import (
 // cannot disagree about how big the text is.
 func (a *App) textScaleFor(p *pane.Pane) float64 {
 	if t, ok := a.descendedTile(p); ok {
-		return textFixedScale * contentzoom.Of(t.GetContentZoom())
+		return textFixedScale * contentzoom.Of(a.presentedRow(t).GetContentZoom())
 	}
 	return textFixedScale
 }
@@ -68,7 +68,7 @@ func (a *App) contentZoomKeyFromView(paneID, key string) {
 }
 
 func (a *App) contentZoomVerdict(p *pane.Pane, t *gridwellv1.Tile, key string) contentzoom.Verdict {
-	return contentzoom.Decide(t.Kind, key, contentzoom.Of(t.GetContentZoom()))
+	return contentzoom.Decide(t.Kind, key, contentzoom.Of(a.presentedRow(t).GetContentZoom()))
 }
 
 // applyContentZoom holds the zoom in the cache until its echo, since the
@@ -78,6 +78,7 @@ func (a *App) applyContentZoom(p *pane.Pane, t *gridwellv1.Tile, v contentzoom.V
 	if !v.Apply {
 		return
 	}
+	t = a.presentedRow(t)
 	hz := a.c.Hold(t.Id, cache.WroteZoom, func(n *gridwellv1.Tile) { n.ContentZoom = v.Next })
 	switch k := rpc.KindOf(t.Kind); {
 	case k.Content == rpc.ContentBody:

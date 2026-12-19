@@ -47,8 +47,10 @@ func (a *App) runGesture(g nav.Gesture) {
 }
 
 // descend takes pane p through the door tile: the descent verb.
+// A link descends as the row it is drawn from (shownRow), so its pane opens
+// on its target's mode, scroll and freeze.
 func (a *App) descend(p *pane.Pane, tile *gridwellv1.Tile) {
-	a.runGesture(nav.Gesture{Kind: nav.GestureDescend, PaneID: p.ID, Door: tile})
+	a.runGesture(nav.Gesture{Kind: nav.GestureDescend, PaneID: p.ID, Door: a.shownRow(tile)})
 }
 
 // ascend leaves n levels of pane p's place. animate asks for the zoom-out

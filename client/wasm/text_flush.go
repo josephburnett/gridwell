@@ -153,14 +153,15 @@ func (a *App) saveTextBeforeAscent(p *pane.Pane, file *gridwellv1.Tile) {
 	// either, since the next ascent diffs against what it finds there.
 	// A pane with no rect has no scroll to write: see pane.FramingWriters.
 	_, sized := r.Size()
-	stored := textedit.ScrollOf(file)
+	row := a.presentedRow(file)
+	stored := textedit.ScrollOf(row)
 	next := textedit.RowScroll(stored, textedit.Scroll{X: scrollX, Y: scrollY, Mode: p.TextMode},
 		p.FramingTarget(a.ws.Depth() > 0).Layout, true)
 	reframed := sized && !p.ViewPending && textedit.ScrollMoved(stored, next, !editable)
 	if reframed {
 		// Patched before the round trip, so the ascent transition reflects
 		// the scroll it left rather than the one the server still holds.
-		a.c.PatchTile(file, func(t *gridwellv1.Tile) {
+		a.c.PatchTile(row, func(t *gridwellv1.Tile) {
 			t.TextX, t.TextY, t.TextMode = next.X, next.Y, next.Mode
 		})
 	}
@@ -176,11 +177,11 @@ func (a *App) saveTextBeforeAscent(p *pane.Pane, file *gridwellv1.Tile) {
 		if !reframed {
 			return true
 		}
-		req := &gridwellv1.SetTileRequest{TileId: file.Id,
+		req := &gridwellv1.SetTileRequest{TileId: row.Id,
 			Tile: &gridwellv1.Tile{Kind: rpc.KindText,
 				TextX: next.X, TextY: next.Y, TextMode: next.Mode}}
 		a.do(write{
-			label: "SetTextScroll", gid: gid, id: file.Id,
+			label: "SetTextScroll", gid: row.GridId, id: row.Id,
 			call: func(ctx context.Context) error {
 				_, err := a.cl.SetTile(ctx, req)
 				return err

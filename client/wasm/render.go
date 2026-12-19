@@ -838,7 +838,8 @@ func (a *App) tileReadOnly(n *gridwellv1.Tile) bool {
 }
 
 // presentedRow is the row whose content facts n presents, its picture
-// included: a leaf link's target once read, n itself until then.
+// included, and whose framing a pane in it writes, its scroll, mode and
+// content zoom: a leaf link's target once read, n itself until then.
 func (a *App) presentedRow(n *gridwellv1.Tile) *gridwellv1.Tile {
 	if row, s := a.askContentRow(n); s == contentrow.Ready {
 		return row

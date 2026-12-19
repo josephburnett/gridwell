@@ -111,8 +111,9 @@ test("a door linking a far node's grid previews a tile added there", async ({ gw
 });
 
 // The rest: a link shows its target's picture, name, mode, scroll, zoom,
-// read-only and freeze; only its dashed border, placement and selection are
-// its own (Joe, 2026-12-18: "I agree. fix 1-5. keep 6.").
+// read-only and freeze, and its pane writes the target's framing; only its
+// dashed border, placement and selection are its own (Joe, 2026-12-18: "I
+// agree. fix 1-5. keep 6.").
 
 // PREVIEW is an 8 by 8 JPEG, a preview any client decodes.
 const PREVIEW = Buffer.from('/9j/2wCEABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2MBERISGBUYLxoaL2NCOEJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY//AABEIAAgACAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AKVFFFch9Cf/2Q==', 'base64');
@@ -166,7 +167,7 @@ for (const where of ['home', 'far']) {
     expect((await getTile(gw.origin, l.id)).urlFrozen, 'the link row stays as it was').toBeFalsy();
   });
 
-  test(`a link to a ${where} text shows its mode, scroll and zoom`, async ({ gw, window }) => {
+  test(`a link to a ${where} text shows its mode, scroll and zoom, and its pane writes the target's`, async ({ gw, window }) => {
     const body = Array.from({ length: 80 }, (_, i) => `line ${i}`).join('\n');
     const text = await createText(gw.origin, await targetGrid(gw, where), 0, 0, body);
     await setTextScroll(gw.origin, text.id, { x: 0, y: 40, w: 0, h: 0, mode: 'text' });
@@ -176,6 +177,20 @@ for (const where of ['home', 'far']) {
       .poll(async () => JSON.stringify(await drawnAs(window, l.id)), { message: "the target's mode, scroll and zoom", timeout: 10_000 })
       .toContain('"mode":"text","scrollY":40,"zoom":1.5');
     expect((await drawnAs(window, l.id))?.readOnly, 'a text that takes edits').toBe(false);
+
+    const f = await gw.focused();
+    await gw.descendCell(Math.round(f.cx), Math.round(f.cy));
+    await gw.waitIdle();
+    await window.keyboard.press('Control+=');
+    await expect
+      .poll(async () => Number((await getTile(gw.origin, text.id)).contentZoom ?? 0), { message: 'the zoom went to the target', timeout: 10_000 })
+      .toBeCloseTo(1.65, 2);
+    await gw.ascendViaCrumb();
+    await gw.waitIdle();
+    const row = await getTile(gw.origin, l.id);
+    expect(Number(row.contentZoom ?? 0), 'the link row keeps no zoom').toBe(0);
+    expect(row.textMode ?? '', 'the link row keeps no mode').toBe('');
+    expect((await getTile(gw.origin, text.id)).textMode, 'the target keeps its mode').toBe('text');
   });
 
   test(`a link to a ${where} file shows it read-only`, async ({ gw, window }) => {

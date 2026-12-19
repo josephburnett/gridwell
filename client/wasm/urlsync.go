@@ -270,7 +270,7 @@ func (a *App) persistTextScroll(p *pane.Pane) {
 	}
 	scrollX := int64(p.TextScrollX + 0.5)
 	scrollY := int64(p.TextScrollY + 0.5)
-	gid := a.gridIDForPane(p)
+	file = a.presentedRow(file)
 	stored := textedit.ScrollOf(file)
 	next := textedit.RowScroll(stored, textedit.Scroll{X: scrollX, Y: scrollY, Mode: p.TextMode},
 		p.FramingTarget(a.ws.Depth() > 0).Layout, false)
@@ -283,7 +283,7 @@ func (a *App) persistTextScroll(p *pane.Pane) {
 	a.c.PatchTile(file, func(t *gridwellv1.Tile) {
 		t.TextX, t.TextY, t.TextMode = next.X, next.Y, next.Mode
 	})
-	a.postFramingPersist(write{label: "SetTextScroll", gid: gid, id: file.Id, chain: file.Id,
+	a.postFramingPersist(write{label: "SetTextScroll", gid: file.GridId, id: file.Id, chain: file.Id,
 		call: func(ctx context.Context) error {
 			_, err := a.cl.SetTile(ctx, req)
 			return err
