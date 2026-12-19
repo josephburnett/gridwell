@@ -45,8 +45,8 @@ type Tile struct {
 // Text is a text tile's scroll offset in document pixels and its mode:
 // rendered, text (the raw source), info or hex.
 type Text struct {
-	X    int64  `json:"x"`
-	Y    int64  `json:"y"`
+	X    int64  `json:"x,omitempty"`
+	Y    int64  `json:"y,omitempty"`
 	Mode string `json:"mode,omitempty"`
 }
 

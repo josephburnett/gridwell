@@ -811,9 +811,10 @@ These were decided deliberately. Do not reverse one without a new decision.
   lift all but shells. for both sets.", reversing 2026-11-22's "Let's keep
   these limitations though");
   `docs/mcp.md` is the contract; `read_grid` with the id `templates` reads
-  home's templates grid (2026-11-09). It has fourteen tools (2026-10-18,
-  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `read_grid`, `read_tiles`, `find`, `write`,
-  `create`, `rename`, `move`, `copy`, `delete` and `select`, and every write
+  home's templates grid (2026-11-09). It has fifteen tools (2026-10-18,
+  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `read_grid`, `read_tiles`, `find`,
+  `write`, `create`, `set`, `rename`, `move`, `copy`, `delete` and `select`,
+  and every write
   takes a list and answers a verdict per item in order, each item its own
   write with its own claim, a refused one stopping none after it. `write`
   is the one content write (Joe, 2026-12-19: "rename tools as you see
@@ -821,7 +822,10 @@ These were decided deliberately. Do not reverse one without a new decision.
   it, a link's target's kind through a link, and a layout is built in the
   client's own types, every place read through the router and one the
   owning node cannot name refused (`pane.EncodeLayout`); the store takes
-  only a layout on a workspace tile (`panelayout.Valid`). `delete`
+  only a layout on a workspace tile (`panelayout.Valid`). `set` writes
+  framing, a text's scroll and mode, the content zoom or the freeze, one
+  operation per item as `rpc.OneOperation` holds, the freeze alone
+  claiming, as the decisions above have it. `delete`
   moves a tile to the trash and refuses one already there unless the item
   says `destroy`, which destroys it as the trashcan does and is refused
   outside the trash, so no delete destroys by accident and none skips the
