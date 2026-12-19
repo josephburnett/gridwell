@@ -88,7 +88,7 @@ plain phrase goes; use the phrase. A word that leaves goes on
 `scripts/retired-words.txt`, and `scripts/check-vocabulary.sh` fails the
 build where one comes back outside the paths it allows. Identifiers, wire
 names and MCP tool names use the word (`CopyTile`, `Find`, `MoveTile`;
-the MCP tools `copy`, `find`, `move`); a renamed wire field keeps its
+the MCP tools `copy`, `find`, `move`, `write`); a renamed wire field keeps its
 number. The tile kinds, glyphs and text modes are listed once, in
 `api/rpc/types.go`, and `test/boundary` pins it. `docs/concepts.md` says what each concept does; this table says
 what each one is called.
@@ -811,7 +811,11 @@ These were decided deliberately. Do not reverse one without a new decision.
   lift all but shells. for both sets.", reversing 2026-11-22's "Let's keep
   these limitations though");
   `docs/mcp.md` is the contract; `read_grid` with the id `templates` reads
-  home's templates grid (2026-11-09). It has eighteen tools (2026-10-18,
+  home's templates grid (2026-11-09). Its direct-access tools are what any client
+  can ask the node (Joe, 2026-12-19: "this set should essentially be full
+  api access that any client gets"), less what is a screen's own (its
+  pane tree, captures, visits, cookies, the content token), which `look`,
+  `take` and `release`, the sessions' tools, reach on the screen. It has eighteen tools (2026-10-18,
   2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `sources`, `read_grid`, `read_tiles`, `find`,
   `write`, `create`, `set`, `rename`, `move`, `copy`, `delete`, `select`,
   `disable` and `dump`,

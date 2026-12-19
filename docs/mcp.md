@@ -45,9 +45,12 @@ A write claims what the agent read, as the app does. `read_tiles` and
 `body_stamp` for a file's text). Pass it to a write and a change made since
 you read is refused as a conflict; read again and decide. Leave it out and the
 API reads the row and claims it as it stands now. A move claims where the
-tile sits now; a delete claims its version and where it sits. `select` claims
+tile sits now; a delete claims its version and where it sits; a freeze in
+`set` claims the freeze it read. `select` claims
 nothing: it names the tiles it adds and removes, or clears, so the user's own
-selects made meanwhile stand beside it.
+selects made meanwhile stand beside it. The rest of `set`, a framing, a
+scroll or a content zoom, claims nothing either, as the app's own writes of
+them do, and the last write wins.
 
 ## Lists and verdicts
 
@@ -178,7 +181,13 @@ starts with the kind of refusal, then the node's reason:
 
 ## Not exposed
 
-By decision, the API has nothing that touches a shell (opening, typing into, or reading a terminal;
-the shell header only says which screen is yours),
-and nothing that changes the node's configuration. There is no
-configuration for the API itself: it is on whenever the web API is.
+The tools are what any client of the node can ask of it (Joe, 2026-12-19:
+"this set should essentially be full api access that any client gets"),
+less what is a screen's own. By decision, the API has nothing that touches a
+shell (creating one, opening, typing into, pasting into or reading a
+terminal; the shell header only says which screen is yours), and nothing
+that changes the node's configuration or its login. A screen's own pane
+tree and view, a live page's capture, an ephemeral visit, which is a pane's,
+the browser's cookies and the content token are a screen's, not the
+node's, and are not here. There is no configuration for the API itself: it
+is on whenever the web API is.

@@ -39,8 +39,14 @@ back exactly as a tool answered it. Every write takes a list of items and
 answers a verdict per item, in order: "ok", or the refusal. Each item claims
 what you read: pass the version read_tiles or read_grid gave you and a write
 made since is refused as a conflict, or omit it to claim the row as it stands
-now; select claims nothing. delete moves a tile to the trash, and only a
-delete that says destroy, of a tile already there, destroys it. Shells are not reachable here. When the user says "here", they
+now; select and disable claim nothing, and set claims only a freeze.
+These tools are what any client of this node can do: write replaces a
+tile's content (a text's body, a url's address, a workspace tile's whole
+layout, in the shape read_tiles answers it), set writes how a tile shows,
+sources answers the node's sources and their health, disable switches a
+connection off, and dump reads the node's trace. delete moves a tile to the
+trash, and only a delete that says destroy, of a tile already there,
+destroys it. Shells are not reachable here. When the user says "here", they
 mean the grid of the focused pane, or the workspace tile they are in, on their
 screen: sessions lists the screens showing this node, and marks yours, the
 one showing the shell you run in. "These" is that grid's selection, from
