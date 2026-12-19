@@ -36,7 +36,10 @@ type Cache struct {
 	writing map[string]*ownWrite
 	// sel is each grid's selection ahead of the node's word; see Select.
 	sel map[string]*selHold
-	seq uint64
+	// targets is the rows read by id that no held grid holds: a link's
+	// target, read for the link that shows it (PutTarget).
+	targets map[string]*gridwellv1.Tile
+	seq     uint64
 }
 
 // contentEntry is a body, the basis and row it derives from, and whether it
@@ -116,7 +119,7 @@ func (g *Grid) Directory() bool { return g != nil && rpc.IsFilesID(g.Meta.GetId(
 func New() *Cache {
 	return &Cache{grids: map[string]*Grid{}, content: map[string]*contentEntry{},
 		dark: map[string]bool{}, untold: map[string]bool{}, holds: map[holdKey]*hold{}, writing: map[string]*ownWrite{},
-		sel: map[string]*selHold{}}
+		sel: map[string]*selHold{}, targets: map[string]*gridwellv1.Tile{}}
 }
 
 // AskContent is the basis a content read is filed under, taken before the
@@ -301,6 +304,7 @@ func (c *Cache) PutGrid(g *gridwellv1.Grid, tiles []*gridwellv1.Tile) {
 // again, and a version cannot order the two, because a move claims none.
 // Callers hold c.mu.
 func (c *Cache) evictElsewhereLocked(tileID, home string) {
+	delete(c.targets, tileID)
 	for id, g := range c.grids {
 		if id != home {
 			delete(g.Tiles, tileID)
@@ -389,7 +393,7 @@ func (c *Cache) rowLocked(tileID string) *gridwellv1.Tile {
 			return n
 		}
 	}
-	return nil
+	return c.targets[tileID]
 }
 
 // Held is what the cache holds, for a page's stats record: its grids and
@@ -400,6 +404,7 @@ func (c *Cache) Held() (grids, tiles, bodies, bodyBytes int) {
 	for _, g := range c.grids {
 		grids, tiles = grids+1, tiles+len(g.Tiles)
 	}
+	tiles += len(c.targets)
 	for _, e := range c.content {
 		bodies, bodyBytes = bodies+1, bodyBytes+len(e.data)
 	}
@@ -537,10 +542,15 @@ func (c *Cache) ResyncSet(source string) []string {
 // again (ResyncSet), whose answers age each held row's body as events would
 // (PutGrid). A clean body served through source whose row no held grid
 // holds, a link target's, no answer can age, so once its source answers it is
-// dropped and its next read asks; while the source is dark it stays, the last
-// answer it gave.
+// dropped and its next read asks, and so is a target row; while the source is
+// dark each stays, the last answer it gave.
 func (c *Cache) Resync(source string) []string {
 	c.mu.Lock()
+	for id := range c.targets {
+		if ServedBy(id, source) && !c.darkLocked(id) {
+			delete(c.targets, id)
+		}
+	}
 	for id := range c.content {
 		if ServedBy(id, source) && !c.darkLocked(id) && c.rowLocked(id) == nil {
 			c.dropCleanLocked(id)
@@ -681,8 +691,16 @@ func (c *Cache) storeLocked(n *gridwellv1.Tile, told bool) bool {
 	g, ok := c.grids[n.GridId]
 	if !ok {
 		c.ageContentLocked(n, told)
+		cur, target := c.targets[n.Id]
 		c.evictElsewhereLocked(n.Id, n.GridId)
-		return false
+		if !target {
+			return false
+		}
+		if n.Version < cur.Version {
+			n = cur
+		}
+		c.targets[n.Id] = n
+		return n != cur
 	}
 	return c.putTileLocked(g, n, told)
 }

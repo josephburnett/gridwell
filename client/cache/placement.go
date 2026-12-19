@@ -61,7 +61,11 @@ func (c *Cache) Remove(tileID string) *Holding {
 	c.seq++
 	key := holdKey{tileID, wroteGone}
 	c.holds[key] = &hold{row: cur, seq: c.seq}
-	delete(c.grids[cur.GridId].Tiles, tileID)
+	if g := c.grids[cur.GridId]; g != nil {
+		delete(g.Tiles, tileID)
+	} else {
+		delete(c.targets, tileID)
+	}
 	return &Holding{c: c, key: key, seq: c.seq, origin: cur}
 }
 

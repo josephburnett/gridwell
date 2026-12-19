@@ -227,6 +227,16 @@ export async function setFrozen(origin: string, tileId: string, frozen: boolean)
   }
 }
 
+// A foreign writer's content zoom: framing, no claim.
+export async function setContentZoom(origin: string, tileId: string, contentZoom: number): Promise<void> {
+  const res = await fetch(`${origin}/${SERVICE}/SetTile`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', ...authHeaders(origin) },
+    body: JSON.stringify({ tileId, contentZoom }),
+  });
+  if (!res.ok) throw new Error(`SetTile(${tileId}) content zoom failed: ${res.status} ${await res.text()}`);
+}
+
 // A foreign writer's rename: an agent's `rename` or another screen's,
 // claiming the version it read.
 export async function renameTile(origin: string, tileId: string, name: string): Promise<void> {

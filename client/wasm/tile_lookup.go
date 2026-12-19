@@ -32,18 +32,10 @@ func (a *App) forEachCachedGrid(f func(gid string, g *cache.Grid) bool) {
 }
 
 // cachedTileByID is findTileByID without the miss-side fetch, so the flush
-// path stays read-only on the cache.
+// path stays read-only on the cache: a held grid's row, or a link target's
+// held off any grid (cache.Row).
 func (a *App) cachedTileByID(id string) *gridwellv1.Tile {
-	var found *gridwellv1.Tile
-	a.forEachCachedGrid(func(_ string, g *cache.Grid) bool {
-		t, ok := g.Tiles[id]
-		if !ok {
-			return true
-		}
-		found = t
-		return false
-	})
-	return found
+	return a.c.Row(id)
 }
 
 // findTileByID reads the row by id on a miss (nav.PaintRead), since the id
@@ -63,10 +55,9 @@ func (a *App) contentRow(t *gridwellv1.Tile) (*gridwellv1.Tile, contentrow.State
 	return contentrow.Of(t, a.cachedTileByID, dead)
 }
 
-// askContentRow is contentRow for a descent or a gesture that needs the
-// facts: a link whose target is in no cached grid reads it through the by-id
-// read, and the draw its grid lands in decides again. A grid preview never
-// asks, or a box of links would read every target behind it.
+// askContentRow is contentRow for a reader that needs the facts: a link
+// whose target is not held reads it through the by-id read, and the draw it
+// lands in decides again.
 func (a *App) askContentRow(t *gridwellv1.Tile) (*gridwellv1.Tile, contentrow.State) {
 	row, s := a.contentRow(t)
 	a.fetchLinkTarget(contentrow.Ask(t, s))

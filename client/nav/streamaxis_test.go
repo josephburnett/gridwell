@@ -201,6 +201,7 @@ var paintReads = map[string]paintRead{
 	"doorFind":            {"the parent grid of the bar's door", "grid", paintReadsDecided},
 	"drawNodeWithPreview": {"a door's preview grid", "grid", paintReadsDecided},
 	"findTileByID":        {"a row by id, from every held grid", "row", paintReadsDecided},
+	"shownRow":            {"a link's target row, which the link is drawn from", "row", paintReadsDecided},
 	"tileBody":            {"a text's body, a link target's included", "body", paintReadsDecided},
 	"workspaceLayout":     {"a workspace tile's layout", "layout", paintReadsDecided},
 }

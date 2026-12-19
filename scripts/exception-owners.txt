@@ -32,7 +32,8 @@ KindText\b api/rpc/|client/cache/|client/pane/border\.go|client/wasm/render\.go|
 # UnrootedLink is the door precondition. A drop plan's Link is the
 # gesture's, not the tile's. dragdrop's CreateDrawn and CopyDrawn set it on
 # the row drawn ahead of the node's answer, from rpc.CopyOf's verdict.
-\.Link\b api/rpc/|client/deadlink/|client/sourcehealth/|client/wasm/render\.go|client/dragdrop/dragdrop\.go|.*plan\.Link\b
+# contentrow.Shown keeps it on the target's row a link is drawn from.
+\.Link\b api/rpc/|client/deadlink/|client/sourcehealth/|client/wasm/render\.go|client/dragdrop/dragdrop\.go|client/contentrow/contentrow\.go|.*plan\.Link\b
 # writable: a.gridWritable / a.gridKnownReadOnly, the two safe defaults for
 # one uncached grid (Q7 folds them into one tri-state).
 Meta\.Writable\b client/cache/|client/wasm/source_id\.go

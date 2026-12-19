@@ -7,6 +7,8 @@
 package contentrow
 
 import (
+	"google.golang.org/protobuf/proto"
+
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
 )
@@ -48,4 +50,23 @@ func Ask(t *gridwellv1.Tile, s State) string {
 		return ""
 	}
 	return t.LinkTargetId
+}
+
+// Shown is the row t is drawn from: a leaf link's target with the link's
+// own identity, id, version, grid, footprint and link bit, so its dashed
+// border, its placement and its selection stay its own and everything else
+// is the target's. target is the target's row as held, nil until it lands,
+// when the link's own row stands in; a dead link's is the last one held. A
+// link on disk, a symlink, keeps its file name, which is its own.
+func Shown(t, target *gridwellv1.Tile) *gridwellv1.Tile {
+	if t == nil || !rpc.LeafLink(t) || target == nil {
+		return t
+	}
+	n := proto.CloneOf(target)
+	n.Id, n.Version, n.GridId, n.X, n.Y, n.W, n.H = t.Id, t.Version, t.GridId, t.X, t.Y, t.W, t.H
+	n.Link, n.LinkTargetId = t.Link, t.LinkTargetId
+	if rpc.OnDisk(t.Id) {
+		n.AltText, n.Named = t.AltText, t.Named
+	}
+	return n
 }

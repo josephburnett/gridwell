@@ -55,6 +55,10 @@ type e2e struct {
 	// localEchoDraws is how many times a local echo overlay was drawn with a
 	// guess in it.
 	localEchoDraws int
+	// drawnAs is what each tile on a grid, in the bar, in the strip or under
+	// a drag was last drawn as, by tile id: the facts of the row it is drawn
+	// from (shownRow), and whether its picture is held to draw.
+	drawnAs map[string]map[string]any
 }
 
 // newE2E is nil on a page without ?e2e=1, so a production page keeps none
@@ -64,7 +68,8 @@ func newE2E() *e2e {
 		return nil
 	}
 	return &e2e{renderedPanePaints: map[string]int{}, textPreviews: map[string]textPreview{},
-		paintedText: map[string]string{}, selectionPainted: map[string][]string{}, persistPosts: map[string]int{}}
+		paintedText: map[string]string{}, selectionPainted: map[string][]string{}, persistPosts: map[string]int{},
+		drawnAs: map[string]map[string]any{}}
 }
 
 // see is the one writer of e2e: f runs only when the hook is installed.
@@ -314,6 +319,14 @@ func (a *App) installTestHook() {
 				x0, y0 := pd.draw.ToScreen(l.X, l.Y)
 				x1, y1 := pd.draw.ToScreen(l.X+l.W, l.Y+l.H)
 				out = append(out, map[string]any{"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0, "href": l.Href})
+			}
+			return out
+		}),
+		// What each tile was last drawn as; see e2e.drawnAs.
+		"tilesDrawn": js.FuncOf(func(js.Value, []js.Value) any {
+			out := map[string]any{}
+			for k, v := range a.e2e.drawnAs {
+				out[k] = v
 			}
 			return out
 		}),

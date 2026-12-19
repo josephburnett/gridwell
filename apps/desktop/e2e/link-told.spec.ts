@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { makeRunDir } from './homes';
-import { createDoorToOtherNamespace, createLeafLink, createText, createTile, getTile, updateText, Tile } from './oracle';
+import { createDoorToOtherNamespace, createLeafLink, createText, createTile, getTile, renameTile, setContentZoom, setFrozen, setTextScroll, setURLPreview, updateText, Tile } from './oracle';
 import type { Page } from '@playwright/test';
 import type { GridwellDriver } from './driver';
 
@@ -109,3 +109,85 @@ test("a door linking a far node's grid previews a tile added there", async ({ gw
   await createText(gw.origin, root, 1, 1, 'added on the far node');
   await expect.poll(held, { message: 'the far tile reached the preview', timeout: 5_000 }).toBe(before + 1);
 });
+
+// The rest: a link shows its target's picture, name, mode, scroll, zoom,
+// read-only and freeze; only its dashed border, placement and selection are
+// its own (Joe, 2026-12-18: "I agree. fix 1-5. keep 6.").
+
+// PREVIEW is an 8 by 8 JPEG, a preview any client decodes.
+const PREVIEW = Buffer.from('/9j/2wCEABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2MBERISGBUYLxoaL2NCOEJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY//AABEIAAgACAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AKVFFFch9Cf/2Q==', 'base64');
+
+type Drawn = { name: string; mode: string; scrollY: number; zoom: number; readOnly: boolean; frozen: boolean; picture: boolean };
+const drawnAs = (window: Page, id: string): Promise<Drawn | null> =>
+  window.evaluate((i: string) => (window as any).__gridwellTest.tilesDrawn()[i] ?? null, id);
+
+// A grid for a target: one of this node's home grids no screen shows, or
+// the far node's home.
+let doors = 0;
+async function targetGrid(gw: GridwellDriver, where: string): Promise<string> {
+  if (where === 'far') return farRoot(gw);
+  await gw.enterSource('home');
+  const f = await gw.focused();
+  const door = await createTile(gw.origin, f.gridID, 'door', 400 + doors++, 400);
+  return String(door.childGridId);
+}
+
+// The node and the root of the files a target sits in.
+async function filesOf(gw: GridwellDriver, where: string): Promise<{ node: string; root: string }> {
+  if (where === 'far') return { node: (await farRoot(gw)).replace(/\/[^/]+$/, ''), root: FAR };
+  return { node: (await gw.focused()).gridID.split('/')[0], root: ROOT };
+}
+
+// A 3x3 link to target, named name, beside the focused pane's center.
+async function createLinkHere(gw: GridwellDriver, target: Tile, name: string): Promise<Tile> {
+  await gw.enterSource('home');
+  const f = await gw.focused();
+  return createLeafLink(gw.origin, f.gridID, target.id, name, Math.round(f.cx) - 1, Math.round(f.cy) - 1, target.kind, 3);
+}
+
+for (const where of ['home', 'far']) {
+  test(`a link to a ${where} url shows its picture, its name and its freeze`, async ({ gw, window }) => {
+    const url = await createTile(gw.origin, await targetGrid(gw, where), 'url', 0, 0);
+    await setURLPreview(gw.origin, url.id, PREVIEW);
+    const l = await createLinkHere(gw, url, 'made as');
+    await expect
+      .poll(async () => (await drawnAs(window, l.id))?.picture, { message: "the target's picture", timeout: 10_000 })
+      .toBe(true);
+
+    await renameTile(gw.origin, url.id, `renamed on ${where}`);
+    await expect
+      .poll(async () => (await drawnAs(window, l.id))?.name, { message: "the target's name", timeout: 5_000 })
+      .toBe(`renamed on ${where}`);
+
+    await setFrozen(gw.origin, url.id, true);
+    await expect
+      .poll(async () => (await drawnAs(window, l.id))?.frozen, { message: "the target's freeze", timeout: 5_000 })
+      .toBe(true);
+    expect((await getTile(gw.origin, l.id)).urlFrozen, 'the link row stays as it was').toBeFalsy();
+  });
+
+  test(`a link to a ${where} text shows its mode, scroll and zoom`, async ({ gw, window }) => {
+    const body = Array.from({ length: 80 }, (_, i) => `line ${i}`).join('\n');
+    const text = await createText(gw.origin, await targetGrid(gw, where), 0, 0, body);
+    await setTextScroll(gw.origin, text.id, { x: 0, y: 40, w: 0, h: 0, mode: 'text' });
+    await setContentZoom(gw.origin, text.id, 1.5);
+    const l = await createLinkHere(gw, text, '');
+    await expect
+      .poll(async () => JSON.stringify(await drawnAs(window, l.id)), { message: "the target's mode, scroll and zoom", timeout: 10_000 })
+      .toContain('"mode":"text","scrollY":40,"zoom":1.5');
+    expect((await drawnAs(window, l.id))?.readOnly, 'a text that takes edits').toBe(false);
+  });
+
+  test(`a link to a ${where} file shows it read-only`, async ({ gw, window }) => {
+    const { node, root } = await filesOf(gw, where);
+    const dir = path.join(root, `gone-${where}`);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'kept.txt');
+    fs.writeFileSync(file, 'on disk\n');
+    fs.chmodSync(file, 0o444);
+    const l = await createLinkHere(gw, await getTile(gw.origin, fileID(node, file)), '');
+    await expect
+      .poll(async () => (await drawnAs(window, l.id))?.readOnly, { message: "the file's read-only", timeout: 10_000 })
+      .toBe(true);
+  });
+}

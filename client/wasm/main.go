@@ -859,16 +859,17 @@ func (a *App) refetchGrid(id string) {
 // fetchTileByID resolves a routable tile id whose grid is not cached: a place
 // a pane stands in, whose refusal is said (clientsync.PlaceReadSurfaces).
 func (a *App) fetchTileByID(tileID string) {
-	a.readTileByID(tileID, clientsync.PlaceReadSurfaces)
+	a.readTileByID(tileID, clientsync.PlaceReadSurfaces, true)
 }
 
 // fetchLinkTarget is fetchTileByID for a link's target, which draws dead
-// rather than say so (clientsync.TargetReadSurfaces).
+// rather than say so (clientsync.TargetReadSurfaces), and whose row alone is
+// held (cache.PutTarget), not its grid.
 func (a *App) fetchLinkTarget(tileID string) {
-	a.readTileByID(tileID, clientsync.TargetReadSurfaces)
+	a.readTileByID(tileID, clientsync.TargetReadSurfaces, false)
 }
 
-func (a *App) readTileByID(tileID string, surfaces func(clientsync.Outcome) bool) {
+func (a *App) readTileByID(tileID string, surfaces func(clientsync.Outcome) bool, grid bool) {
 	if !namesRow(tileID) {
 		return
 	}
@@ -902,7 +903,11 @@ func (a *App) readTileByID(tileID string, surfaces func(clientsync.Outcome) bool
 			a.reportErr(errsurface.Error, "tile:"+tileID, "tile unavailable: "+detail)
 		case v == inflight.Answered:
 			a.resolveErr("tile:" + tileID)
-			a.fetchGrid(tile.GridId)
+			a.c.PutTarget(tile)
+			a.scheduleDraw(traceevent.WhyGridLoaded)
+			if grid {
+				a.fetchGrid(tile.GridId)
+			}
 		}
 	}()
 }

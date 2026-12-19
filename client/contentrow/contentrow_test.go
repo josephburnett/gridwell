@@ -3,6 +3,8 @@ package contentrow
 import (
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
 )
@@ -46,5 +48,38 @@ func TestOf(t *testing.T) {
 				t.Errorf("Ask = %q, want %q", got, c.ask)
 			}
 		})
+	}
+}
+
+// A link is drawn as its target with its own place: Joe, 2026-12-18, "a
+// link should appear and behave just like the real thing (except the dashed
+// link and behaviors that are necessary by its nature)".
+func TestShown(t *testing.T) {
+	link := &gridwellv1.Tile{Id: "n1abcde/9", Version: 1, GridId: "n1abcde/2", X: 3, Y: 4, W: 2, H: 2,
+		Kind: rpc.KindURL, AltText: "made as", Link: true, LinkTargetId: "n1abcde/7"}
+	target := &gridwellv1.Tile{Id: "n1abcde/7", Version: 6, GridId: "n1abcde/5", X: 9, Y: 9, W: 4, H: 3,
+		Kind: rpc.KindURL, AltText: "renamed", Named: true, PreviewBlobId: 12, UrlFrozen: true,
+		TextMode: rpc.TextModeText, TextY: 80, ContentZoom: 1.5, ReadOnly: "a file the node cannot write"}
+	got := Shown(link, target)
+	want := &gridwellv1.Tile{Id: "n1abcde/9", Version: 1, GridId: "n1abcde/2", X: 3, Y: 4, W: 2, H: 2,
+		Kind: rpc.KindURL, AltText: "renamed", Named: true, PreviewBlobId: 12, UrlFrozen: true,
+		TextMode: rpc.TextModeText, TextY: 80, ContentZoom: 1.5, ReadOnly: "a file the node cannot write",
+		Link: true, LinkTargetId: "n1abcde/7"}
+	if !proto.Equal(got, want) {
+		t.Errorf("Shown = %v\nwant %v", got, want)
+	}
+	if target.Id != "n1abcde/7" || link.AltText != "made as" {
+		t.Error("Shown changed a held row")
+	}
+	if Shown(link, nil) != link {
+		t.Error("a link whose target has not landed is not its own stand-in")
+	}
+	if own := (&gridwellv1.Tile{Id: "n1abcde/7", Kind: rpc.KindText}); Shown(own, target) != own {
+		t.Error("a content row is not its own")
+	}
+	symlink := &gridwellv1.Tile{Id: "n1abcde/" + rpc.KeyTileID("/d/latest"), Kind: rpc.KindText, AltText: "latest",
+		Link: true, LinkTargetId: "n1abcde/" + rpc.KeyTileID("/d/v2.txt")}
+	if got := Shown(symlink, &gridwellv1.Tile{Id: symlink.LinkTargetId, Kind: rpc.KindText, AltText: "v2.txt"}); got.AltText != "latest" {
+		t.Errorf("a symlink shows %q, want its own file name", got.AltText)
 	}
 }

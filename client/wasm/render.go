@@ -148,7 +148,22 @@ func (a *App) drawDeadLink(n *gridwellv1.Tile, x, y, w, h float64) {
 	}
 	fillRectC(a.cctx, x, y, w, h, a.pal.DeadLinkVeil)
 	a.strokeTileFrame(a.cctx, x, y, w, h, a.pal.DeadLink, true, false)
-	a.drawTileBannerLabelIn(n, x, y, w, h, a.pal.DeadLink)
+	a.drawTileBannerLabelIn(a.shownRow(n), x, y, w, h, a.pal.DeadLink)
+}
+
+// shownRow is the row n is drawn from (contentrow.Shown): a leaf link's
+// target as held, read on a miss, and the link's own row until it lands. A
+// dead link's read is latched, so nothing is asked for it.
+func (a *App) shownRow(n *gridwellv1.Tile) *gridwellv1.Tile {
+	if !rpc.LeafLink(n) {
+		return n
+	}
+	id := n.LinkTargetId
+	target, _ := nav.PaintRead(func() (*gridwellv1.Tile, bool) {
+		t := a.c.Row(id)
+		return t, t != nil
+	}, func() { a.fetchLinkTarget(id) })
+	return contentrow.Shown(n, target)
 }
 
 func (a *App) drawTraceOutline(c js.Value, x, y, w, h, alpha float64) {
@@ -737,6 +752,12 @@ func drawGridLinesIn(c js.Value, color string, clipX, clipY, clipW, clipH, cellS
 // so the descent zoom crosses no discontinuity.
 // fam is the tile's pane.TileFamily, asked once where the tile is met.
 func (a *App) drawNodeWithPreview(n *gridwellv1.Tile, x, y, w, h, parentCellSize float64, selected bool, fam theme.Family, dashed bool, paintPaneID string) {
+	n = a.shownRow(n)
+	a.see(func(e *e2e) {
+		_, picture := a.views.urlPreview.Get(rpc.ContentID(n), n.PreviewBlobId)
+		e.drawnAs[n.Id] = map[string]any{"name": n.AltText, "mode": n.TextMode, "scrollY": float64(n.TextY),
+			"zoom": n.ContentZoom, "readOnly": a.tileReadOnly(n), "frozen": n.UrlFrozen, "picture": picture}
+	})
 	k := rpc.KindOf(n.Kind)
 	switch {
 	case k.Content == rpc.ContentBody:
@@ -804,15 +825,25 @@ func (a *App) drawNodeWithPreview(n *gridwellv1.Tile, x, y, w, h, parentCellSize
 }
 
 // tileReadOnly is textedit.ReadOnly over the row whose content n presents and
-// that row's cached grid. Until a link's target is read the link's own grid
-// answers, and the node refuses a write the target does not take.
+// that row's cached grid. Until a link's target is read, or while it is held
+// off its grid, the link's own grid answers beside the target's read_only,
+// and the node refuses a write the target does not take.
 func (a *App) tileReadOnly(n *gridwellv1.Tile) bool {
-	row, s := a.contentRow(n)
-	if s != contentrow.Ready {
-		row = n
+	row := a.presentedRow(n)
+	writable, known := a.gridWritable(row.GridId)
+	if !known {
+		writable, _ = a.gridWritable(n.GridId)
 	}
-	writable, _ := a.gridWritable(row.GridId)
 	return textedit.ReadOnly(row, writable)
+}
+
+// presentedRow is the row whose content facts n presents, its picture
+// included: a leaf link's target once read, n itself until then.
+func (a *App) presentedRow(n *gridwellv1.Tile) *gridwellv1.Tile {
+	if row, s := a.askContentRow(n); s == contentrow.Ready {
+		return row
+	}
+	return n
 }
 
 // isLinkTile reports a link: trashing one unlinks it. Link is the
