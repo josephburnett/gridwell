@@ -1232,8 +1232,9 @@ func (a *App) reask(grids, tiles, contents []string, drawn ...[]string) {
 	for _, id := range grids {
 		a.fetchGrid(id)
 	}
+	// A dead verdict asked again is not said again: it was once.
 	for _, id := range tiles {
-		a.fetchTileByID(id)
+		a.readTileByID(id, clientsync.TargetReadSurfaces, true)
 	}
 	for _, id := range contents {
 		a.fetchTileContent(id)
