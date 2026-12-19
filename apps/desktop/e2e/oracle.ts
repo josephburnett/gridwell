@@ -238,13 +238,14 @@ export async function setContentZoom(origin: string, tileId: string, contentZoom
 }
 
 // A foreign writer's rename: an agent's `rename` or another screen's,
-// claiming the version it read.
-export async function renameTile(origin: string, tileId: string, name: string): Promise<void> {
+// claiming version, or the row's own version when omitted; a link's rename
+// claims its target's.
+export async function renameTile(origin: string, tileId: string, name: string, version?: number): Promise<void> {
   const row = await getTile(origin, tileId);
   const res = await fetch(`${origin}/${SERVICE}/SetTile`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', ...authHeaders(origin) },
-    body: JSON.stringify({ tileId, version: Number(row.version ?? 0), rename: name }),
+    body: JSON.stringify({ tileId, version: version ?? Number(row.version ?? 0), rename: name }),
   });
   if (!res.ok) {
     throw new Error(`SetTile(${tileId}) rename failed: ${res.status} ${await res.text()}`);

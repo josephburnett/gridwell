@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { makeRunDir } from './homes';
-import { createDoorToOtherNamespace, createLeafLink, createText, createTile, getTile, handshake, renameTile, templateCell, setContentZoom, setFrozen, setTextScroll, setURLPreview, updateText, Tile } from './oracle';
+import { capturePreview, createDoorToOtherNamespace, createLeafLink, createText, createTile, getTile, handshake, renameTile, templateCell, setContentZoom, setFrozen, setTextScroll, setURLPreview, updateText, Tile } from './oracle';
 import type { Page } from '@playwright/test';
 import type { GridwellDriver } from './driver';
 
@@ -238,6 +238,28 @@ for (const where of ['home', 'far']) {
     expect(row.textMode ?? '', 'the link row keeps no mode').toBe('');
     expect((await getTile(gw.origin, text.id)).textMode, 'the target keeps its mode').toBe('text');
   });
+
+  for (const kind of ['shell', 'workspace']) {
+    test(`a link to a ${where} ${kind} shows its name, a shell its picture, and its rename renames the target`, async ({ gw, window }) => {
+      const target = await createTile(gw.origin, await targetGrid(gw, where), kind, 0, 0);
+      await renameTile(gw.origin, target.id, `${kind} on ${where}`);
+      if (kind === 'shell') await capturePreview(gw.origin, target.id, kind, PREVIEW);
+      const l = await createLinkHere(gw, target, 'made as');
+      const drawn = async () => (await drawnAs(window, l.id)) ?? ({} as Partial<Drawn>);
+      await expect.poll(async () => (await drawn()).name, { message: "the target's name", timeout: 10_000 }).toBe(`${kind} on ${where}`);
+      if (kind === 'shell') {
+        await expect.poll(async () => (await drawn()).picture, { message: "the target's picture", timeout: 10_000 }).toBe(true);
+      }
+
+      const row = await getTile(gw.origin, target.id);
+      await renameTile(gw.origin, l.id, `renamed ${kind}`, Number(row.version ?? 0));
+      expect((await getTile(gw.origin, target.id)).altText, 'the target took the name').toBe(`renamed ${kind}`);
+      await expect.poll(async () => (await drawn()).name, { message: 'the link shows it', timeout: 5_000 }).toBe(`renamed ${kind}`);
+      await expect
+        .poll(async () => (await getTile(gw.origin, l.id)).altText, { message: 'and keeps it', timeout: 5_000 })
+        .toBe(`renamed ${kind}`);
+    });
+  }
 
   test(`a pane restored inside a link to a ${where} text opens on its target's mode`, async ({ gw, window }) => {
     const text = await createText(gw.origin, await targetGrid(gw, where), 0, 0, 'line 0\nline 1');
