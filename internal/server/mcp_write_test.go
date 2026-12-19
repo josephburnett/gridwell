@@ -220,3 +220,41 @@ func TestMCPWriteALayoutByPlace(t *testing.T) {
 	}
 	landed(t, items(t, s, "write", map[string]any{"id": farWS.ID, "layout": at("/" + n.feedRoot)})[0])
 }
+
+// create makes a workspace tile born with its layout, validated as write's,
+// here and on a far node: one the owning node cannot name, a layout on
+// another kind and a place that does not read are refused, and nothing is
+// made for them.
+func TestMCPCreateAWorkspaceBornWithItsLayout(t *testing.T) {
+	n := newMCPNode(t)
+	s, err := n.agent(t, bearer(testPassword))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(place string) map[string]any {
+		return map[string]any{"root": map[string]any{"split": map[string]any{"dir": "v", "ratio": 0.5,
+			"a": map[string]any{"pane": map[string]any{"place": place}},
+			"b": map[string]any{"pane": map[string]any{"place": place + "?z=0.5"}}}}, "focus": "p2"}
+	}
+	for _, grid := range []string{n.root, n.feedRoot} {
+		ws := landed(t, items(t, s, "create", map[string]any{"kind": "workspace", "grid": grid, "name": "desk", "layout": at("/" + grid)})[0])
+		r := readOne(t, s, ws.ID)
+		root, err := rootOf(r.Layout)
+		if err != nil || root.Split == nil || root.Split.B.Pane == nil || root.Split.B.Pane.ID != "p2" || r.Layout.Focus != "p2" ||
+			root.Split.B.Pane.Frames[0].View == nil || root.Split.B.Pane.Frames[0].View.Zoom != 0.5 || r.Tile.Name != "desk" {
+			t.Fatalf("%s: the workspace born with a layout = %+v (root %+v, %v)", grid, r, root, err)
+		}
+	}
+	var before mcpapi.GridOut
+	call(t, s, "read_grid", map[string]any{"id": n.feedRoot}, &before)
+	verdicts(t, "create", items(t, s, "create",
+		map[string]any{"kind": "workspace", "grid": n.feedRoot, "layout": at("/" + n.root)},
+		map[string]any{"kind": "door", "grid": n.root, "layout": at("/" + n.root)},
+		map[string]any{"kind": "workspace", "grid": n.feedRoot, "layout": at("/" + rpc.UUIDOf(n.root) + "/999999")},
+	), "refused:", "refused:", "dead link:")
+	var after mcpapi.GridOut
+	call(t, s, "read_grid", map[string]any{"id": n.feedRoot}, &after)
+	if len(after.Tiles) != len(before.Tiles) {
+		t.Fatalf("a refused create made a tile: %d tiles, then %d", len(before.Tiles), len(after.Tiles))
+	}
+}

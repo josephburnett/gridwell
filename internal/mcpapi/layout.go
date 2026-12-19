@@ -161,7 +161,7 @@ func (l Layout) rootNode() (*Node, error) {
 }
 
 // encodeLayout is l as the blob the client would write for workspace tile
-// tileID: the tree built in the client's own layout types, every place read
+// tileID, or for a new one on grid tileID: the tree built in the client's own layout types, every place read
 // through the node, encoded in the owning node's frame (pane.EncodeLayout,
 // pane.OwnerFrame) and decoded back (pane.DecodeLayout) to show nothing
 // was lost. A pane whose place that node cannot name is refused with its
@@ -198,7 +198,7 @@ func (d *toolset) encodeLayout(ctx context.Context, tileID string, l Layout) ([]
 		return nil, fmt.Errorf("refused: %v", err)
 	}
 	if len(skipped) > 0 {
-		return nil, b.unnamed(tileID, skipped[0])
+		return nil, unnamed(skipped[0])
 	}
 	want := nodeOf(tree.Root, b.texts)
 	back, err := layoutOf(tileID, data, 0)
@@ -206,7 +206,7 @@ func (d *toolset) encodeLayout(ctx context.Context, tileID string, l Layout) ([]
 		return nil, err
 	}
 	if got := back.Root.(*Node); !sameJSON(*got, want) {
-		return nil, b.unnamed(tileID, firstDiffering(*got, want))
+		return nil, unnamed(firstDiffering(*got, want))
 	}
 	return data, nil
 }
@@ -401,10 +401,10 @@ func within(where string, err error) error {
 	return worded{fmt.Errorf("%s: %s: %s", kind, where, why), errors.Unwrap(err)}
 }
 
-// unnamed is the refusal of pane paneID, whose place the node owning
-// workspace tile tileID cannot name.
-func (b *layoutBuild) unnamed(tileID, paneID string) error {
-	return fmt.Errorf("refused: pane %s: its place passes through a grid or a door the node owning workspace tile %s cannot name; a layout names only what that node reaches", paneID, tileID)
+// unnamed is the refusal of pane paneID, whose place the node owning the
+// workspace tile cannot name.
+func unnamed(paneID string) error {
+	return fmt.Errorf("refused: pane %s: its place passes through a grid or a door the node owning the workspace tile cannot name; a layout names only what that node reaches", paneID)
 }
 
 func stackOf(frames []Frame) pane.Stack {

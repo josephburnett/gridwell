@@ -58,7 +58,7 @@ Screens. ` + screensDoc
 const readTilesDoc = `Read tiles by id, one answer per id in order: its whole row (placement, version, a door's framing, a text's scroll and mode, the content zoom, the freeze, whether it is a link, dead, read-only and why) and what its kind holds: a text's body (with body_version, the claim write takes), a url's address, the tmux a shell names, the grid a door holds, or a workspace tile's whole layout tree, in the shape a write of it takes. A link answers its target's content, or dead. info adds a file's information, preview each tile's preview picture as an image after the answer, labelled with its id, and bytes a range of a file's bytes, at most 65536 at a time. An id that cannot be read, or has none of what was asked, is that answer's refusal, not the call's.`
 
 // createDoc is create's description, which docs/mcp.md says word for word.
-const createDoc = `Creates text, url, door and workspace tiles, files and directories, as the + menu makes them, a list of items applied in order, a verdict per item: each a w×h tile in grid, 1×1 unless w and h say, at the cell named in at, or at the first free cell or at or below the cell named in near; the node refuses a tile over another or a size it does not allow, and at with near. A text is born with its body, its name the body's first line; a url needs its address, http or https, a bare host taken as https; a door holds a new grid of its own, its child_grid; a workspace tile has no panes until it is first entered. A url, door or workspace tile given a name has it typed; with none a url follows its page title. On a directory's grid each is a Gridwell tile over it, nothing on disk. A file or a directory, 1×1 with its name, is made on a directory's disk as the + menu's file and directory make it, the file empty: refused on a grid that is not a directory's, on a directory that cannot be written and where the name is taken. A shell is refused.`
+const createDoc = `Creates text, url, door and workspace tiles, files and directories, as the + menu makes them, a list of items applied in order, a verdict per item: each a w×h tile in grid, 1×1 unless w and h say, at the cell named in at, or at the first free cell or at or below the cell named in near; the node refuses a tile over another or a size it does not allow, and at with near. A text is born with its body, its name the body's first line; a url needs its address, http or https, a bare host taken as https; a door holds a new grid of its own, its child_grid; a workspace tile is born with the layout named, in the shape write takes, or has no panes until it is first entered. A url, door or workspace tile given a name has it typed; with none a url follows its page title. On a directory's grid each is a Gridwell tile over it, nothing on disk. A file or a directory, 1×1 with its name, is made on a directory's disk as the + menu's file and directory make it, the file empty: refused on a grid that is not a directory's, on a directory that cannot be written and where the name is taken. A shell is refused.`
 
 // templates is the section docs/mcp.md says word for word under "Templates".
 const templates = `The + menu's templates are the tiles of home's templates grid, an
@@ -448,15 +448,16 @@ func each[T any](items []T, do func(T) (Verdict, error)) (*mcp.CallToolResult, W
 }
 
 type createItem struct {
-	Kind    string `json:"kind" jsonschema:"what to make, as the + menu makes it: text, url, door, workspace, file or directory"`
-	Grid    string `json:"grid" jsonschema:"the grid to create the tile in"`
-	Near    *Cell  `json:"near,omitempty" jsonschema:"a cell to land at, or below it in its column when taken"`
-	At      *Cell  `json:"at,omitempty" jsonschema:"the exact cell of its top-left corner, refused by the node over a tile"`
-	W       int64  `json:"w,omitempty" jsonschema:"its width in cells; 0 is 1"`
-	H       int64  `json:"h,omitempty" jsonschema:"its height in cells; 0 is 1"`
-	Name    string `json:"name,omitempty" jsonschema:"a url's, door's or workspace tile's typed name, or a file's or directory's name on disk; a text's is its body's first line"`
-	Address string `json:"address,omitempty" jsonschema:"a url's address, which it needs: http or https, a bare host taken as https"`
-	Body    string `json:"body,omitempty" jsonschema:"a text's body, markdown; its first line is the tile's name"`
+	Kind    string  `json:"kind" jsonschema:"what to make, as the + menu makes it: text, url, door, workspace, file or directory"`
+	Grid    string  `json:"grid" jsonschema:"the grid to create the tile in"`
+	Near    *Cell   `json:"near,omitempty" jsonschema:"a cell to land at, or below it in its column when taken"`
+	At      *Cell   `json:"at,omitempty" jsonschema:"the exact cell of its top-left corner, refused by the node over a tile"`
+	W       int64   `json:"w,omitempty" jsonschema:"its width in cells; 0 is 1"`
+	H       int64   `json:"h,omitempty" jsonschema:"its height in cells; 0 is 1"`
+	Name    string  `json:"name,omitempty" jsonschema:"a url's, door's or workspace tile's typed name, or a file's or directory's name on disk; a text's is its body's first line"`
+	Address string  `json:"address,omitempty" jsonschema:"a url's address, which it needs: http or https, a bare host taken as https"`
+	Body    string  `json:"body,omitempty" jsonschema:"a text's body, markdown; its first line is the tile's name"`
+	Layout  *Layout `json:"layout,omitempty" jsonschema:"a workspace tile's layout to be born with, in the shape read_tiles answers it and write takes; none is never arranged"`
 }
 
 type createIn struct {
@@ -472,7 +473,7 @@ var diskKinds = map[string]string{"file": rpc.KindText, "directory": rpc.KindDoo
 // makes it, O_EXCL or mkdir, and refuses a name already there.
 func (d *toolset) createOnDisk(ctx context.Context, it createItem, kind string) (Verdict, error) {
 	switch {
-	case it.Body != "" || it.Address != "":
+	case it.Body != "" || it.Address != "" || it.Layout != nil:
 		return Verdict{}, errors.New("refused: a file or a directory is made empty; write writes a file once it is made")
 	case it.W > 1 || it.H > 1:
 		return Verdict{}, errors.New("refused: a file or a directory is made 1×1, as the + menu makes it")
@@ -527,6 +528,8 @@ func (d *toolset) createTile(ctx context.Context, it createItem) (Verdict, error
 		return Verdict{}, errors.New("refused: only a url holds an address")
 	case it.Body != "" && k.Content != rpc.ContentBody:
 		return Verdict{}, errors.New("refused: only a text is born with a body")
+	case it.Layout != nil && k.Content != rpc.ContentLayout:
+		return Verdict{}, errors.New("refused: only a workspace tile is born with a layout")
 	case it.Name != "" && !k.TypedName:
 		return Verdict{}, errors.New("refused: a text's name is its body's first line")
 	case it.At != nil && it.Near != nil:
@@ -544,7 +547,15 @@ func (d *toolset) createTile(ctx context.Context, it createItem) (Verdict, error
 	} else if t.X, t.Y, err = d.slot(ctx, it.Grid, it.Near.near(), nil, t.W, t.H); err != nil {
 		return Verdict{}, err
 	}
-	return d.landed(d.rt.CreateTile(ctx, &pb.CreateTileRequest{GridId: it.Grid, Tile: t, Content: []byte(it.Body)}))
+	content := []byte(it.Body)
+	if it.Layout != nil {
+		// A tile on grid is spelled in the grid's namespace, so the grid
+		// names the frame its layout is written in.
+		if content, err = d.encodeLayout(ctx, it.Grid, *it.Layout); err != nil {
+			return Verdict{}, err
+		}
+	}
+	return d.landed(d.rt.CreateTile(ctx, &pb.CreateTileRequest{GridId: it.Grid, Tile: t, Content: content}))
 }
 
 type renameItem struct {
