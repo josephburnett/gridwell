@@ -18,6 +18,7 @@ import (
 	pb "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/gwerr"
 	"github.com/josephburnett/gridwell/api/rpc"
+	"github.com/josephburnett/gridwell/client/contentrow"
 	"github.com/josephburnett/gridwell/client/urlnorm"
 	"github.com/josephburnett/gridwell/internal/local/store"
 	"github.com/josephburnett/gridwell/internal/namespace"
@@ -156,9 +157,23 @@ func (d *toolset) grid(ctx context.Context, id string) (GridOut, error) {
 	}
 	out := GridOut{Grid: gridOf(g.GetGrid()), Tiles: []Tile{}}
 	for _, t := range g.GetTiles() {
-		out.Tiles = append(out.Tiles, tileOf(t, hs.GetSources(), d.node))
+		out.Tiles = append(out.Tiles, tileOf(d.shown(ctx, t), hs.GetSources(), d.node))
 	}
 	return out, nil
+}
+
+// shown is t as a screen draws it (contentrow.Shown): a link from its
+// target's row, read by id, and from its own label, the last name its target
+// had, when the target does not answer.
+func (d *toolset) shown(ctx context.Context, t *pb.Tile) *pb.Tile {
+	if !rpc.LeafLink(t) {
+		return t
+	}
+	r, err := d.rt.GetTile(ctx, &pb.GetTileRequest{TileId: t.LinkTargetId})
+	if err != nil {
+		return t
+	}
+	return contentrow.Shown(t, r.GetTile())
 }
 
 type readTilesIn struct {
@@ -197,6 +212,7 @@ func (d *toolset) readTile(ctx context.Context, id string) (TileOut, error) {
 			return TileOut{}, refusal(err)
 		}
 		content = tr.GetTile()
+		out.Tile = tileOf(contentrow.Shown(row, content), nil, d.node)
 	}
 	switch k := rpc.KindOf(content.GetKind()); {
 	case k.Content == rpc.ContentBody:
@@ -281,7 +297,7 @@ func (d *toolset) find(ctx context.Context, _ *mcp.CallToolRequest, in findIn) (
 	}
 	out := FindOut{Hits: []Hit{}}
 	for _, r := range resp.GetResults() {
-		h := Hit{Tile: tileOf(r.GetTile(), nil, d.node), Snippet: r.GetSnippet()}
+		h := Hit{Tile: tileOf(d.shown(ctx, r.GetTile()), nil, d.node), Snippet: r.GetSnippet()}
 		for _, p := range r.GetPath() {
 			h.Inside = append(h.Inside, Crumb{ID: p.GetId(), Name: p.GetAltText()})
 		}
