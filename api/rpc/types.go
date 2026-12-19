@@ -365,6 +365,16 @@ func ContentID(t *pb.Tile) string {
 	return t.Id
 }
 
+// NamedID is the id of the row whose name t shows and a rename of t writes:
+// a leaf link's target, since a link has no name of its own, but a symlink's
+// own, whose file name is its own.
+func NamedID(t *pb.Tile) string {
+	if LeafLink(t) && !OnDisk(t.Id) {
+		return t.LinkTargetId
+	}
+	return t.Id
+}
+
 // LinkOf is the tile a link to src creates at (x, y), src's size: a door
 // to another namespace onto a door's child grid with its framing, or a leaf link to the
 // content src names (ContentID), so a link to a link names the content and

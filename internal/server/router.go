@@ -451,12 +451,40 @@ func (rt *router) SetTile(ctx context.Context, req *pb.SetTileRequest) (*pb.Tile
 	if err := refuseUnclaimed(req); err != nil {
 		return nil, err
 	}
+	req, err := rt.named(ctx, req)
+	if err != nil {
+		return nil, err
+	}
 	c, _, uuid, transit, err := rt.writeRoute(req.TileId)
 	if err != nil {
 		return nil, err
 	}
 	resp, err := c.SetTile(ctx, rpc.PeelRequest(rt.hop(req.TileId, transit), req))
 	return tileResp(uuid, transit, resp, err)
+}
+
+// named is req aimed at the row whose name a rename writes (rpc.NamedID),
+// the one owner of a link's rename on every API: a leaf link has no name of
+// its own, so its rename is its target's, claiming the target's version. A
+// link a far node holds is that node's router's to resolve.
+func (rt *router) named(ctx context.Context, req *pb.SetTileRequest) (*pb.SetTileRequest, error) {
+	if req.GetRename() == "" || rpc.OnDisk(req.TileId) {
+		return req, nil
+	}
+	if _, _, _, transit, err := rt.srv.route(req.TileId); err != nil || transit {
+		return req, nil
+	}
+	r, err := rt.GetTile(ctx, &pb.GetTileRequest{TileId: req.TileId})
+	if err != nil {
+		return nil, err
+	}
+	id := rpc.NamedID(r.GetTile())
+	if id == req.TileId {
+		return req, nil
+	}
+	out := proto.CloneOf(req)
+	out.TileId = id
+	return out, nil
 }
 
 func (rt *router) DeleteTile(ctx context.Context, req *pb.DeleteTileRequest) (*pb.DeleteTileResponse, error) {

@@ -70,11 +70,10 @@ func Shown(t, target *gridwellv1.Tile) *gridwellv1.Tile {
 	return n
 }
 
-// Named is the row whose name t shows and a rename of t writes: a leaf
-// link's target, held, since a link has no name of its own, but a symlink's,
-// whose file name is its own; t itself otherwise.
+// Named is the row whose name t shows and a rename of t writes, the one
+// rpc.NamedID names, held; t itself until target lands.
 func Named(t, target *gridwellv1.Tile) *gridwellv1.Tile {
-	if t == nil || !rpc.LeafLink(t) || target == nil || rpc.OnDisk(t.Id) {
+	if t == nil || target == nil || rpc.NamedID(t) == t.Id {
 		return t
 	}
 	return target

@@ -90,7 +90,7 @@ func New(rt namespace.Namespace, node, version string, screens Screens) *mcp.Ser
 	mcp.AddTool(s, &mcp.Tool{Name: "find", Description: "Find tiles by name, body or address, everywhere or within one namespace; each hit carries the doors it sits inside. Filters narrow it and combine: grid (with recurse, the grids inside its doors too), created, modified (any write: a move, a framing, content) and content_changed, each a {from, to} range of RFC 3339 times, either end left open,, selected (only tiles in their grid's selection) and kind (text, url, shell, door or workspace). With a filter the query may be empty: it then lists what passes, newest first, by the time filtered on, else when made; kind workspace with content_changed {} lists the workspaces by when their layout last changed."}, d.find)
 	mcp.AddTool(s, &mcp.Tool{Name: "write_text", Description: "Write text tiles, a list of items applied in order, a verdict per item. An item with id replaces that text tile's whole body (through a link, its target's), claiming the version you read or, with none, the one on disk now. An item with grid and no id creates a 1x1 text tile there, its name the body's first line, at the first free cell or at or below the cell named in near."}, d.writeText)
 	mcp.AddTool(s, &mcp.Tool{Name: "create", Description: createDoc}, d.create)
-	mcp.AddTool(s, &mcp.Tool{Name: "rename", Description: "Rename url, shell, door or workspace tiles, a list of items applied in order, a verdict per item. A text tile's name is its first line, so write_text renames it."}, d.rename)
+	mcp.AddTool(s, &mcp.Tool{Name: "rename", Description: "Rename url, shell, door or workspace tiles, a list of items applied in order, a verdict per item. A text tile's name is its first line, so write_text renames it. Renaming a link renames its target, claiming the target's version."}, d.rename)
 	mcp.AddTool(s, &mcp.Tool{Name: "move", Description: "Move or resize tiles, within a grid or to another grid of the same node (a Gridwell tile between home and a directory, a file to another directory), a list of items applied in order, a verdict per item; each claims the placement its tile has now."}, d.move)
 	mcp.AddTool(s, &mcp.Tool{Name: "copy", Description: "Copy tiles into a grid (the tile's own when none is named), at the cell named or beside the tile, a list of items applied in order, a verdict per item. link false is a deep copy, but a directory's door, or a file copied onto a Gridwell grid, lands as a link, and a file into a directory of its node copies on disk; link true is a link: a dashed tile showing the same content, in this namespace or across one."}, d.copy)
 	mcp.AddTool(s, &mcp.Tool{Name: "delete", Description: "Delete tiles, a list of items applied in order, a verdict per item: each moves to the trash, claiming the version and placement it has now (or the version you read). Deleting a link unlinks."}, d.delete)
@@ -437,15 +437,20 @@ type renameIn struct {
 
 func (d *toolset) rename(ctx context.Context, _ *mcp.CallToolRequest, in renameIn) (*mcp.CallToolResult, WriteOut, error) {
 	return each(in.Items, func(it renameItem) (Verdict, error) {
-		row, err := d.tile(ctx, it.ID)
-		if err != nil {
-			return Verdict{}, err
+		version := it.Version
+		if version == nil {
+			// The claim is the named row's: a link's is its target's (see
+			// router.named), which the rename writes.
+			row, err := d.tile(ctx, it.ID)
+			if err == nil && rpc.NamedID(row) != row.GetId() {
+				row, err = d.tile(ctx, rpc.NamedID(row))
+			}
+			if err != nil {
+				return Verdict{}, err
+			}
+			version = &row.Version
 		}
-		version := row.GetVersion()
-		if it.Version != nil {
-			version = *it.Version
-		}
-		return d.landed(d.rt.SetTile(ctx, &pb.SetTileRequest{TileId: row.GetId(), Version: version, Rename: it.Name}))
+		return d.landed(d.rt.SetTile(ctx, &pb.SetTileRequest{TileId: it.ID, Version: *version, Rename: it.Name}))
 	})
 }
 
