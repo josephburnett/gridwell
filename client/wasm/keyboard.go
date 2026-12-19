@@ -27,14 +27,6 @@ type keyboardState struct {
 	pressing bool
 }
 
-var ownerNames = map[gesture.OwnerKind]string{
-	gesture.OwnerCanvas:   "canvas",
-	gesture.OwnerInput:    "input",
-	gesture.OwnerEditor:   "editor",
-	gesture.OwnerTerminal: "terminal",
-	gesture.OwnerPage:     "page",
-}
-
 // keyboardOwner gathers gesture.Keyboard's inputs from live state.
 func (a *App) keyboardOwner() gesture.Owner {
 	st := gesture.KeyboardState{InputOpen: a.overlays.rename != nil || a.overlays.urlModalOpen}
@@ -93,7 +85,7 @@ func (a *App) applyKeyboard(press bool) {
 	}
 	took := a.focusOn(o, el)
 	if changed {
-		a.emit(traceevent.Keyboard(ownerNames[o.Kind], o.Pane, took))
+		a.emit(traceevent.Keyboard(o.Kind.String(), o.Pane, took))
 	}
 	page := ""
 	if o.Kind == gesture.OwnerPage {
@@ -159,7 +151,7 @@ func (a *App) installKeyboard() {
 		if holdsKeyboard(el, target) {
 			return nil
 		}
-		a.emit(traceevent.KeyboardPutBack(a.focusName(target), ownerNames[o.Kind], o.Pane))
+		a.emit(traceevent.KeyboardPutBack(a.focusName(target), o.Kind.String(), o.Pane))
 		a.focusOn(o, el)
 		return nil
 	}), capture)

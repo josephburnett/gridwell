@@ -33,6 +33,8 @@ type Book struct {
 	union    *pb.SetViewRequest
 	spread   func(union *pb.SetViewRequest)
 	now      func() time.Time
+	seq      uint64             // the last command id minted
+	pending  map[string]pending // commands waiting on an answer, by id
 }
 
 type session struct {
@@ -41,6 +43,7 @@ type session struct {
 	changed time.Time
 	away    time.Time // when its last stream closed; zero while one is open or before any
 	expired bool      // its expiry is recorded
+	open    []*stream // its streams that take commands, oldest first
 }
 
 // Session is one session's view as the node holds it: read-only, and its

@@ -13,7 +13,7 @@ func View(t *Tree, levels *Levels, laidOut map[string]Rect, label string, leaf f
 	shown, targets := Showing(t, levels, laidOut, leaf, tiles, strip)
 	v := &gridwellv1.SetViewRequest{
 		Label:          label,
-		WorkspaceTiles: levels.tileIDs(),
+		WorkspaceTiles: levels.TileIDs(),
 		ShownGridIds:   shown,
 		ShownTileIds:   targets,
 	}

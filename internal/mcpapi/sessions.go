@@ -24,6 +24,9 @@ type Screens interface {
 	Sessions() []subscription.Session
 	// ShellHolder is the session holding the home's shell key live now.
 	ShellHolder(ctx context.Context, key string) (session string, ok bool, err error)
+	// Command sends one command to a session's screen and waits for its
+	// page's answer (subscription.Book.Command).
+	Command(ctx context.Context, session, kind string, args []byte) (subscription.Answer, error)
 }
 
 // SessionsOut answers sessions.

@@ -15,6 +15,7 @@ import (
 	"github.com/josephburnett/gridwell/client/nav"
 	"github.com/josephburnett/gridwell/client/outbox"
 	"github.com/josephburnett/gridwell/client/pane"
+	"github.com/josephburnett/gridwell/client/sight"
 	"github.com/josephburnett/gridwell/client/traceevent"
 	"github.com/josephburnett/gridwell/client/wsbar"
 )
@@ -87,6 +88,7 @@ func (a *App) drawBottomBar() {
 	band, _ := a.barTheme()
 	c := a.cctx
 	fillRectC(c, bx, top, bw, wsbar.RowH, band)
+	a.sight.Bar(sight.Bar{Rect: sight.Rect{X: bx, Y: top, W: bw, H: wsbar.RowH}})
 
 	chain := a.navChain()
 	segs := a.bottomBarSegments(chain)
@@ -100,6 +102,9 @@ func (a *App) drawBottomBar() {
 			id, _, _, _ := nc.SelectTarget()
 			picked = append(picked, id)
 		}
+		id, _, _, _ := nc.SelectTarget()
+		a.sight.Crumb(sight.Crumb{Index: s.Index, Rect: sight.Rect{X: shifted.X, Y: top, W: s.W, H: wsbar.RowH},
+			Workspace: nc.Workspace, Tile: id, Name: a.levelName(nc), Selected: selected})
 		if nc.Workspace {
 			a.drawBoundaryCrumb(nc.WsLevel, shifted, top, selected)
 		} else {
@@ -108,6 +113,9 @@ func (a *App) drawBottomBar() {
 	}
 	a.see(func(e *e2e) { e.crumbsSelected = picked })
 	a.drawBarTitle(top)
+	if x, w, _, label, editable, _, ok := a.barTitleGeom(); ok {
+		a.sight.Title(sight.Title{Rect: sight.Rect{X: x, Y: top, W: w, H: wsbar.RowH}, Label: label, Editable: editable})
+	}
 	a.drawCachedChip(bx, top, bw)
 	a.drawBarSlot()
 }

@@ -317,6 +317,13 @@ func (c *Client) SetView(ctx context.Context, v *pb.SetViewRequest) error {
 	return err
 }
 
+// Answer is this page's answer to the command id an agent sent its screen:
+// verdict "ok" or the refusal, and the sight, client/sight's JSON.
+func (c *Client) Answer(ctx context.Context, id, verdict string, sight []byte) error {
+	_, err := c.cl.Answer(ctx, connect.NewRequest(&pb.AnswerRequest{Session: c.session, Id: id, Verdict: verdict, Sight: string(sight)}))
+	return err
+}
+
 // DisableSource switches off one source this node declares until the node
 // restarts; the health event that follows is the verdict.
 func (c *Client) DisableSource(ctx context.Context, namespace string) error {

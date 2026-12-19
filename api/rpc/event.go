@@ -105,6 +105,9 @@ func EventKey(ev *pb.Event) string {
 		return "r/" + p.TileRemoved.GetGridId() + "/" + p.TileRemoved.GetTileId()
 	case *pb.Event_SourceHealth:
 		return "h/" + p.SourceHealth.GetUuid()
+	case *pb.Event_Command:
+		// Every command waits on its own answer, so none replaces another.
+		return "k/" + p.Command.GetId()
 	}
 	return ""
 }

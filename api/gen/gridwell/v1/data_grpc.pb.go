@@ -54,6 +54,7 @@ const (
 	Gridwell_Subscribe_FullMethodName      = "/gridwell.v1.Gridwell/Subscribe"
 	Gridwell_SetView_FullMethodName        = "/gridwell.v1.Gridwell/SetView"
 	Gridwell_DisableSource_FullMethodName  = "/gridwell.v1.Gridwell/DisableSource"
+	Gridwell_Answer_FullMethodName         = "/gridwell.v1.Gridwell/Answer"
 )
 
 // GridwellClient is the client API for Gridwell service.
@@ -102,6 +103,8 @@ type GridwellClient interface {
 	Subscribe(ctx context.Context, in *SubscribeRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Event], error)
 	SetView(ctx context.Context, in *SetViewRequest, opts ...grpc.CallOption) (*SetViewResponse, error)
 	DisableSource(ctx context.Context, in *DisableSourceRequest, opts ...grpc.CallOption) (*DisableSourceResponse, error)
+	// Answer is a page's answer to a Command; the web API's alone.
+	Answer(ctx context.Context, in *AnswerRequest, opts ...grpc.CallOption) (*AnswerResponse, error)
 }
 
 type gridwellClient struct {
@@ -375,6 +378,16 @@ func (c *gridwellClient) DisableSource(ctx context.Context, in *DisableSourceReq
 	return out, nil
 }
 
+func (c *gridwellClient) Answer(ctx context.Context, in *AnswerRequest, opts ...grpc.CallOption) (*AnswerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AnswerResponse)
+	err := c.cc.Invoke(ctx, Gridwell_Answer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GridwellServer is the server API for Gridwell service.
 // All implementations must embed UnimplementedGridwellServer
 // for forward compatibility.
@@ -421,6 +434,8 @@ type GridwellServer interface {
 	Subscribe(*SubscribeRequest, grpc.ServerStreamingServer[Event]) error
 	SetView(context.Context, *SetViewRequest) (*SetViewResponse, error)
 	DisableSource(context.Context, *DisableSourceRequest) (*DisableSourceResponse, error)
+	// Answer is a page's answer to a Command; the web API's alone.
+	Answer(context.Context, *AnswerRequest) (*AnswerResponse, error)
 	mustEmbedUnimplementedGridwellServer()
 }
 
@@ -499,6 +514,9 @@ func (UnimplementedGridwellServer) SetView(context.Context, *SetViewRequest) (*S
 }
 func (UnimplementedGridwellServer) DisableSource(context.Context, *DisableSourceRequest) (*DisableSourceResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DisableSource not implemented")
+}
+func (UnimplementedGridwellServer) Answer(context.Context, *AnswerRequest) (*AnswerResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Answer not implemented")
 }
 func (UnimplementedGridwellServer) mustEmbedUnimplementedGridwellServer() {}
 func (UnimplementedGridwellServer) testEmbeddedByValue()                  {}
@@ -892,6 +910,24 @@ func _Gridwell_DisableSource_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Gridwell_Answer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AnswerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GridwellServer).Answer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Gridwell_Answer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GridwellServer).Answer(ctx, req.(*AnswerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Gridwell_ServiceDesc is the grpc.ServiceDesc for Gridwell service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -970,6 +1006,10 @@ var Gridwell_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DisableSource",
 			Handler:    _Gridwell_DisableSource_Handler,
+		},
+		{
+			MethodName: "Answer",
+			Handler:    _Gridwell_Answer_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

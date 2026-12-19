@@ -1075,8 +1075,30 @@ message Event {
     EventSourceHealth source_health = 4;
     GridFramingChanged grid_framing_changed = 5;
     SelectionChanged selection_changed = 6;
+    Command command = 7;
   }
 }
+
+// Command is an agent's command to one session's screen, sent only on that
+// session's newest event stream, never across a connection; the page answers
+// it with Answer under its id. kind and args are client/sight's.
+message Command {
+  string id   = 1;
+  string kind = 2;
+  // args is the command's arguments, JSON.
+  string args = 3;
+}
+
+// AnswerRequest is a page's answer to the Command id its session was sent:
+// verdict "ok" or the page's refusal, and its sight once settled,
+// client/sight's JSON.
+message AnswerRequest {
+  string session = 1;
+  string id      = 2;
+  string verdict = 3;
+  string sight   = 4;
+}
+message AnswerResponse {}
 
 // Gridwell is the one RPC surface a node serves: the web, connection and MCP
 // APIs decode onto it.
@@ -1132,4 +1154,7 @@ service Gridwell {
 
   rpc SetView(SetViewRequest) returns (SetViewResponse);
   rpc DisableSource(DisableSourceRequest) returns (DisableSourceResponse);
+
+  // Answer is a page's answer to a Command; the web API's alone.
+  rpc Answer(AnswerRequest) returns (AnswerResponse);
 }

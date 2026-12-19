@@ -97,3 +97,7 @@ func TestSessionsMarksTheScreenHoldingYourShell(t *testing.T) {
 		t.Errorf("a failed look-up: note %q, want its reason", out.Note)
 	}
 }
+
+func (screens) Command(context.Context, string, string, []byte) (subscription.Answer, error) {
+	return subscription.Answer{}, errors.New("no screen")
+}

@@ -45,7 +45,9 @@ lately come from find with kind workspace and content_changed {}.
 
 Templates. ` + templates + `
 
-Gridwell references. ` + references
+Gridwell references. ` + references + `
+
+Screens. ` + screensDoc
 
 // createDoc is create's description, which docs/mcp.md says word for word.
 const createDoc = `Creates text, url, door and workspace tiles, files and directories, as the + menu makes them, a list of items applied in order, a verdict per item: each a w×h tile in grid, 1×1 unless w and h say, at the cell named in at, or at the first free cell or at or below the cell named in near; the node refuses a tile over another or a size it does not allow, and at with near. A text is born with its body, its name the body's first line; a url needs its address, http or https, a bare host taken as https; a door holds a new grid of its own, its child_grid; a workspace tile has no panes until it is first entered. A url, door or workspace tile given a name has it typed; with none a url follows its page title. On a directory's grid each is a Gridwell tile over it, nothing on disk. A file or a directory, 1×1 with its name, is made on a directory's disk as the + menu's file and directory make it, the file empty: refused on a grid that is not a directory's, on a directory that cannot be written and where the name is taken. A shell is refused.`
@@ -98,6 +100,7 @@ func New(rt namespace.Namespace, node, version string, screens Screens) *mcp.Ser
 	mcp.AddTool(s, &mcp.Tool{Name: "copy", Description: "Copy tiles into a grid (the tile's own when none is named), at the cell named or beside the tile, a list of items applied in order, a verdict per item. link false is a deep copy, but a directory's door, or a file copied onto a Gridwell grid, lands as a link, and a file into a directory of its node copies on disk; link true is a link: a dashed tile showing the same content, in this namespace or across one."}, d.copy)
 	mcp.AddTool(s, &mcp.Tool{Name: "delete", Description: "Delete tiles, a list of items applied in order, a verdict per item: each moves to the trash, claiming the version and placement it has now (or the version you read). Deleting a link unlinks. A tile already in the trash is refused unless the item says destroy, which destroys it for good, a door with its grid and everything on it; destroy outside the trash is refused. A file or a directory goes to the OS trash, and destroy is refused for it."}, d.delete)
 	mcp.AddTool(s, &mcp.Tool{Name: "select", Description: "Clear, add tiles to and take tiles out of a grid's selection, the tiles the user has in hand; clear with recurse also clears every grid inside its doors, and clear with all (no grid) clears every selection the node and its far nodes hold. It claims nothing: the user's own selects meanwhile stand, and the last select of a tile wins. Every pane showing the grid shows it, inside a workspace tile too."}, d.selectTiles)
+	addSessionTools(s, d)
 	return s
 }
 

@@ -187,6 +187,8 @@ what each one is called.
 | view | What a session shows (`SetView`): its panes, their places and focus, the level, a label, the grids on screen. | Framing. |
 | subscription | The grids a session shows; the sources watch the union of every open session's. | The event stream, which `Subscribe` opens. |
 | away | A session whose last stream closed, kept ten minutes (`subscription.AwayFor`), watching nothing. | |
+| sight | What one paint of a screen drew, as data (`client/sight`): panes, tiles and their rects, the bar, notices, menus, the drag, the input, the keyboard's owner and the control state. What `look` answers. | A screenshot; the e2e hook. |
+| command | An agent's word to one screen (`Command`), sent on its session's newest stream and answered by the page (`Answer`) with its verdict and sight. | A gesture; a write. |
 | tmux | The tmux a shell tile names: by its own id, or for a copy by the id its source named. At most one tile live on it. | A session. |
 
 **The menu and the chrome**
@@ -806,8 +808,8 @@ These were decided deliberately. Do not reverse one without a new decision.
   lift all but shells. for both sets.", reversing 2026-11-22's "Let's keep
   these limitations though");
   `docs/mcp.md` is the contract; `read_grid` with the id `templates` reads
-  home's templates grid (2026-11-09). It has eleven tools (2026-10-18,
-  2026-11-22): `sessions`, `read_grid`, `read_tiles`, `find`, `write_text`,
+  home's templates grid (2026-11-09). It has twelve tools (2026-10-18,
+  2026-11-22, 2026-12-19): `sessions`, `look`, `read_grid`, `read_tiles`, `find`, `write_text`,
   `create`, `rename`, `move`, `copy`, `delete` and `select`, and every write
   takes a list and answers a verdict per item in order, each item its own
   write with its own claim, a refused one stopping none after it. `delete`
@@ -938,6 +940,17 @@ These were decided deliberately. Do not reverse one without a new decision.
   hex modes are the row's text mode, so a file reopens as it was left
   (`textedit.DecideDescent`, `client/fileinfo`). A file's information is
   read when it is opened and never cached for a dark source.
+- An agent looks over the user's shoulder (Joe, 2026-12-19: "I want it to
+  be as if the agent was able to look over my shoulder and even take over
+  when I ask it to. that includes all actions I can take and see all the
+  things I can see."; "no looking does not require taken state. can be done
+  anytime without permission."). `look` answers any open screen's sight, no
+  permission asked and nothing shown on it: the page's own records of its
+  last paint (`client/sight`), never the e2e hook. It rides a command on the
+  session's newest stream, answered by the web API's `Answer`, which no
+  namespace carries, so the connection API cannot reach it; the waits are
+  the node's in memory beside the view (`subscription.Book.Command`), and a
+  stream that closes first answers that the screen went away.
 - An ephemeral visit is a tile with no home grid and no other difference
   (2026-10-20): a visit writes its address, title, freeze, name and content
   zoom wherever its row is, and offers the freeze gesture and the rename

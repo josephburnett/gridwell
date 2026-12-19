@@ -124,6 +124,10 @@ func (h *connectHandler) DisableSource(ctx context.Context, req *connect.Request
 	return unary(h.rt.DisableSource)(ctx, req)
 }
 
+func (h *connectHandler) Answer(ctx context.Context, req *connect.Request[pb.AnswerRequest]) (*connect.Response[pb.AnswerResponse], error) {
+	return unary(h.rt.Answer)(ctx, req)
+}
+
 func (h *connectHandler) SetView(ctx context.Context, req *connect.Request[pb.SetViewRequest]) (*connect.Response[pb.SetViewResponse], error) {
 	return unary(h.rt.SetView)(ctx, req)
 }

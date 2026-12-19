@@ -91,6 +91,8 @@ const (
 	GridwellSetViewProcedure = "/gridwell.v1.Gridwell/SetView"
 	// GridwellDisableSourceProcedure is the fully-qualified name of the Gridwell's DisableSource RPC.
 	GridwellDisableSourceProcedure = "/gridwell.v1.Gridwell/DisableSource"
+	// GridwellAnswerProcedure is the fully-qualified name of the Gridwell's Answer RPC.
+	GridwellAnswerProcedure = "/gridwell.v1.Gridwell/Answer"
 )
 
 // GridwellClient is a client for the gridwell.v1.Gridwell service.
@@ -134,6 +136,8 @@ type GridwellClient interface {
 	Subscribe(context.Context, *connect.Request[v1.SubscribeRequest]) (*connect.ServerStreamForClient[v1.Event], error)
 	SetView(context.Context, *connect.Request[v1.SetViewRequest]) (*connect.Response[v1.SetViewResponse], error)
 	DisableSource(context.Context, *connect.Request[v1.DisableSourceRequest]) (*connect.Response[v1.DisableSourceResponse], error)
+	// Answer is a page's answer to a Command; the web API's alone.
+	Answer(context.Context, *connect.Request[v1.AnswerRequest]) (*connect.Response[v1.AnswerResponse], error)
 }
 
 // NewGridwellClient constructs a client for the gridwell.v1.Gridwell service. By default, it uses
@@ -285,6 +289,12 @@ func NewGridwellClient(httpClient connect.HTTPClient, baseURL string, opts ...co
 			connect.WithSchema(gridwellMethods.ByName("DisableSource")),
 			connect.WithClientOptions(opts...),
 		),
+		answer: connect.NewClient[v1.AnswerRequest, v1.AnswerResponse](
+			httpClient,
+			baseURL+GridwellAnswerProcedure,
+			connect.WithSchema(gridwellMethods.ByName("Answer")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -313,6 +323,7 @@ type gridwellClient struct {
 	subscribe      *connect.Client[v1.SubscribeRequest, v1.Event]
 	setView        *connect.Client[v1.SetViewRequest, v1.SetViewResponse]
 	disableSource  *connect.Client[v1.DisableSourceRequest, v1.DisableSourceResponse]
+	answer         *connect.Client[v1.AnswerRequest, v1.AnswerResponse]
 }
 
 // Info calls gridwell.v1.Gridwell.Info.
@@ -430,6 +441,11 @@ func (c *gridwellClient) DisableSource(ctx context.Context, req *connect.Request
 	return c.disableSource.CallUnary(ctx, req)
 }
 
+// Answer calls gridwell.v1.Gridwell.Answer.
+func (c *gridwellClient) Answer(ctx context.Context, req *connect.Request[v1.AnswerRequest]) (*connect.Response[v1.AnswerResponse], error) {
+	return c.answer.CallUnary(ctx, req)
+}
+
 // GridwellHandler is an implementation of the gridwell.v1.Gridwell service.
 type GridwellHandler interface {
 	// ── Lifecycle ───────────────────────────────────────────────────────────
@@ -471,6 +487,8 @@ type GridwellHandler interface {
 	Subscribe(context.Context, *connect.Request[v1.SubscribeRequest], *connect.ServerStream[v1.Event]) error
 	SetView(context.Context, *connect.Request[v1.SetViewRequest]) (*connect.Response[v1.SetViewResponse], error)
 	DisableSource(context.Context, *connect.Request[v1.DisableSourceRequest]) (*connect.Response[v1.DisableSourceResponse], error)
+	// Answer is a page's answer to a Command; the web API's alone.
+	Answer(context.Context, *connect.Request[v1.AnswerRequest]) (*connect.Response[v1.AnswerResponse], error)
 }
 
 // NewGridwellHandler builds an HTTP handler from the service implementation. It returns the path on
@@ -618,6 +636,12 @@ func NewGridwellHandler(svc GridwellHandler, opts ...connect.HandlerOption) (str
 		connect.WithSchema(gridwellMethods.ByName("DisableSource")),
 		connect.WithHandlerOptions(opts...),
 	)
+	gridwellAnswerHandler := connect.NewUnaryHandler(
+		GridwellAnswerProcedure,
+		svc.Answer,
+		connect.WithSchema(gridwellMethods.ByName("Answer")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/gridwell.v1.Gridwell/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case GridwellInfoProcedure:
@@ -666,6 +690,8 @@ func NewGridwellHandler(svc GridwellHandler, opts ...connect.HandlerOption) (str
 			gridwellSetViewHandler.ServeHTTP(w, r)
 		case GridwellDisableSourceProcedure:
 			gridwellDisableSourceHandler.ServeHTTP(w, r)
+		case GridwellAnswerProcedure:
+			gridwellAnswerHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -765,4 +791,8 @@ func (UnimplementedGridwellHandler) SetView(context.Context, *connect.Request[v1
 
 func (UnimplementedGridwellHandler) DisableSource(context.Context, *connect.Request[v1.DisableSourceRequest]) (*connect.Response[v1.DisableSourceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gridwell.v1.Gridwell.DisableSource is not implemented"))
+}
+
+func (UnimplementedGridwellHandler) Answer(context.Context, *connect.Request[v1.AnswerRequest]) (*connect.Response[v1.AnswerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("gridwell.v1.Gridwell.Answer is not implemented"))
 }

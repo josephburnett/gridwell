@@ -38,6 +38,7 @@ import (
 	"github.com/josephburnett/gridwell/client/retry"
 	"github.com/josephburnett/gridwell/client/shellstream"
 	"github.com/josephburnett/gridwell/client/shellws"
+	"github.com/josephburnett/gridwell/client/sight"
 	"github.com/josephburnett/gridwell/client/sourcehealth"
 	"github.com/josephburnett/gridwell/client/subscription"
 	"github.com/josephburnett/gridwell/client/textedit"
@@ -207,6 +208,8 @@ type App struct {
 	writes inflight.Writes
 
 	e2e *e2e
+	// sight is what the last paint drew, which an agent's look reads.
+	sight sight.Recorder
 
 	// backstop is the outbox re-post cadence, retry.Backstop until the e2e
 	// lowers it to bound one.
@@ -1105,6 +1108,10 @@ func (a *App) startSSE() {
 		},
 		Event: func(ev *gridwellv1.Event) {
 			a.emit(traceevent.EventRecv(ev))
+			if c := ev.GetCommand(); c != nil {
+				a.onCommand(c)
+				return
+			}
 			if a.c.Apply(ev) {
 				a.emit(traceevent.EventApplied(ev))
 				a.scheduleDraw(traceevent.WhyEvent)

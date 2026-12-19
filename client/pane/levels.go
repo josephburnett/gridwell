@@ -147,8 +147,8 @@ func (s *Levels) Parked() []Stack {
 	return out
 }
 
-// tileIDs is the workspace tile of each level, outermost first.
-func (s *Levels) tileIDs() []string {
+// TileIDs is the workspace tile of each level, outermost first.
+func (s *Levels) TileIDs() []string {
 	var out []string
 	for _, f := range s.levels {
 		out = append(out, f.TileID)

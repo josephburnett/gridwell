@@ -56,7 +56,7 @@ func TestDrawReasonsAreDistinct(t *testing.T) {
 	for _, why := range []string{WhyAnimation, WhyTransition, WhyGhost, WhyTraceFade,
 		WhyNotice, WhyGridLoaded, WhyContent, WhyPreview, WhyMirror, WhyRaster, WhyEvent,
 		WhyDrag, WhyReask, WhySelection, WhyWheel, WhyPointer, WhyPress, WhyDrop, WhyLive,
-		WhyInput, WhyMenu, WhyLanded, WhyTheme, WhyKey, WhyResize} {
+		WhyInput, WhyMenu, WhyLanded, WhyTheme, WhyKey, WhyResize, WhyCommand} {
 		if why == "" {
 			t.Fatal("a draw reason is empty")
 		}
@@ -279,6 +279,7 @@ func TestEveryEventPayloadIsNamed(t *testing.T) {
 		{&pb.Event{Payload: &pb.Event_SelectionChanged{SelectionChanged: &pb.SelectionChanged{GridId: "g7abcde"}}}, "selection changed", "g7abcde"},
 		{&pb.Event{Payload: &pb.Event_SourceHealth{SourceHealth: &pb.EventSourceHealth{Uuid: "n7abcde"}}}, "namespace unhealthy", "n7abcde"},
 		{&pb.Event{Payload: &pb.Event_SourceHealth{SourceHealth: &pb.EventSourceHealth{Uuid: "n7abcde", Healthy: true}}}, "namespace healthy", "n7abcde"},
+		{&pb.Event{Payload: &pb.Event_Command{Command: &pb.Command{Id: "4", Kind: "look"}}}, "command look", "4"},
 	}
 	// The closed set is the proto's, so a payload the wire gains and this
 	// table does not fails here instead of reaching a dump as "unknown

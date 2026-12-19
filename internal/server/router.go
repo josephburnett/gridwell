@@ -709,23 +709,19 @@ func (rt *router) Subscribe(ctx context.Context, req *pb.SubscribeRequest, send 
 	}
 	listening := make(chan struct{})
 	go func() { settling.Wait(); close(listening) }()
-	if s := req.GetSession(); s != "" {
-		counted := make(chan func(), 1)
-		go func() {
-			<-listening
-			if subCtx.Err() != nil {
-				counted <- func() {}
-				return
-			}
-			counted <- rt.srv.subscription.Open(s)
-		}()
-		defer func() { cancel(); (<-counted)() }()
-	}
 
 	select {
 	case <-listening:
 	case <-ctx.Done():
 		return nil
+	}
+	// A session counts once the node listens, and its newest stream carries
+	// the commands an agent sends its screen (subscription.Book.Command).
+	var commands <-chan *pb.Event
+	if s := req.GetSession(); s != "" {
+		var end func()
+		commands, end = rt.srv.subscription.OpenStream(s)
+		defer func() { cancel(); end() }()
 	}
 	if err := send(nil); err != nil {
 		return err
@@ -743,6 +739,10 @@ func (rt *router) Subscribe(ctx context.Context, req *pb.SubscribeRequest, send 
 				return err
 			}
 		case ev := <-off:
+			if err := send(ev); err != nil {
+				return err
+			}
+		case ev := <-commands:
 			if err := send(ev); err != nil {
 				return err
 			}

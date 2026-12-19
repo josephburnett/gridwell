@@ -1193,7 +1193,7 @@ func (a *App) thKeyboard(js.Value, []js.Value) any {
 	o := a.keyboardOwner()
 	active := a.doc.Get("activeElement")
 	return map[string]any{
-		"owner":   ownerNames[o.Kind],
+		"owner":   o.Kind.String(),
 		"pane":    o.Pane,
 		"holds":   holdsKeyboard(a.keyboardElement(o), active),
 		"active":  a.focusName(active),

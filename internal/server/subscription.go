@@ -27,6 +27,24 @@ type Session = subscription.Session
 // subscription.Book.Sessions.
 func (s *Server) Sessions() []Session { return s.subscription.Sessions() }
 
+// Command sends one command to session's screen and waits for its page's
+// answer; see subscription.Book.Command.
+func (s *Server) Command(ctx context.Context, session, kind string, args []byte) (subscription.Answer, error) {
+	return s.subscription.Command(ctx, session, kind, args)
+}
+
+// Answer is a page's answer to a command its session was sent. Only the web
+// API serves it: no namespace has the verb, so the connection API answers it
+// unimplemented.
+func (rt *router) Answer(_ context.Context, req *pb.AnswerRequest) (*pb.AnswerResponse, error) {
+	err := rt.srv.subscription.Answer(req.GetSession(), req.GetId(),
+		subscription.Answer{Verdict: req.GetVerdict(), Sight: []byte(req.GetSight())})
+	if err != nil {
+		return nil, status.Error(gcodes.NotFound, err.Error())
+	}
+	return &pb.AnswerResponse{}, nil
+}
+
 // SetView books one session's view. It has no id to route: every grid it shows
 // is cut to its owner when the union moves.
 func (rt *router) SetView(_ context.Context, req *pb.SetViewRequest) (*pb.SetViewResponse, error) {

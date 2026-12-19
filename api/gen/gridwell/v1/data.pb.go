@@ -4867,6 +4867,7 @@ type Event struct {
 	//	*Event_SourceHealth
 	//	*Event_GridFramingChanged
 	//	*Event_SelectionChanged
+	//	*Event_Command
 	Payload       isEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4963,6 +4964,15 @@ func (x *Event) GetSelectionChanged() *SelectionChanged {
 	return nil
 }
 
+func (x *Event) GetCommand() *Command {
+	if x != nil {
+		if x, ok := x.Payload.(*Event_Command); ok {
+			return x.Command
+		}
+	}
+	return nil
+}
+
 type isEvent_Payload interface {
 	isEvent_Payload()
 }
@@ -4991,6 +5001,10 @@ type Event_SelectionChanged struct {
 	SelectionChanged *SelectionChanged `protobuf:"bytes,6,opt,name=selection_changed,json=selectionChanged,proto3,oneof"`
 }
 
+type Event_Command struct {
+	Command *Command `protobuf:"bytes,7,opt,name=command,proto3,oneof"`
+}
+
 func (*Event_GridChanged) isEvent_Payload() {}
 
 func (*Event_TileChanged) isEvent_Payload() {}
@@ -5002,6 +5016,179 @@ func (*Event_SourceHealth) isEvent_Payload() {}
 func (*Event_GridFramingChanged) isEvent_Payload() {}
 
 func (*Event_SelectionChanged) isEvent_Payload() {}
+
+func (*Event_Command) isEvent_Payload() {}
+
+// Command is an agent's command to one session's screen, sent only on that
+// session's newest event stream, never across a connection; the page answers
+// it with Answer under its id. kind and args are client/sight's.
+type Command struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind  string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	// args is the command's arguments, JSON.
+	Args          string `protobuf:"bytes,3,opt,name=args,proto3" json:"args,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Command) Reset() {
+	*x = Command{}
+	mi := &file_gridwell_v1_data_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Command) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Command) ProtoMessage() {}
+
+func (x *Command) ProtoReflect() protoreflect.Message {
+	mi := &file_gridwell_v1_data_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Command.ProtoReflect.Descriptor instead.
+func (*Command) Descriptor() ([]byte, []int) {
+	return file_gridwell_v1_data_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *Command) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Command) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Command) GetArgs() string {
+	if x != nil {
+		return x.Args
+	}
+	return ""
+}
+
+// AnswerRequest is a page's answer to the Command id its session was sent:
+// verdict "ok" or the page's refusal, and its sight once settled,
+// client/sight's JSON.
+type AnswerRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       string                 `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Verdict       string                 `protobuf:"bytes,3,opt,name=verdict,proto3" json:"verdict,omitempty"`
+	Sight         string                 `protobuf:"bytes,4,opt,name=sight,proto3" json:"sight,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnswerRequest) Reset() {
+	*x = AnswerRequest{}
+	mi := &file_gridwell_v1_data_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnswerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnswerRequest) ProtoMessage() {}
+
+func (x *AnswerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_gridwell_v1_data_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnswerRequest.ProtoReflect.Descriptor instead.
+func (*AnswerRequest) Descriptor() ([]byte, []int) {
+	return file_gridwell_v1_data_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *AnswerRequest) GetSession() string {
+	if x != nil {
+		return x.Session
+	}
+	return ""
+}
+
+func (x *AnswerRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AnswerRequest) GetVerdict() string {
+	if x != nil {
+		return x.Verdict
+	}
+	return ""
+}
+
+func (x *AnswerRequest) GetSight() string {
+	if x != nil {
+		return x.Sight
+	}
+	return ""
+}
+
+type AnswerResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnswerResponse) Reset() {
+	*x = AnswerResponse{}
+	mi := &file_gridwell_v1_data_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnswerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnswerResponse) ProtoMessage() {}
+
+func (x *AnswerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_gridwell_v1_data_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnswerResponse.ProtoReflect.Descriptor instead.
+func (*AnswerResponse) Descriptor() ([]byte, []int) {
+	return file_gridwell_v1_data_proto_rawDescGZIP(), []int{66}
+}
 
 var File_gridwell_v1_data_proto protoreflect.FileDescriptor
 
@@ -5371,15 +5558,26 @@ const file_gridwell_v1_data_proto_rawDesc = "" +
 	"\x10live_updates_off\x18\x04 \x01(\tR\x0eliveUpdatesOff\x12\x1a\n" +
 	"\bdisabled\x18\x05 \x01(\bR\bdisabled\x12\x17\n" +
 	"\x04told\x18\x06 \x01(\bH\x00R\x04told\x88\x01\x01B\a\n" +
-	"\x05_told\"\xb9\x03\n" +
+	"\x05_told\"\xeb\x03\n" +
 	"\x05Event\x12=\n" +
 	"\fgrid_changed\x18\x01 \x01(\v2\x18.gridwell.v1.GridChangedH\x00R\vgridChanged\x12=\n" +
 	"\ftile_changed\x18\x02 \x01(\v2\x18.gridwell.v1.TileChangedH\x00R\vtileChanged\x12=\n" +
 	"\ftile_removed\x18\x03 \x01(\v2\x18.gridwell.v1.TileRemovedH\x00R\vtileRemoved\x12E\n" +
 	"\rsource_health\x18\x04 \x01(\v2\x1e.gridwell.v1.EventSourceHealthH\x00R\fsourceHealth\x12S\n" +
 	"\x14grid_framing_changed\x18\x05 \x01(\v2\x1f.gridwell.v1.GridFramingChangedH\x00R\x12gridFramingChanged\x12L\n" +
-	"\x11selection_changed\x18\x06 \x01(\v2\x1d.gridwell.v1.SelectionChangedH\x00R\x10selectionChangedB\t\n" +
-	"\apayload2\xc7\r\n" +
+	"\x11selection_changed\x18\x06 \x01(\v2\x1d.gridwell.v1.SelectionChangedH\x00R\x10selectionChanged\x120\n" +
+	"\acommand\x18\a \x01(\v2\x14.gridwell.v1.CommandH\x00R\acommandB\t\n" +
+	"\apayload\"A\n" +
+	"\aCommand\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04args\x18\x03 \x01(\tR\x04args\"i\n" +
+	"\rAnswerRequest\x12\x18\n" +
+	"\asession\x18\x01 \x01(\tR\asession\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x18\n" +
+	"\averdict\x18\x03 \x01(\tR\averdict\x12\x14\n" +
+	"\x05sight\x18\x04 \x01(\tR\x05sight\"\x10\n" +
+	"\x0eAnswerResponse2\x8a\x0e\n" +
 	"\bGridwell\x12;\n" +
 	"\x04Info\x12\x18.gridwell.v1.InfoRequest\x1a\x19.gridwell.v1.InfoResponse\x12>\n" +
 	"\x05Probe\x12\x19.gridwell.v1.ProbeRequest\x1a\x1a.gridwell.v1.ProbeResponse\x12J\n" +
@@ -5407,7 +5605,8 @@ const file_gridwell_v1_data_proto_rawDesc = "" +
 	"PasteShell\x12\x1e.gridwell.v1.PasteShellRequest\x1a\x1f.gridwell.v1.PasteShellResponse\x12@\n" +
 	"\tSubscribe\x12\x1d.gridwell.v1.SubscribeRequest\x1a\x12.gridwell.v1.Event0\x01\x12D\n" +
 	"\aSetView\x12\x1b.gridwell.v1.SetViewRequest\x1a\x1c.gridwell.v1.SetViewResponse\x12V\n" +
-	"\rDisableSource\x12!.gridwell.v1.DisableSourceRequest\x1a\".gridwell.v1.DisableSourceResponseB\xab\x01\n" +
+	"\rDisableSource\x12!.gridwell.v1.DisableSourceRequest\x1a\".gridwell.v1.DisableSourceResponse\x12A\n" +
+	"\x06Answer\x12\x1a.gridwell.v1.AnswerRequest\x1a\x1b.gridwell.v1.AnswerResponseB\xab\x01\n" +
 	"\x0fcom.gridwell.v1B\tDataProtoP\x01Z@github.com/josephburnett/gridwell/api/gen/gridwell/v1;gridwellv1\xa2\x02\x03GXX\xaa\x02\vGridwell.V1\xca\x02\vGridwell\\V1\xe2\x02\x17Gridwell\\V1\\GPBMetadata\xea\x02\fGridwell::V1b\x06proto3"
 
 var (
@@ -5423,7 +5622,7 @@ func file_gridwell_v1_data_proto_rawDescGZIP() []byte {
 }
 
 var file_gridwell_v1_data_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_gridwell_v1_data_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
+var file_gridwell_v1_data_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
 var file_gridwell_v1_data_proto_goTypes = []any{
 	(ProbeResponse_Presence)(0),    // 0: gridwell.v1.ProbeResponse.Presence
 	(*Grid)(nil),                   // 1: gridwell.v1.Grid
@@ -5490,7 +5689,10 @@ var file_gridwell_v1_data_proto_goTypes = []any{
 	(*TileRemoved)(nil),            // 62: gridwell.v1.TileRemoved
 	(*EventSourceHealth)(nil),      // 63: gridwell.v1.EventSourceHealth
 	(*Event)(nil),                  // 64: gridwell.v1.Event
-	(*anypb.Any)(nil),              // 65: google.protobuf.Any
+	(*Command)(nil),                // 65: gridwell.v1.Command
+	(*AnswerRequest)(nil),          // 66: gridwell.v1.AnswerRequest
+	(*AnswerResponse)(nil),         // 67: gridwell.v1.AnswerResponse
+	(*anypb.Any)(nil),              // 68: google.protobuf.Any
 }
 var file_gridwell_v1_data_proto_depIdxs = []int32{
 	2,  // 0: gridwell.v1.Grid.source_grids:type_name -> gridwell.v1.SourceGrid
@@ -5501,7 +5703,7 @@ var file_gridwell_v1_data_proto_depIdxs = []int32{
 	3,  // 5: gridwell.v1.GetGridResponse.tiles:type_name -> gridwell.v1.Tile
 	18, // 6: gridwell.v1.ContentChunk.file_info:type_name -> gridwell.v1.FileInfo
 	17, // 7: gridwell.v1.ContentChunk.verdict:type_name -> gridwell.v1.ReadVerdict
-	65, // 8: gridwell.v1.ReadVerdict.details:type_name -> google.protobuf.Any
+	68, // 8: gridwell.v1.ReadVerdict.details:type_name -> google.protobuf.Any
 	23, // 9: gridwell.v1.MoveTileRequest.claim:type_name -> gridwell.v1.Placement
 	26, // 10: gridwell.v1.FindRequest.created:type_name -> gridwell.v1.TimeRange
 	26, // 11: gridwell.v1.FindRequest.modified:type_name -> gridwell.v1.TimeRange
@@ -5526,57 +5728,60 @@ var file_gridwell_v1_data_proto_depIdxs = []int32{
 	63, // 30: gridwell.v1.Event.source_health:type_name -> gridwell.v1.EventSourceHealth
 	59, // 31: gridwell.v1.Event.grid_framing_changed:type_name -> gridwell.v1.GridFramingChanged
 	60, // 32: gridwell.v1.Event.selection_changed:type_name -> gridwell.v1.SelectionChanged
-	4,  // 33: gridwell.v1.Gridwell.Info:input_type -> gridwell.v1.InfoRequest
-	6,  // 34: gridwell.v1.Gridwell.Probe:input_type -> gridwell.v1.ProbeRequest
-	30, // 35: gridwell.v1.Gridwell.Handshake:input_type -> gridwell.v1.HandshakeRequest
-	8,  // 36: gridwell.v1.Gridwell.OpenShell:input_type -> gridwell.v1.OpenShellRequest
-	11, // 37: gridwell.v1.Gridwell.GetGrid:input_type -> gridwell.v1.GetGridRequest
-	24, // 38: gridwell.v1.Gridwell.GetTile:input_type -> gridwell.v1.GetTileRequest
-	13, // 39: gridwell.v1.Gridwell.GetTilePreview:input_type -> gridwell.v1.GetTilePreviewRequest
-	25, // 40: gridwell.v1.Gridwell.Find:input_type -> gridwell.v1.FindRequest
-	15, // 41: gridwell.v1.Gridwell.ReadContent:input_type -> gridwell.v1.ReadContentRequest
-	19, // 42: gridwell.v1.Gridwell.WriteContent:input_type -> gridwell.v1.WriteContentRequest
-	20, // 43: gridwell.v1.Gridwell.ServeContent:input_type -> gridwell.v1.ServeContentRequest
-	22, // 44: gridwell.v1.Gridwell.MoveTile:input_type -> gridwell.v1.MoveTileRequest
-	39, // 45: gridwell.v1.Gridwell.CreateTile:input_type -> gridwell.v1.CreateTileRequest
-	45, // 46: gridwell.v1.Gridwell.SetTile:input_type -> gridwell.v1.SetTileRequest
-	44, // 47: gridwell.v1.Gridwell.CopyTile:input_type -> gridwell.v1.CopyTileRequest
-	46, // 48: gridwell.v1.Gridwell.DeleteTile:input_type -> gridwell.v1.DeleteTileRequest
-	48, // 49: gridwell.v1.Gridwell.SetFraming:input_type -> gridwell.v1.SetFramingRequest
-	50, // 50: gridwell.v1.Gridwell.SetSelection:input_type -> gridwell.v1.SetSelectionRequest
-	40, // 51: gridwell.v1.Gridwell.ShellTmuxAlive:input_type -> gridwell.v1.ShellTmuxAliveRequest
-	42, // 52: gridwell.v1.Gridwell.PasteShell:input_type -> gridwell.v1.PasteShellRequest
-	52, // 53: gridwell.v1.Gridwell.Subscribe:input_type -> gridwell.v1.SubscribeRequest
-	53, // 54: gridwell.v1.Gridwell.SetView:input_type -> gridwell.v1.SetViewRequest
-	56, // 55: gridwell.v1.Gridwell.DisableSource:input_type -> gridwell.v1.DisableSourceRequest
-	5,  // 56: gridwell.v1.Gridwell.Info:output_type -> gridwell.v1.InfoResponse
-	7,  // 57: gridwell.v1.Gridwell.Probe:output_type -> gridwell.v1.ProbeResponse
-	33, // 58: gridwell.v1.Gridwell.Handshake:output_type -> gridwell.v1.HandshakeResponse
-	9,  // 59: gridwell.v1.Gridwell.OpenShell:output_type -> gridwell.v1.OpenShellResponse
-	12, // 60: gridwell.v1.Gridwell.GetGrid:output_type -> gridwell.v1.GetGridResponse
-	34, // 61: gridwell.v1.Gridwell.GetTile:output_type -> gridwell.v1.TileResponse
-	14, // 62: gridwell.v1.Gridwell.GetTilePreview:output_type -> gridwell.v1.GetTilePreviewResponse
-	28, // 63: gridwell.v1.Gridwell.Find:output_type -> gridwell.v1.FindResponse
-	16, // 64: gridwell.v1.Gridwell.ReadContent:output_type -> gridwell.v1.ContentChunk
-	34, // 65: gridwell.v1.Gridwell.WriteContent:output_type -> gridwell.v1.TileResponse
-	21, // 66: gridwell.v1.Gridwell.ServeContent:output_type -> gridwell.v1.ServeContentChunk
-	34, // 67: gridwell.v1.Gridwell.MoveTile:output_type -> gridwell.v1.TileResponse
-	34, // 68: gridwell.v1.Gridwell.CreateTile:output_type -> gridwell.v1.TileResponse
-	34, // 69: gridwell.v1.Gridwell.SetTile:output_type -> gridwell.v1.TileResponse
-	34, // 70: gridwell.v1.Gridwell.CopyTile:output_type -> gridwell.v1.TileResponse
-	47, // 71: gridwell.v1.Gridwell.DeleteTile:output_type -> gridwell.v1.DeleteTileResponse
-	49, // 72: gridwell.v1.Gridwell.SetFraming:output_type -> gridwell.v1.SetFramingResponse
-	51, // 73: gridwell.v1.Gridwell.SetSelection:output_type -> gridwell.v1.SetSelectionResponse
-	41, // 74: gridwell.v1.Gridwell.ShellTmuxAlive:output_type -> gridwell.v1.ShellTmuxAliveResponse
-	43, // 75: gridwell.v1.Gridwell.PasteShell:output_type -> gridwell.v1.PasteShellResponse
-	64, // 76: gridwell.v1.Gridwell.Subscribe:output_type -> gridwell.v1.Event
-	54, // 77: gridwell.v1.Gridwell.SetView:output_type -> gridwell.v1.SetViewResponse
-	57, // 78: gridwell.v1.Gridwell.DisableSource:output_type -> gridwell.v1.DisableSourceResponse
-	56, // [56:79] is the sub-list for method output_type
-	33, // [33:56] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	65, // 33: gridwell.v1.Event.command:type_name -> gridwell.v1.Command
+	4,  // 34: gridwell.v1.Gridwell.Info:input_type -> gridwell.v1.InfoRequest
+	6,  // 35: gridwell.v1.Gridwell.Probe:input_type -> gridwell.v1.ProbeRequest
+	30, // 36: gridwell.v1.Gridwell.Handshake:input_type -> gridwell.v1.HandshakeRequest
+	8,  // 37: gridwell.v1.Gridwell.OpenShell:input_type -> gridwell.v1.OpenShellRequest
+	11, // 38: gridwell.v1.Gridwell.GetGrid:input_type -> gridwell.v1.GetGridRequest
+	24, // 39: gridwell.v1.Gridwell.GetTile:input_type -> gridwell.v1.GetTileRequest
+	13, // 40: gridwell.v1.Gridwell.GetTilePreview:input_type -> gridwell.v1.GetTilePreviewRequest
+	25, // 41: gridwell.v1.Gridwell.Find:input_type -> gridwell.v1.FindRequest
+	15, // 42: gridwell.v1.Gridwell.ReadContent:input_type -> gridwell.v1.ReadContentRequest
+	19, // 43: gridwell.v1.Gridwell.WriteContent:input_type -> gridwell.v1.WriteContentRequest
+	20, // 44: gridwell.v1.Gridwell.ServeContent:input_type -> gridwell.v1.ServeContentRequest
+	22, // 45: gridwell.v1.Gridwell.MoveTile:input_type -> gridwell.v1.MoveTileRequest
+	39, // 46: gridwell.v1.Gridwell.CreateTile:input_type -> gridwell.v1.CreateTileRequest
+	45, // 47: gridwell.v1.Gridwell.SetTile:input_type -> gridwell.v1.SetTileRequest
+	44, // 48: gridwell.v1.Gridwell.CopyTile:input_type -> gridwell.v1.CopyTileRequest
+	46, // 49: gridwell.v1.Gridwell.DeleteTile:input_type -> gridwell.v1.DeleteTileRequest
+	48, // 50: gridwell.v1.Gridwell.SetFraming:input_type -> gridwell.v1.SetFramingRequest
+	50, // 51: gridwell.v1.Gridwell.SetSelection:input_type -> gridwell.v1.SetSelectionRequest
+	40, // 52: gridwell.v1.Gridwell.ShellTmuxAlive:input_type -> gridwell.v1.ShellTmuxAliveRequest
+	42, // 53: gridwell.v1.Gridwell.PasteShell:input_type -> gridwell.v1.PasteShellRequest
+	52, // 54: gridwell.v1.Gridwell.Subscribe:input_type -> gridwell.v1.SubscribeRequest
+	53, // 55: gridwell.v1.Gridwell.SetView:input_type -> gridwell.v1.SetViewRequest
+	56, // 56: gridwell.v1.Gridwell.DisableSource:input_type -> gridwell.v1.DisableSourceRequest
+	66, // 57: gridwell.v1.Gridwell.Answer:input_type -> gridwell.v1.AnswerRequest
+	5,  // 58: gridwell.v1.Gridwell.Info:output_type -> gridwell.v1.InfoResponse
+	7,  // 59: gridwell.v1.Gridwell.Probe:output_type -> gridwell.v1.ProbeResponse
+	33, // 60: gridwell.v1.Gridwell.Handshake:output_type -> gridwell.v1.HandshakeResponse
+	9,  // 61: gridwell.v1.Gridwell.OpenShell:output_type -> gridwell.v1.OpenShellResponse
+	12, // 62: gridwell.v1.Gridwell.GetGrid:output_type -> gridwell.v1.GetGridResponse
+	34, // 63: gridwell.v1.Gridwell.GetTile:output_type -> gridwell.v1.TileResponse
+	14, // 64: gridwell.v1.Gridwell.GetTilePreview:output_type -> gridwell.v1.GetTilePreviewResponse
+	28, // 65: gridwell.v1.Gridwell.Find:output_type -> gridwell.v1.FindResponse
+	16, // 66: gridwell.v1.Gridwell.ReadContent:output_type -> gridwell.v1.ContentChunk
+	34, // 67: gridwell.v1.Gridwell.WriteContent:output_type -> gridwell.v1.TileResponse
+	21, // 68: gridwell.v1.Gridwell.ServeContent:output_type -> gridwell.v1.ServeContentChunk
+	34, // 69: gridwell.v1.Gridwell.MoveTile:output_type -> gridwell.v1.TileResponse
+	34, // 70: gridwell.v1.Gridwell.CreateTile:output_type -> gridwell.v1.TileResponse
+	34, // 71: gridwell.v1.Gridwell.SetTile:output_type -> gridwell.v1.TileResponse
+	34, // 72: gridwell.v1.Gridwell.CopyTile:output_type -> gridwell.v1.TileResponse
+	47, // 73: gridwell.v1.Gridwell.DeleteTile:output_type -> gridwell.v1.DeleteTileResponse
+	49, // 74: gridwell.v1.Gridwell.SetFraming:output_type -> gridwell.v1.SetFramingResponse
+	51, // 75: gridwell.v1.Gridwell.SetSelection:output_type -> gridwell.v1.SetSelectionResponse
+	41, // 76: gridwell.v1.Gridwell.ShellTmuxAlive:output_type -> gridwell.v1.ShellTmuxAliveResponse
+	43, // 77: gridwell.v1.Gridwell.PasteShell:output_type -> gridwell.v1.PasteShellResponse
+	64, // 78: gridwell.v1.Gridwell.Subscribe:output_type -> gridwell.v1.Event
+	54, // 79: gridwell.v1.Gridwell.SetView:output_type -> gridwell.v1.SetViewResponse
+	57, // 80: gridwell.v1.Gridwell.DisableSource:output_type -> gridwell.v1.DisableSourceResponse
+	67, // 81: gridwell.v1.Gridwell.Answer:output_type -> gridwell.v1.AnswerResponse
+	58, // [58:82] is the sub-list for method output_type
+	34, // [34:58] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_gridwell_v1_data_proto_init() }
@@ -5597,6 +5802,7 @@ func file_gridwell_v1_data_proto_init() {
 		(*Event_SourceHealth)(nil),
 		(*Event_GridFramingChanged)(nil),
 		(*Event_SelectionChanged)(nil),
+		(*Event_Command)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -5604,7 +5810,7 @@ func file_gridwell_v1_data_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gridwell_v1_data_proto_rawDesc), len(file_gridwell_v1_data_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   64,
+			NumMessages:   67,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

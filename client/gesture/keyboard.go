@@ -22,6 +22,12 @@ const (
 	OwnerPage
 )
 
+// String is the owner's word, as the trace and an agent's sight say it.
+func (k OwnerKind) String() string {
+	return [...]string{OwnerCanvas: "canvas", OwnerInput: "input", OwnerEditor: "editor",
+		OwnerTerminal: "terminal", OwnerPage: "page"}[k]
+}
+
 // Owner is the surface typing goes to, and the pane it serves; an input's is
 // the focused pane's too, though it names no surface of it.
 type Owner struct {

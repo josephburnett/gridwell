@@ -139,6 +139,7 @@ const (
 	WhyTheme      = "theme changed"
 	WhyKey        = "key"
 	WhyResize     = "window resized"
+	WhyCommand    = "agent command"
 )
 
 // DrawAsks is the paint asked for and not yet drawn. Asks coalesce, so the
@@ -249,6 +250,8 @@ func payloadOf(ev *pb.Event) (name, id string) {
 		return "grid framing changed", p.GridFramingChanged.GetGridId()
 	case *pb.Event_SelectionChanged:
 		return "selection changed", p.SelectionChanged.GetGridId()
+	case *pb.Event_Command:
+		return "command " + p.Command.GetKind(), p.Command.GetId()
 	case *pb.Event_SourceHealth:
 		h := "namespace unhealthy"
 		if p.SourceHealth.GetHealthy() {
@@ -257,6 +260,11 @@ func payloadOf(ev *pb.Event) (name, id string) {
 		return h, p.SourceHealth.GetUuid()
 	}
 	return "unknown payload", ""
+}
+
+// Command is the page's answer to an agent's command, by its id.
+func Command(id, kind, verdict string) Event {
+	return Event{Src: "control", Kind: "command", Msg: kind + " " + verdict, KV: kv("id", id, "kind", kind, "verdict", verdict)}
 }
 
 // OutboxPark is a write the server never answered, now owed; OutboxDrain is

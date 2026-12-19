@@ -237,6 +237,10 @@ func QualifyEventIDs(prefix string, ev *pb.Event, qualifyTile func(*pb.Tile) *pb
 			h.Uuid = QualifyID(prefix, p.SourceHealth.Uuid)
 		}
 		return &pb.Event{Payload: &pb.Event_SourceHealth{SourceHealth: h}}
+	case *pb.Event_Command:
+		// A command names no row: it is one screen's, sent only on that
+		// session's own stream, so no hop has an id of it to qualify.
+		return &pb.Event{Payload: &pb.Event_Command{Command: proto.CloneOf(p.Command)}}
 	}
 	return ev
 }

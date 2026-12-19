@@ -25,6 +25,7 @@ import (
 	"github.com/josephburnett/gridwell/client/nav"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/panebox"
+	"github.com/josephburnett/gridwell/client/sight"
 	"github.com/josephburnett/gridwell/client/textedit"
 	"github.com/josephburnett/gridwell/client/theme"
 	"github.com/josephburnett/gridwell/client/traceevent"
@@ -408,6 +409,8 @@ func (a *App) paintFrame() {
 
 	fillRectC(a.cctx, 0, 0, a.width, a.height, a.pal.Bg)
 	a.see(func(e *e2e) { e.ghostPainted = e.ghostPainted[:0] })
+	a.sight.Begin(a.width, a.height)
+	defer a.sight.End()
 
 	a.adoptPendingViews()
 	clear(a.views.previewDraws)
@@ -438,6 +441,7 @@ func (a *App) paintFrame() {
 	a.syncShellOverlayPosition()
 	a.syncURLViews()
 	a.applyKeyboard(false)
+	a.recordState()
 	a.tellGesture()
 	a.syncMirrors(rects)
 	a.syncView(rects)
@@ -531,6 +535,11 @@ func (a *App) drawNotices() {
 			opts.maxW = bx - 20
 		}
 		drawLabel(a.cctx, label, 12, row.Y+errsurface.RowH/2, opts)
+		seen := sight.Notice{Text: label, Info: row.Notice.Severity == errsurface.Info, Rect: sight.Rect{Y: row.Y, W: a.width, H: errsurface.RowH}}
+		if button {
+			seen.Button = &sight.Button{Label: errsurface.ButtonLabel(row.Notice.Action), Rect: sight.Rect{X: bx, Y: by, W: bw, H: bh}}
+		}
+		a.sight.Notice(seen)
 		if button {
 			fillRectC(a.cctx, bx, by, bw, bh, fg)
 			drawLabel(a.cctx, errsurface.ButtonLabel(row.Notice.Action), bx+bw/2, by+bh/2, labelOpts{
@@ -548,6 +557,8 @@ func (a *App) drawPane(p *pane.Pane, r pane.Rect) {
 
 	const inset = paneBorderPx
 	pscreen, shown := p.Screen(r)
+	a.sight.Pane(sight.Pane{ID: p.ID, Rect: sight.Rect(r), Focused: p.ID == a.tree.Focus, Anchor: p.Anchor(),
+		Path: p.Path(), Grid: gid, Content: p.ContentID(), Mode: p.TextMode})
 	withClip(a.cctx, r.X+inset, r.Y+inset, r.W-2*inset, r.H-2*inset, func() {
 		// A pane with no view has no cells to draw.
 		if !shown {
@@ -610,6 +621,9 @@ func (a *App) drawPane(p *pane.Pane, r pane.Rect) {
 					a.drawNodeWithPreview(nn, left, top, w, h, cellSize, n.Id == selected, pane.TileFamily(nn), dashed, p.ID)
 					a.drawSourceHealthTint(nn, left, top, w, h)
 					a.drawDeadLink(nn, left, top, w, h)
+					a.sight.Tile(p.ID, sight.Tile{ID: n.Id, Kind: nn.Kind, Name: a.shownRow(nn).GetAltText(),
+						Rect: sight.Rect{X: left, Y: top, W: w, H: h}, Family: sight.FamilyWord(pane.TileFamily(nn)),
+						Selected: picked[n.Id], Focused: n.Id == selected, Link: dashed, Dead: a.deadLink(nn)})
 					if picked[n.Id] {
 						a.drawSelectionBorder(a.cctx, left, top, w, h)
 						painted = append(painted, n.Id)
