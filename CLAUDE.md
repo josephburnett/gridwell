@@ -719,8 +719,16 @@ These were decided deliberately. Do not reverse one without a new decision.
   agree. fix 1-5. keep 6. I know that changes behavior."). It is drawn
   from its target's row, held off any grid and read on a paint's miss
   (`contentrow.Shown`, `cache.PutTarget`); a rename of it renames the
-  target and the store refuses one of a link row, a pane in it writes the
-  target's framing, and a symlink keeps its file name.
+  target on every API (`router.named`, `rpc.NamedID`), a pane in it writes
+  the target's framing, and a symlink keeps its file name. A link wears its
+  target's family (`pane.TileFamily`), the MCP API answers it as it is
+  drawn, every place that draws one lists its target, a bar crumb and the
+  open strip included (`pane.Showing`), a pane restored in one reads its
+  target's row first, and a dead link keeps its target's last name: the
+  write that changes a name writes it onto this node's links to it in its
+  own transaction, and a name a far node tells is recorded, never one only
+  read (`store.labelLinksTx`, `Server.labelLinks`; Joe, 2026-12-19: "fix 1,
+  3, 4-7").
 - A node has no grid of its own. A connection lands on the far node's home.
   The + menu's top row is one swatch per declared door: a node's home and
   a connection's far home are places and get a row, and each root is one
