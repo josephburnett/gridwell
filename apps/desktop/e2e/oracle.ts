@@ -460,3 +460,19 @@ export async function getTilePreview(origin: string, tileId: string): Promise<Bu
   if (!res.ok) throw new Error(`GetTilePreview(${tileId}) failed: ${res.status} ${await res.text()}`);
   return Buffer.from(((await res.json()) as { jpeg?: string }).jpeg ?? '', 'base64');
 }
+
+// One MCP tool call as an agent makes it, on the stateless MCP API: its
+// structured answer, or the tool's refusal thrown.
+export async function mcpTool(origin: string, name: string, args: Record<string, unknown>): Promise<any> {
+  const res = await fetch(`${origin}/mcp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...authHeaders(origin) },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+  });
+  if (!res.ok) throw new Error(`mcp ${name} failed: ${res.status} ${await res.text()}`);
+  const reply = (await res.json()) as { result?: { isError?: boolean; structuredContent?: unknown; content?: { text?: string }[] }; error?: unknown };
+  if (reply.error || reply.result?.isError) {
+    throw new Error(`mcp ${name} refused: ${JSON.stringify(reply.error ?? reply.result?.content)}`);
+  }
+  return reply.result?.structuredContent;
+}
