@@ -55,7 +55,7 @@ Screens. ` + screensDoc
 
 // readTilesDoc is read_tiles' description, which docs/mcp.md says word for
 // word.
-const readTilesDoc = `Read tiles by id, one answer per id in order: its whole row (placement, version, a door's framing, a text's scroll and mode, the content zoom, the freeze, whether it is a link, dead, read-only and why) and what its kind holds: a text's body (with body_version, the claim write_text takes), a url's address, the tmux a shell names, the grid a door holds, or a workspace tile's whole layout tree, in the shape a write of it takes. A link answers its target's content, or dead. info adds a file's information, preview each tile's preview picture as an image after the answer, labelled with its id, and bytes a range of a file's bytes, at most 65536 at a time. An id that cannot be read, or has none of what was asked, is that answer's refusal, not the call's.`
+const readTilesDoc = `Read tiles by id, one answer per id in order: its whole row (placement, version, a door's framing, a text's scroll and mode, the content zoom, the freeze, whether it is a link, dead, read-only and why) and what its kind holds: a text's body (with body_version, the claim write takes), a url's address, the tmux a shell names, the grid a door holds, or a workspace tile's whole layout tree, in the shape a write of it takes. A link answers its target's content, or dead. info adds a file's information, preview each tile's preview picture as an image after the answer, labelled with its id, and bytes a range of a file's bytes, at most 65536 at a time. An id that cannot be read, or has none of what was asked, is that answer's refusal, not the call's.`
 
 // createDoc is create's description, which docs/mcp.md says word for word.
 const createDoc = `Creates text, url, door and workspace tiles, files and directories, as the + menu makes them, a list of items applied in order, a verdict per item: each a w×h tile in grid, 1×1 unless w and h say, at the cell named in at, or at the first free cell or at or below the cell named in near; the node refuses a tile over another or a size it does not allow, and at with near. A text is born with its body, its name the body's first line; a url needs its address, http or https, a bare host taken as https; a door holds a new grid of its own, its child_grid; a workspace tile has no panes until it is first entered. A url, door or workspace tile given a name has it typed; with none a url follows its page title. On a directory's grid each is a Gridwell tile over it, nothing on disk. A file or a directory, 1×1 with its name, is made on a directory's disk as the + menu's file and directory make it, the file empty: refused on a grid that is not a directory's, on a directory that cannot be written and where the name is taken. A shell is refused.`
@@ -101,9 +101,9 @@ func New(rt namespace.Namespace, node, version string, screens Screens) *mcp.Ser
 	mcp.AddTool(s, &mcp.Tool{Name: "read_grid", Description: "Read a grid: its selection, the tiles the user has in hand, and its rows, each the whole row read_tiles answers: id, kind, name, placement, version, whether it is a link and dead, its framing, scroll, content zoom and freeze. No id reads the node's home grid, and the id templates its templates grid, the + menu's templates."}, d.readGrid)
 	mcp.AddTool(s, &mcp.Tool{Name: "read_tiles", Description: readTilesDoc}, d.readTiles)
 	mcp.AddTool(s, &mcp.Tool{Name: "find", Description: "Find tiles by name, body or address, everywhere or within one namespace; each hit carries the doors it sits inside. Filters narrow it and combine: grid (with recurse, the grids inside its doors too), created, modified (any write: a move, a framing, content) and content_changed, each a {from, to} range of RFC 3339 times, either end left open,, selected (only tiles in their grid's selection) and kind (text, url, shell, door or workspace). With a filter the query may be empty: it then lists what passes, newest first, by the time filtered on, else when made; kind workspace with content_changed {} lists the workspaces by when their layout last changed."}, d.find)
-	mcp.AddTool(s, &mcp.Tool{Name: "write_text", Description: "Write text tiles, a list of items applied in order, a verdict per item. An item with id replaces that text tile's whole body (through a link, its target's), claiming the version you read or, with none, the one on disk now. An item with grid and no id creates a 1x1 text tile there, its name the body's first line, at the first free cell or at or below the cell named in near."}, d.writeText)
+	mcp.AddTool(s, &mcp.Tool{Name: "write", Description: writeDoc}, d.write)
 	mcp.AddTool(s, &mcp.Tool{Name: "create", Description: createDoc}, d.create)
-	mcp.AddTool(s, &mcp.Tool{Name: "rename", Description: "Rename url, shell, door or workspace tiles, a list of items applied in order, a verdict per item. A text tile's name is its first line, so write_text renames it. Renaming a link renames its target, claiming the target's version."}, d.rename)
+	mcp.AddTool(s, &mcp.Tool{Name: "rename", Description: "Rename url, shell, door or workspace tiles, a list of items applied in order, a verdict per item. A text tile's name is its first line, so write renames it. Renaming a link renames its target, claiming the target's version."}, d.rename)
 	mcp.AddTool(s, &mcp.Tool{Name: "move", Description: "Move or resize tiles, within a grid or to another grid of the same node (a Gridwell tile between home and a directory, a file to another directory), a list of items applied in order, a verdict per item; each claims the placement its tile has now."}, d.move)
 	mcp.AddTool(s, &mcp.Tool{Name: "copy", Description: "Copy tiles into a grid (the tile's own when none is named), at the cell named or beside the tile, a list of items applied in order, a verdict per item. link false is a deep copy, but a directory's door, or a file copied onto a Gridwell grid, lands as a link, and a file into a directory of its node copies on disk; link true is a link: a dashed tile showing the same content, in this namespace or across one."}, d.copy)
 	mcp.AddTool(s, &mcp.Tool{Name: "delete", Description: "Delete tiles, a list of items applied in order, a verdict per item: each moves to the trash, claiming the version and placement it has now (or the version you read). Deleting a link unlinks. A tile already in the trash is refused unless the item says destroy, which destroys it for good, a door with its grid and everything on it; destroy outside the trash is refused. A file or a directory goes to the OS trash, and destroy is refused for it."}, d.delete)
@@ -447,56 +447,6 @@ func each[T any](items []T, do func(T) (Verdict, error)) (*mcp.CallToolResult, W
 	return nil, out, nil
 }
 
-type writeTextItem struct {
-	ID      string `json:"id,omitempty" jsonschema:"the text tile to replace the body of, or a link to one; empty creates a tile in grid"`
-	Grid    string `json:"grid,omitempty" jsonschema:"with no id, the grid to create the tile in"`
-	Body    string `json:"body" jsonschema:"the whole body, markdown; its first line is the tile's name"`
-	Version *int64 `json:"version,omitempty" jsonschema:"with id, the body_version read_tiles gave; omitted claims the version on disk now"`
-	Stamp   string `json:"stamp,omitempty" jsonschema:"with id, for a file's text, the body_stamp read_tiles gave, in place of a version"`
-	Near    *Cell  `json:"near,omitempty" jsonschema:"with no id, a cell to land at, or below it in its column when taken"`
-}
-
-type writeTextIn struct {
-	Items []writeTextItem `json:"items" jsonschema:"the bodies to write, applied in order"`
-}
-
-func (d *toolset) writeText(ctx context.Context, _ *mcp.CallToolRequest, in writeTextIn) (*mcp.CallToolResult, WriteOut, error) {
-	return each(in.Items, func(it writeTextItem) (Verdict, error) {
-		if it.ID == "" {
-			return d.createText(ctx, it)
-		}
-		if it.Grid != "" || it.Near != nil {
-			return Verdict{}, errors.New("refused: an item names either id, to replace a body, or grid and near, to create a tile, not both")
-		}
-		row, err := d.tile(ctx, it.ID)
-		if err != nil {
-			return Verdict{}, err
-		}
-		// A link owns no bytes; the write goes to the content it names, as the
-		// editor's does.
-		target := rpc.ContentID(row)
-		claim := rpc.ContentBasis{Stamp: it.Stamp}
-		if it.Version != nil {
-			claim.Version = *it.Version
-		} else if it.Stamp == "" {
-			if _, claim, err = d.readBody(ctx, target); err != nil {
-				return Verdict{}, refusal(err)
-			}
-		}
-		return d.landed(d.rt.WriteContent(ctx, chunks(target, claim, []byte(it.Body))))
-	})
-}
-
-func (d *toolset) createText(ctx context.Context, it writeTextItem) (Verdict, error) {
-	if it.Grid == "" {
-		return Verdict{}, errors.New("refused: an item names id, to replace a body, or grid, to create a tile")
-	}
-	if it.Version != nil || it.Stamp != "" {
-		return Verdict{}, errors.New("refused: a new tile has nothing to claim; version and stamp go with id")
-	}
-	return d.createTile(ctx, createItem{Kind: rpc.KindText, Grid: it.Grid, Near: it.Near, Body: it.Body})
-}
-
 type createItem struct {
 	Kind    string `json:"kind" jsonschema:"what to make, as the + menu makes it: text, url, door, workspace, file or directory"`
 	Grid    string `json:"grid" jsonschema:"the grid to create the tile in"`
@@ -523,7 +473,7 @@ var diskKinds = map[string]string{"file": rpc.KindText, "directory": rpc.KindDoo
 func (d *toolset) createOnDisk(ctx context.Context, it createItem, kind string) (Verdict, error) {
 	switch {
 	case it.Body != "" || it.Address != "":
-		return Verdict{}, errors.New("refused: a file or a directory is made empty; write_text writes a file once it is made")
+		return Verdict{}, errors.New("refused: a file or a directory is made empty; write writes a file once it is made")
 	case it.W > 1 || it.H > 1:
 		return Verdict{}, errors.New("refused: a file or a directory is made 1×1, as the + menu makes it")
 	case it.At != nil && it.Near != nil:

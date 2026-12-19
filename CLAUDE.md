@@ -602,8 +602,8 @@ These were decided deliberately. Do not reverse one without a new decision.
   writable, the grid's second accepts fact, the disk side's. A shell
   created on a directory's grid starts its tmux in that directory, read
   from the grid its row sits on when the tmux starts; a home grid's starts
-  where the node does. `write_text` on a directory's grid makes a Gridwell
-  text there, never a file; the MCP's `create` makes a file or a directory
+  where the node does. `write` of a new text on a directory's grid makes a
+  Gridwell text there, never a file; the MCP's `create` makes a file or a directory
   as the swatches do (Joe, 2026-12-19, reversing 2026-11-22). Tint
   is the only tell: a file wears the outside colour, a Gridwell tile its
   kind's, in a directory as in home.
@@ -812,17 +812,23 @@ These were decided deliberately. Do not reverse one without a new decision.
   these limitations though");
   `docs/mcp.md` is the contract; `read_grid` with the id `templates` reads
   home's templates grid (2026-11-09). It has fourteen tools (2026-10-18,
-  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `read_grid`, `read_tiles`, `find`, `write_text`,
+  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `read_grid`, `read_tiles`, `find`, `write`,
   `create`, `rename`, `move`, `copy`, `delete` and `select`, and every write
   takes a list and answers a verdict per item in order, each item its own
-  write with its own claim, a refused one stopping none after it. `delete`
+  write with its own claim, a refused one stopping none after it. `write`
+  is the one content write (Joe, 2026-12-19: "rename tools as you see
+  fit"), a body, an address or a layout, each only on the kind that holds
+  it, a link's target's kind through a link, and a layout is built in the
+  client's own types, every place read through the router and one the
+  owning node cannot name refused (`pane.EncodeLayout`); the store takes
+  only a layout on a workspace tile (`panelayout.Valid`). `delete`
   moves a tile to the trash and refuses one already there unless the item
   says `destroy`, which destroys it as the trashcan does and is refused
   outside the trash, so no delete destroys by accident and none skips the
   trash; the store, which knows where a tile is, decides
   (`store.destroyRefusal`, 2026-12-19). `create`
   makes a text, url, door or workspace tile as the + menu does, a text
-  through `write_text`'s own create, and a file or a directory on a
+  through `write`'s own create, and a file or a directory on a
   directory's grid by the swatch's request (`menu.DiskCreate`), refused
   where the swatch's drop is (`menu.DropOn`), and refuses a shell (Joe,
   2026-11-22: "The MCP server should be able to do everything I can do";

@@ -201,10 +201,10 @@ func landed(t *testing.T, v mcpapi.Verdict) mcpapi.Tile {
 	return *v.Tile
 }
 
-// mkText creates a text tile on grid through write_text.
+// mkText creates a text tile on grid through write.
 func mkText(t *testing.T, s *mcp.ClientSession, grid, body string) mcpapi.Tile {
 	t.Helper()
-	return landed(t, items(t, s, "write_text", map[string]any{"grid": grid, "body": body})[0])
+	return landed(t, items(t, s, "write", map[string]any{"grid": grid, "body": body})[0])
 }
 
 // readTiles reads ids through read_tiles, one answer per id in order.
@@ -243,7 +243,7 @@ func TestTheMCPAPIListsItsTools(t *testing.T) {
 	for _, tl := range res.Tools {
 		got = append(got, tl.Name)
 	}
-	want := []string{"copy", "create", "delete", "find", "look", "move", "read_grid", "read_tiles", "release", "rename", "select", "sessions", "take", "write_text"}
+	want := []string{"copy", "create", "delete", "find", "look", "move", "read_grid", "read_tiles", "release", "rename", "select", "sessions", "take", "write"}
 	if slices.Sort(got); !slices.Equal(got, want) {
 		t.Fatalf("tools = %v, want %v", got, want)
 	}
@@ -272,13 +272,13 @@ func TestEveryMCPToolRoundTripsThroughTheRouter(t *testing.T) {
 	}
 
 	near := map[string]any{"x": 2, "y": 1}
-	made := items(t, s, "write_text",
+	made := items(t, s, "write",
 		map[string]any{"grid": n.root, "body": "# plan\nfirst", "near": near},
 		map[string]any{"grid": n.root, "body": "beside", "near": near})
 	plan, second := landed(t, made[0]), landed(t, made[1])
-	qualified("write_text", plan.ID)
+	qualified("write", plan.ID)
 	if plan.Kind != rpc.KindText || plan.X != 2 || plan.Y != 1 || plan.Name != "plan" {
-		t.Fatalf("write_text created %+v, want text \"plan\" at (2,1)", plan)
+		t.Fatalf("write created %+v, want text \"plan\" at (2,1)", plan)
 	}
 	if second.X != 2 || second.Y != 2 {
 		t.Fatalf("a create near a taken cell landed at (%d,%d), want (2,2), below it", second.X, second.Y)
@@ -289,13 +289,13 @@ func TestEveryMCPToolRoundTripsThroughTheRouter(t *testing.T) {
 		t.Fatalf("read_tiles body = %v, want the created body", read.Body)
 	}
 
-	wrote := landed(t, items(t, s, "write_text", map[string]any{"id": plan.ID, "body": "# plan\nsecond", "version": *read.BodyVersion})[0])
+	wrote := landed(t, items(t, s, "write", map[string]any{"id": plan.ID, "body": "# plan\nsecond", "version": *read.BodyVersion})[0])
 	if wrote.ID != plan.ID || wrote.Version != *read.BodyVersion+1 {
-		t.Fatalf("write_text = %+v, want %s bumped past %d", wrote, plan.ID, *read.BodyVersion)
+		t.Fatalf("write = %+v, want %s bumped past %d", wrote, plan.ID, *read.BodyVersion)
 	}
-	wrote = landed(t, items(t, s, "write_text", map[string]any{"id": plan.ID, "body": "# plan\nthird"})[0])
+	wrote = landed(t, items(t, s, "write", map[string]any{"id": plan.ID, "body": "# plan\nthird"})[0])
 	if read = readOne(t, s, plan.ID); *read.Body != "# plan\nthird" {
-		t.Fatalf("an unclaimed write_text left %q, want it to claim the row as it stands", *read.Body)
+		t.Fatalf("an unclaimed write left %q, want it to claim the row as it stands", *read.Body)
 	}
 
 	moved := landed(t, items(t, s, "move", map[string]any{"id": plan.ID, "x": 6, "y": 4, "w": 2})[0])
@@ -371,9 +371,9 @@ func TestAnMCPBulkWriteRefusesOneItemAndLandsTheRest(t *testing.T) {
 	}
 	a, b, c := mkText(t, s, n.root, "a"), mkText(t, s, n.root, "b"), mkText(t, s, n.root, "c")
 	stale := readOne(t, s, b.ID)
-	items(t, s, "write_text", map[string]any{"id": b.ID, "body": "b2"})
+	items(t, s, "write", map[string]any{"id": b.ID, "body": "b2"})
 
-	verdicts(t, "write_text", items(t, s, "write_text",
+	verdicts(t, "write", items(t, s, "write",
 		map[string]any{"id": a.ID, "body": "a3"},
 		map[string]any{"id": b.ID, "body": "b3", "version": *stale.BodyVersion},
 		map[string]any{"grid": n.root, "body": "new", "near": map[string]any{"x": 0, "y": 7}}),
@@ -382,7 +382,7 @@ func TestAnMCPBulkWriteRefusesOneItemAndLandsTheRest(t *testing.T) {
 	if *got[0].Body != "a3" || *got[1].Body != "b2" {
 		t.Fatalf("bodies %q %q, want a3 written and b2 kept", *got[0].Body, *got[1].Body)
 	}
-	verdicts(t, "write_text", items(t, s, "write_text",
+	verdicts(t, "write", items(t, s, "write",
 		map[string]any{"id": a.ID, "grid": n.root, "body": "both"},
 		map[string]any{"body": "neither"}),
 		"refused:", "refused:")
@@ -475,7 +475,7 @@ func TestMCPFindFiltersReachTheStore(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	since := time.Now().UTC().Format(time.RFC3339)
-	items(t, s, "write_text", map[string]any{"id": kept.ID, "body": "note kept, rewritten"},
+	items(t, s, "write", map[string]any{"id": kept.ID, "body": "note kept, rewritten"},
 		map[string]any{"id": outside.ID, "body": "note outside, rewritten"})
 
 	hits := func(args map[string]any) []string {
@@ -546,9 +546,9 @@ func TestAStaleMCPClaimIsRefusedWithTheReason(t *testing.T) {
 	}
 	made := mkText(t, s, n.root, "one")
 	read := readOne(t, s, made.ID)
-	items(t, s, "write_text", map[string]any{"id": made.ID, "body": "two", "version": *read.BodyVersion})
+	items(t, s, "write", map[string]any{"id": made.ID, "body": "two", "version": *read.BodyVersion})
 
-	verdicts(t, "write_text", items(t, s, "write_text", map[string]any{"id": made.ID, "body": "three", "version": *read.BodyVersion}), "conflict:")
+	verdicts(t, "write", items(t, s, "write", map[string]any{"id": made.ID, "body": "three", "version": *read.BodyVersion}), "conflict:")
 	verdicts(t, "delete", items(t, s, "delete", map[string]any{"id": made.ID, "version": *read.BodyVersion}), "conflict:")
 	if read = readOne(t, s, made.ID); *read.Body != "two" {
 		t.Fatalf("on disk %q, want the first writer's", *read.Body)
@@ -572,7 +572,7 @@ func TestAnMCPWriteToADisabledSourceIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := made.GetTile().GetId()
-	verdicts(t, "write_text", items(t, s, "write_text",
+	verdicts(t, "write", items(t, s, "write",
 		map[string]any{"id": id, "body": "lost"}, map[string]any{"grid": n.feedRoot, "body": "x"}),
 		"disabled:", "disabled:")
 	verdicts(t, "delete", items(t, s, "delete", map[string]any{"id": id}), "disabled:")

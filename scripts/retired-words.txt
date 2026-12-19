@@ -192,3 +192,7 @@ promotable
 # "shellpaste" — a paste lands in a shell or a raw text, so its package is
 # client/paste (2026-11-16). Allowed in the debt ledger, which records history.
 shellpaste test/boundary/debt\.txt:
+# "write_text" — the MCP API's one content write is write, a body, an
+# address or a layout (2026-12-19). Allowed in the debt ledger, which
+# records history.
+write_text test/boundary/debt\.txt:

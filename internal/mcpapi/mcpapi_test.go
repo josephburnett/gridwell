@@ -52,7 +52,7 @@ func TestASpanIsRFC3339AsUnixSeconds(t *testing.T) {
 	}
 }
 
-// A write_text stream is cut where the client cuts it, the first message
+// A write's stream is cut where the client cuts it, the first message
 // binding the tile and the claim, and an empty body still sends that one.
 func TestChunksBindTheClaimOnTheFirstMessageOnly(t *testing.T) {
 	for _, size := range []int{0, 5, rpc.ContentChunkBytes, 2*rpc.ContentChunkBytes + 7} {

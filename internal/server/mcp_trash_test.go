@@ -179,7 +179,7 @@ func TestNoMCPToolDestroysATileUnasked(t *testing.T) {
 		"rename": func(tr *trashed) map[string]any {
 			return map[string]any{"items": []any{map[string]any{"id": tr.id, "name": "renamed"}}}
 		},
-		"write_text": func(tr *trashed) map[string]any {
+		"write": func(tr *trashed) map[string]any {
 			return map[string]any{"items": []any{map[string]any{"id": tr.id, "body": "rewritten"}, map[string]any{"grid": at(tr).Grid, "body": "new"}}}
 		},
 		"create": func(tr *trashed) map[string]any {
