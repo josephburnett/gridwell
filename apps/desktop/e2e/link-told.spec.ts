@@ -119,7 +119,7 @@ test("a door linking a far node's grid previews a tile added there", async ({ gw
 // PREVIEW is an 8 by 8 JPEG, a preview any client decodes.
 const PREVIEW = Buffer.from('/9j/2wCEABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2MBERISGBUYLxoaL2NCOEJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY//AABEIAAgACAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AKVFFFch9Cf/2Q==', 'base64');
 
-type Drawn = { name: string; mode: string; scrollY: number; zoom: number; readOnly: boolean; frozen: boolean; picture: boolean };
+type Drawn = { name: string; mode: string; scrollY: number; zoom: number; readOnly: boolean; frozen: boolean; picture: boolean; outside: boolean };
 const drawnAs = (window: Page, id: string): Promise<Drawn | null> =>
   window.evaluate((i: string) => (window as any).__gridwellTest.tilesDrawn()[i] ?? null, id);
 const deadOn = (window: Page, grid: string): Promise<string[]> =>
@@ -229,6 +229,7 @@ for (const where of ['home', 'far']) {
     await expect
       .poll(async () => (await drawnAs(window, l.id))?.readOnly, { message: "the file's read-only", timeout: 10_000 })
       .toBe(true);
+    expect((await drawnAs(window, l.id))?.outside, "a link to a file wears a file's colour").toBe(true);
 
     fs.rmSync(file, { force: true });
     await expect

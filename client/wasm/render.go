@@ -757,7 +757,8 @@ func (a *App) drawNodeWithPreview(n *gridwellv1.Tile, x, y, w, h, parentCellSize
 		a.see(func(e *e2e) {
 			_, picture := a.views.urlPreview.Get(rpc.ContentID(n), n.PreviewBlobId)
 			e.drawnAs[n.Id] = map[string]any{"name": n.AltText, "mode": n.TextMode, "scrollY": float64(n.TextY),
-				"zoom": n.ContentZoom, "readOnly": a.tileReadOnly(n), "frozen": n.UrlFrozen, "picture": picture}
+				"zoom": n.ContentZoom, "readOnly": a.tileReadOnly(n), "frozen": n.UrlFrozen, "picture": picture,
+				"outside": fam == theme.FamilyDirectory}
 		})
 	}
 	k := rpc.KindOf(n.Kind)
@@ -1124,9 +1125,7 @@ func (a *App) borderInputFor(p *pane.Pane, focused bool) pane.BorderInput {
 		// descendedTile, so an ephemeral descent resolves too, gray because ascent
 		// deletes it.
 		if tile, ok := a.descendedTile(p); ok {
-			in.TileKnown = true
-			in.TileKind = tile.Kind
-			in.TileID = tile.Id
+			in.Tile = tile
 			in.Ephemeral = a.certainlyEphemeral(p, tile)
 		}
 	} else {

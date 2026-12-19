@@ -7,16 +7,14 @@ import (
 )
 
 // BorderInput is what the classifier needs about a pane. It is a struct rather
-// than a *Pane so this package depends on no cache or tile types: the caller
-// resolves the descended tile and its kind first.
+// than a *Pane so this package depends on no cache: the caller resolves the
+// descended row first.
 type BorderInput struct {
-	HasTextFocus bool // the pane's place is a content frame
-	DescentDepth int  // greater than 0 means inside at least one door
-	TileKnown    bool // the descended row is cached, so TileKind is meaningful
-	TileKind     string
-	TileID       string // the descended row's id, which says whether it is a file
-	Focused      bool   // the keyboard-focused pane in the split tree
-	URLLive      bool   // a live native view renders into this pane
+	HasTextFocus bool             // the pane's place is a content frame
+	DescentDepth int              // greater than 0 means inside at least one door
+	Tile         *gridwellv1.Tile // the descended row, nil until it is cached
+	Focused      bool             // the keyboard-focused pane in the split tree
+	URLLive      bool             // a live native view renders into this pane
 	// InDirectory is whether the viewed grid is a directory
 	// (cache.Grid.Directory).
 	InDirectory bool
@@ -27,11 +25,12 @@ type BorderInput struct {
 
 // TileFamily is the one classifier of a tile's colour: its frame, its banner,
 // its swatch, its crumb, its ghost and a pane descended into it all read it.
-// A file or a directory is one by its id (rpc.OnDisk): a Gridwell tile on a
+// A file or a directory is one by the id of the row it shows (rpc.OnDisk of
+// rpc.ContentID), so a link wears its target's family: a Gridwell tile on a
 // directory's grid wears its kind's family, as in home. A gone door is
 // muted; the grid it opens is still a directory's.
 func TileFamily(t *gridwellv1.Tile) theme.Family {
-	disk := rpc.OnDisk(t.GetId())
+	disk := t != nil && rpc.OnDisk(rpc.ContentID(t))
 	switch k := rpc.KindOf(t.GetKind()); {
 	case t.GetGone():
 		return theme.FamilyMuted
@@ -75,13 +74,13 @@ func FamilyOf(s BorderInput) theme.Family {
 	if s.Ephemeral {
 		return theme.FamilyEphemeral
 	}
-	if !s.HasTextFocus || !s.TileKnown {
+	if !s.HasTextFocus || s.Tile == nil {
 		if s.InDirectory {
 			return theme.FamilyDirectory
 		}
 		return theme.FamilyGrid
 	}
-	f := TileFamily(&gridwellv1.Tile{Kind: s.TileKind, Id: s.TileID})
+	f := TileFamily(s.Tile)
 	if f == theme.FamilyURL && s.URLLive {
 		return theme.FamilyURLLive
 	}

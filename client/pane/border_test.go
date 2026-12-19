@@ -43,6 +43,11 @@ func TestTileFamily(t *testing.T) {
 		{"a shell is a shell in a directory", &gridwellv1.Tile{Kind: rpc.KindShell, Id: "n1/9", GridId: dir}, theme.FamilyShell},
 		{"a workspace tile", &gridwellv1.Tile{Kind: rpc.KindWorkspace}, theme.FamilyWorkspace},
 		{"an unknown kind", &gridwellv1.Tile{Kind: "fax"}, theme.FamilyMuted},
+		// A link wears its target's family (Joe, 2026-12-19).
+		{"a link to a file", &gridwellv1.Tile{Kind: rpc.KindText, Id: "n1/12", Link: true, LinkTargetId: "n1/" + rpc.KeyTileID("/srv/a.md")}, theme.FamilyDirectory},
+		{"a link to a far page file", &gridwellv1.Tile{Kind: rpc.KindURL, Id: "n1/13", Link: true, LinkTargetId: "n1/geneva/n2/" + rpc.KeyTileID("/srv/p.png")}, theme.FamilyDirectory},
+		{"a link to a text", &gridwellv1.Tile{Kind: rpc.KindText, Id: "n1/14", Link: true, LinkTargetId: "n1/3"}, theme.FamilyText},
+		{"a symlink to a file", &gridwellv1.Tile{Kind: rpc.KindText, Id: "n1/" + rpc.KeyTileID("/srv/l"), Link: true, LinkTargetId: "n1/" + rpc.KeyTileID("/srv/a.md")}, theme.FamilyDirectory},
 	}
 	for _, c := range cases {
 		if got := TileFamily(c.tile); got != c.want {
@@ -60,20 +65,21 @@ func TestFamilyOf(t *testing.T) {
 	}{
 		{"grid", BorderInput{}, theme.FamilyGrid},
 		{"a descent with no content frame", BorderInput{DescentDepth: 1}, theme.FamilyGrid},
-		{"text", BorderInput{HasTextFocus: true, TileKnown: true, TileKind: "text"}, theme.FamilyText},
-		{"a file's text", BorderInput{HasTextFocus: true, TileKnown: true, TileKind: "text", TileID: "n1/" + rpc.KeyTileID("/srv/a.md"), InDirectory: true}, theme.FamilyDirectory},
-		{"a Gridwell text on a directory", BorderInput{HasTextFocus: true, TileKnown: true, TileKind: "text", TileID: "n1/7", InDirectory: true}, theme.FamilyText},
+		{"text", BorderInput{HasTextFocus: true, Tile: &gridwellv1.Tile{Kind: "text"}}, theme.FamilyText},
+		{"a file's text", BorderInput{HasTextFocus: true, Tile: &gridwellv1.Tile{Kind: "text", Id: "n1/" + rpc.KeyTileID("/srv/a.md")}, InDirectory: true}, theme.FamilyDirectory},
+		{"a Gridwell text on a directory", BorderInput{HasTextFocus: true, Tile: &gridwellv1.Tile{Kind: "text", Id: "n1/7"}, InDirectory: true}, theme.FamilyText},
 		{"a directory", BorderInput{InDirectory: true}, theme.FamilyDirectory},
 		// The gone door is muted; the place it opens is still a directory.
 		{"inside a gone directory", BorderInput{DescentDepth: 1, InDirectory: true}, theme.FamilyDirectory},
-		{"a page file is a file, live or not", BorderInput{HasTextFocus: true, TileKnown: true, TileKind: "url", TileID: "n1/" + rpc.KeyTileID("/srv/p.png"), InDirectory: true, URLLive: true}, theme.FamilyDirectory},
-		{"url frozen", BorderInput{HasTextFocus: true, TileKnown: true, TileKind: "url"}, theme.FamilyURL},
-		{"url live", BorderInput{HasTextFocus: true, TileKnown: true, TileKind: "url", URLLive: true}, theme.FamilyURLLive},
-		{"shell", BorderInput{HasTextFocus: true, TileKnown: true, TileKind: "shell"}, theme.FamilyShell},
-		{"ephemeral beats kind and live", BorderInput{HasTextFocus: true, TileKnown: true, TileKind: "url", URLLive: true, Ephemeral: true}, theme.FamilyEphemeral},
+		{"a page file is a file, live or not", BorderInput{HasTextFocus: true, Tile: &gridwellv1.Tile{Kind: "url", Id: "n1/" + rpc.KeyTileID("/srv/p.png")}, InDirectory: true, URLLive: true}, theme.FamilyDirectory},
+		{"url frozen", BorderInput{HasTextFocus: true, Tile: &gridwellv1.Tile{Kind: "url"}}, theme.FamilyURL},
+		{"url live", BorderInput{HasTextFocus: true, Tile: &gridwellv1.Tile{Kind: "url"}, URLLive: true}, theme.FamilyURLLive},
+		{"shell", BorderInput{HasTextFocus: true, Tile: &gridwellv1.Tile{Kind: "shell"}}, theme.FamilyShell},
+		{"ephemeral beats kind and live", BorderInput{HasTextFocus: true, Tile: &gridwellv1.Tile{Kind: "url"}, URLLive: true, Ephemeral: true}, theme.FamilyEphemeral},
 		{"a grid entered through an ephemeral door is ephemeral", BorderInput{DescentDepth: 1, Ephemeral: true}, theme.FamilyEphemeral},
-		{"an unknown tile is the grid's", BorderInput{HasTextFocus: true, TileKind: "text", URLLive: true}, theme.FamilyGrid},
+		{"an unknown tile is the grid's", BorderInput{HasTextFocus: true, URLLive: true}, theme.FamilyGrid},
 		{"an unknown tile in a directory is the directory's", BorderInput{HasTextFocus: true, InDirectory: true}, theme.FamilyDirectory},
+		{"a link to a file on a home grid", BorderInput{HasTextFocus: true, Tile: &gridwellv1.Tile{Kind: "text", Id: "n1/12", LinkTargetId: "n1/" + rpc.KeyTileID("/srv/a.md")}}, theme.FamilyDirectory},
 	}
 	for _, c := range cases {
 		if got := FamilyOf(c.in); got != c.want {
