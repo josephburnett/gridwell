@@ -209,4 +209,14 @@ func TestRenameTileVersionedAndLatches(t *testing.T) {
 	if _, err := s.RenameTile(ctx, text.Id, text.Version, "nope"); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("text rename: got %v, want ErrInvalidArgument", err)
 	}
+
+	// A link shows its target's name and has none of its own to rename
+	// (Joe, 2026-12-18).
+	link, err := s.CreateLeafLink(ctx, root, 7, 7, 1, 1, rpc.KindURL, "aabbccddaabbccddaabbccddaabbccdd/9", "linked", false)
+	if err != nil {
+		t.Fatalf("create leaf link: %v", err)
+	}
+	if _, err := s.RenameTile(ctx, link.Id, link.Version, "nope"); !errors.Is(err, ErrInvalidArgument) {
+		t.Errorf("link rename: got %v, want ErrInvalidArgument", err)
+	}
 }

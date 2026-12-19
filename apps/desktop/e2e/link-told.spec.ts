@@ -111,8 +111,9 @@ test("a door linking a far node's grid previews a tile added there", async ({ gw
 });
 
 // The rest: a link shows its target's picture, name, mode, scroll, zoom,
-// read-only and freeze, and its pane writes the target's framing; only its
-// dashed border, placement and selection are its own (Joe, 2026-12-18: "I
+// read-only and freeze, its rename renames the target, and its pane writes
+// the target's framing; only its dashed border, placement and selection are
+// its own (Joe, 2026-12-18: "I
 // agree. fix 1-5. keep 6.").
 
 // PREVIEW is an 8 by 8 JPEG, a preview any client decodes.
@@ -165,6 +166,28 @@ for (const where of ['home', 'far']) {
       .poll(async () => (await drawnAs(window, l.id))?.frozen, { message: "the target's freeze", timeout: 5_000 })
       .toBe(true);
     expect((await getTile(gw.origin, l.id)).urlFrozen, 'the link row stays as it was').toBeFalsy();
+  });
+
+  test(`a rename of a link to a ${where} url renames its target`, async ({ gw, window }) => {
+    const url = await createTile(gw.origin, await targetGrid(gw, where), 'url', 0, 0);
+    await setURLPreview(gw.origin, url.id, PREVIEW);
+    await setFrozen(gw.origin, url.id, true);
+    const l = await createLinkHere(gw, url, 'made as');
+    await expect.poll(async () => (await drawnAs(window, l.id))?.frozen, { timeout: 10_000 }).toBe(true);
+    const f = await gw.focused();
+    await gw.descendCell(Math.round(f.cx), Math.round(f.cy));
+    await gw.waitIdle();
+    await gw.clickBarName('right');
+    const input = window.locator('#gw-rename-input');
+    await expect(input).toBeVisible();
+    await input.fill(`typed on ${where}`);
+    await input.press('Enter');
+    await expect
+      .poll(async () => (await getTile(gw.origin, url.id)).altText, { message: 'the target took the name', timeout: 10_000 })
+      .toBe(`typed on ${where}`);
+    expect((await getTile(gw.origin, l.id)).altText, 'the link row stays as it was').toBe('made as');
+    await gw.ascendViaCrumb();
+    await expect.poll(async () => (await drawnAs(window, l.id))?.name, { timeout: 5_000 }).toBe(`typed on ${where}`);
   });
 
   test(`a link to a ${where} text shows its mode, scroll and zoom, and its pane writes the target's`, async ({ gw, window }) => {

@@ -37,12 +37,14 @@ func (a *App) barTitle(p *pane.Pane) (bartitle.Verdict, *gridwellv1.Tile) {
 	in := bartitle.Input{Descent: p.ContentID() != "", AtAnchor: len(p.Path()) == 0}
 	var descended, entered, parent *gridwellv1.Tile
 	if t, ok := a.descendedTile(p); ok {
-		descended = t
-		in.Descended, in.DescendedName = true, t.AltText
-		in.DescendedText = !rpc.KindOf(t.Kind).TypedName
-		if row, s := a.askContentRow(t); s == contentrow.Ready {
-			in.DescendedReadOnly = row.ReadOnly
+		row, s := a.askContentRow(t)
+		if s != contentrow.Ready {
+			row = nil
 		}
+		descended = contentrow.Named(t, row)
+		in.Descended, in.DescendedName = true, descended.AltText
+		in.DescendedText = !rpc.KindOf(t.Kind).TypedName
+		in.DescendedReadOnly = row.GetReadOnly()
 		in.CertainlyEphemeral = a.certainlyEphemeral(p, t)
 	}
 	if !in.Descent {

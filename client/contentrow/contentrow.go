@@ -65,8 +65,17 @@ func Shown(t, target *gridwellv1.Tile) *gridwellv1.Tile {
 	n := proto.CloneOf(target)
 	n.Id, n.Version, n.GridId, n.X, n.Y, n.W, n.H = t.Id, t.Version, t.GridId, t.X, t.Y, t.W, t.H
 	n.Link, n.LinkTargetId = t.Link, t.LinkTargetId
-	if rpc.OnDisk(t.Id) {
-		n.AltText, n.Named = t.AltText, t.Named
-	}
+	name := Named(t, target)
+	n.AltText, n.Named = name.AltText, name.Named
 	return n
+}
+
+// Named is the row whose name t shows and a rename of t writes: a leaf
+// link's target, held, since a link has no name of its own, but a symlink's,
+// whose file name is its own; t itself otherwise.
+func Named(t, target *gridwellv1.Tile) *gridwellv1.Tile {
+	if t == nil || !rpc.LeafLink(t) || target == nil || rpc.OnDisk(t.Id) {
+		return t
+	}
+	return target
 }

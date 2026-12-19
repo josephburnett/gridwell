@@ -82,4 +82,7 @@ func TestShown(t *testing.T) {
 	if got := Shown(symlink, &gridwellv1.Tile{Id: symlink.LinkTargetId, Kind: rpc.KindText, AltText: "v2.txt"}); got.AltText != "latest" {
 		t.Errorf("a symlink shows %q, want its own file name", got.AltText)
 	}
+	if Named(link, target) != target || Named(link, nil) != link || Named(symlink, target) != symlink {
+		t.Error("a link's rename is not its target's, or a symlink's not its own")
+	}
 }

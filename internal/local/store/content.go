@@ -108,7 +108,8 @@ func (s *Store) ReadContent(ctx context.Context, tileID string) (data []byte, me
 // alt_user, so every automatic capture defers from then on. setAltTx owns the
 // latch arbitration; this verb adds the claim a user edit owes, checked in the
 // same transaction as the write. Text tiles are refused, their name being
-// derived from the first line of their content.
+// derived from the first line of their content, and so is a link, whose name
+// is its target's.
 func (s *Store) RenameTile(ctx context.Context, tileID string, version int64, alt string) (*gridwellv1.Tile, error) {
 	id, err := parseID(tileID)
 	if err != nil {
@@ -117,6 +118,9 @@ func (s *Store) RenameTile(ctx context.Context, tileID string, version int64, al
 	return s.claimContentVersion(ctx, "RenameTile", id, version, func(tx *sql.Tx, n *gridwellv1.Tile, events *[]*gridwellv1.Event) (*gridwellv1.Tile, error) {
 		if !rpc.KindOf(n.Kind).TypedName {
 			return nil, fmt.Errorf("%w: a text tile's name derives from its first line; rename the content instead", ErrInvalidArgument)
+		}
+		if rpc.LeafLink(n) {
+			return nil, fmt.Errorf("%w: a link's name is its target's; rename the target", ErrInvalidArgument)
 		}
 		if err := s.setAltTx(ctx, tx, id, alt, true, events); err != nil {
 			return nil, err
