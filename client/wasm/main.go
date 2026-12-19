@@ -1109,6 +1109,10 @@ func (a *App) startSSE() {
 				a.emit(traceevent.EventApplied(ev))
 				a.scheduleDraw(traceevent.WhyEvent)
 			}
+			for _, id := range a.c.TargetsTold(ev) {
+				a.fetch.tiles.Change(id)
+				a.fetchLinkTarget(id)
+			}
 			// events.Route and events.Owe are the tables; this runs their arms.
 			if g := events.Owe(ev); g != "" {
 				a.fetch.grids.Change(g)

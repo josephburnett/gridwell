@@ -111,10 +111,10 @@ test("a door linking a far node's grid previews a tile added there", async ({ gw
 });
 
 // The rest: a link shows its target's picture, name, mode, scroll, zoom,
-// read-only and freeze, its rename renames the target, and its pane writes
-// the target's framing; only its dashed border, placement and selection are
-// its own (Joe, 2026-12-18: "I
-// agree. fix 1-5. keep 6.").
+// read-only and freeze, its rename renames the target, its pane writes the
+// target's framing, and a link to a file that goes reads dead and comes back
+// with it; only its dashed border, placement and selection are its own (Joe,
+// 2026-12-18: "I agree. fix 1-5. keep 6.").
 
 // PREVIEW is an 8 by 8 JPEG, a preview any client decodes.
 const PREVIEW = Buffer.from('/9j/2wCEABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2MBERISGBUYLxoaL2NCOEJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY//AABEIAAgACAMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AKVFFFch9Cf/2Q==', 'base64');
@@ -122,6 +122,8 @@ const PREVIEW = Buffer.from('/9j/2wCEABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDk
 type Drawn = { name: string; mode: string; scrollY: number; zoom: number; readOnly: boolean; frozen: boolean; picture: boolean };
 const drawnAs = (window: Page, id: string): Promise<Drawn | null> =>
   window.evaluate((i: string) => (window as any).__gridwellTest.tilesDrawn()[i] ?? null, id);
+const deadOn = (window: Page, grid: string): Promise<string[]> =>
+  window.evaluate((g: string) => (window as any).__gridwellTest.deadLinks(g), grid);
 
 // A grid for a target: one of this node's home grids no screen shows, or
 // the far node's home.
@@ -216,7 +218,7 @@ for (const where of ['home', 'far']) {
     expect((await getTile(gw.origin, text.id)).textMode, 'the target keeps its mode').toBe('text');
   });
 
-  test(`a link to a ${where} file shows it read-only`, async ({ gw, window }) => {
+  test(`a link to a ${where} file shows it read-only, reads dead when it goes and lives when it comes back`, async ({ gw, window }) => {
     const { node, root } = await filesOf(gw, where);
     const dir = path.join(root, `gone-${where}`);
     fs.mkdirSync(dir, { recursive: true });
@@ -227,5 +229,17 @@ for (const where of ['home', 'far']) {
     await expect
       .poll(async () => (await drawnAs(window, l.id))?.readOnly, { message: "the file's read-only", timeout: 10_000 })
       .toBe(true);
+
+    fs.rmSync(file, { force: true });
+    await expect
+      .poll(() => deadOn(window, String(l.gridId)), { message: 'the link reads dead', timeout: 10_000 })
+      .toContain(l.id);
+    expect((await drawnAs(window, l.id))?.name, 'a dead link keeps the last name it had').toBe('kept.txt');
+
+    fs.writeFileSync(file, 'back\n');
+    await expect
+      .poll(() => deadOn(window, String(l.gridId)), { message: 'the link lives again', timeout: 10_000 })
+      .not.toContain(l.id);
+    await expect.poll(() => painted(window, l.id), { timeout: 10_000 }).toContain('back');
   });
 }

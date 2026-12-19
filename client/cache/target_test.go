@@ -1,6 +1,7 @@
 package cache
 
 import (
+	"slices"
 	"testing"
 
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
@@ -36,6 +37,27 @@ func TestATargetRowIsHeldAndKeptByEvents(t *testing.T) {
 	}
 	if c.Apply(changedEvent(&gridwellv1.Tile{Id: "far/8", GridId: "far/9", Kind: rpc.KindText, Version: 1})) || c.Row("far/8") != nil {
 		t.Error("an event for a row nothing holds stored it")
+	}
+}
+
+// A target's grid changing is how the files tell a name left; the rows held
+// on it are each read again, and one removed from its grid is too.
+func TestTargetsToldNamesTheRowsAGridChangeMayHaveTaken(t *testing.T) {
+	c := New()
+	c.PutTarget(&gridwellv1.Tile{Id: "n/~a", GridId: "n/~d", Kind: rpc.KindText})
+	c.PutTarget(&gridwellv1.Tile{Id: "n/~b", GridId: "n/~d", Kind: rpc.KindText})
+	c.PutTarget(&gridwellv1.Tile{Id: "n/5", GridId: "n/2", Kind: rpc.KindText})
+	grid := &gridwellv1.Event{Payload: &gridwellv1.Event_GridChanged{GridChanged: &gridwellv1.GridChanged{GridId: "n/~d"}}}
+	if got := c.TargetsTold(grid); !slices.Equal(got, []string{"n/~a", "n/~b"}) {
+		t.Errorf("TargetsTold(GridChanged) = %v", got)
+	}
+	removed := &gridwellv1.Event{Payload: &gridwellv1.Event_TileRemoved{TileRemoved: &gridwellv1.TileRemoved{GridId: "n/2", TileId: "n/5"}}}
+	if got := c.TargetsTold(removed); !slices.Equal(got, []string{"n/5"}) {
+		t.Errorf("TargetsTold(TileRemoved) = %v", got)
+	}
+	elsewhere := &gridwellv1.Event{Payload: &gridwellv1.Event_TileRemoved{TileRemoved: &gridwellv1.TileRemoved{GridId: "n/4", TileId: "n/5"}}}
+	if got := c.TargetsTold(elsewhere); len(got) != 0 {
+		t.Errorf("a removal from another grid named %v", got)
 	}
 }
 

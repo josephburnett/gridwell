@@ -1,6 +1,8 @@
 package cache
 
 import (
+	"slices"
+
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 )
 
@@ -28,4 +30,28 @@ func (c *Cache) Row(id string) *gridwellv1.Tile {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.rowLocked(id)
+}
+
+// TargetsTold is the target rows ev may have changed without naming them as
+// a changed row, sorted: each held on a grid it says changed, which is how the
+// files tell that a name left, and one it says left its grid. Each is read
+// again.
+func (c *Cache) TargetsTold(ev *gridwellv1.Event) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []string
+	switch p := ev.GetPayload().(type) {
+	case *gridwellv1.Event_GridChanged:
+		for id, n := range c.targets {
+			if n.GridId == p.GridChanged.GetGridId() {
+				out = append(out, id)
+			}
+		}
+	case *gridwellv1.Event_TileRemoved:
+		if n, ok := c.targets[p.TileRemoved.GetTileId()]; ok && n.GridId == p.TileRemoved.GetGridId() {
+			out = append(out, n.Id)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
