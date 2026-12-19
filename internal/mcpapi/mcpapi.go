@@ -8,10 +8,13 @@ package mcpapi
 import (
 	"cmp"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"time"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/proto"
@@ -20,6 +23,7 @@ import (
 	"github.com/josephburnett/gridwell/api/gwerr"
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/contentrow"
+	"github.com/josephburnett/gridwell/client/fileinfo"
 	"github.com/josephburnett/gridwell/client/menu"
 	"github.com/josephburnett/gridwell/client/urlnorm"
 	"github.com/josephburnett/gridwell/internal/local/store"
@@ -48,6 +52,10 @@ Templates. ` + templates + `
 Gridwell references. ` + references + `
 
 Screens. ` + screensDoc
+
+// readTilesDoc is read_tiles' description, which docs/mcp.md says word for
+// word.
+const readTilesDoc = `Read tiles by id, one answer per id in order: its whole row (placement, version, a door's framing, a text's scroll and mode, the content zoom, the freeze, whether it is a link, dead, read-only and why) and what its kind holds: a text's body (with body_version, the claim write_text takes), a url's address, the tmux a shell names, the grid a door holds, or a workspace tile's whole layout tree, in the shape a write of it takes. A link answers its target's content, or dead. info adds a file's information, preview each tile's preview picture as an image after the answer, labelled with its id, and bytes a range of a file's bytes, at most 65536 at a time. An id that cannot be read, or has none of what was asked, is that answer's refusal, not the call's.`
 
 // createDoc is create's description, which docs/mcp.md says word for word.
 const createDoc = `Creates text, url, door and workspace tiles, files and directories, as the + menu makes them, a list of items applied in order, a verdict per item: each a w×h tile in grid, 1×1 unless w and h say, at the cell named in at, or at the first free cell or at or below the cell named in near; the node refuses a tile over another or a size it does not allow, and at with near. A text is born with its body, its name the body's first line; a url needs its address, http or https, a bare host taken as https; a door holds a new grid of its own, its child_grid; a workspace tile has no panes until it is first entered. A url, door or workspace tile given a name has it typed; with none a url follows its page title. On a directory's grid each is a Gridwell tile over it, nothing on disk. A file or a directory, 1×1 with its name, is made on a directory's disk as the + menu's file and directory make it, the file empty: refused on a grid that is not a directory's, on a directory that cannot be written and where the name is taken. A shell is refused.`
@@ -90,8 +98,8 @@ func New(rt namespace.Namespace, node, version string, screens Screens) *mcp.Ser
 	s := mcp.NewServer(&mcp.Implementation{Name: "gridwell", Version: version},
 		&mcp.ServerOptions{Instructions: instructions})
 	mcp.AddTool(s, &mcp.Tool{Name: "sessions", Description: "Every screen showing this node, the most recently changed first: its id, label, when its view last changed, when it went away (a phone's browser in the background), the workspace tiles it is inside, outermost first, and each pane's place, the grid it shows, the content tile it is inside and whether it has focus. The screen showing the shell this agent runs in is marked yours. An empty list is no screen."}, d.sessions)
-	mcp.AddTool(s, &mcp.Tool{Name: "read_grid", Description: "Read a grid: its selection, the tiles the user has in hand, and its rows with id, kind, name, placement, version, and whether each is a link and dead. No id reads the node's home grid, and the id templates its templates grid, the + menu's templates."}, d.readGrid)
-	mcp.AddTool(s, &mcp.Tool{Name: "read_tiles", Description: "Read tiles by id, one answer per id in order: its row, and the body of a text tile (with body_version, the claim write_text takes), the address of a url, the tmux a shell names, the grid a door holds, or a workspace tile's layout: each pane's place, the grid the layout names, its content tile and whether it is focused. A link answers its target's content, or dead. An id that cannot be read is that answer's refusal, not the call's."}, d.readTiles)
+	mcp.AddTool(s, &mcp.Tool{Name: "read_grid", Description: "Read a grid: its selection, the tiles the user has in hand, and its rows, each the whole row read_tiles answers: id, kind, name, placement, version, whether it is a link and dead, its framing, scroll, content zoom and freeze. No id reads the node's home grid, and the id templates its templates grid, the + menu's templates."}, d.readGrid)
+	mcp.AddTool(s, &mcp.Tool{Name: "read_tiles", Description: readTilesDoc}, d.readTiles)
 	mcp.AddTool(s, &mcp.Tool{Name: "find", Description: "Find tiles by name, body or address, everywhere or within one namespace; each hit carries the doors it sits inside. Filters narrow it and combine: grid (with recurse, the grids inside its doors too), created, modified (any write: a move, a framing, content) and content_changed, each a {from, to} range of RFC 3339 times, either end left open,, selected (only tiles in their grid's selection) and kind (text, url, shell, door or workspace). With a filter the query may be empty: it then lists what passes, newest first, by the time filtered on, else when made; kind workspace with content_changed {} lists the workspaces by when their layout last changed."}, d.find)
 	mcp.AddTool(s, &mcp.Tool{Name: "write_text", Description: "Write text tiles, a list of items applied in order, a verdict per item. An item with id replaces that text tile's whole body (through a link, its target's), claiming the version you read or, with none, the one on disk now. An item with grid and no id creates a 1x1 text tile there, its name the body's first line, at the first free cell or at or below the cell named in near."}, d.writeText)
 	mcp.AddTool(s, &mcp.Tool{Name: "create", Description: createDoc}, d.create)
@@ -194,19 +202,111 @@ func (d *toolset) shown(ctx context.Context, t *pb.Tile) *pb.Tile {
 }
 
 type readTilesIn struct {
-	IDs []string `json:"ids" jsonschema:"the tiles to read"`
+	IDs     []string   `json:"ids" jsonschema:"the tiles to read"`
+	Info    bool       `json:"info,omitempty" jsonschema:"also each file's information: what the disk says of it, as the i button shows it"`
+	Preview bool       `json:"preview,omitempty" jsonschema:"also each tile's preview picture, as an image after the answer"`
+	Bytes   *ByteRange `json:"bytes,omitempty" jsonschema:"also a range of each file's bytes, at most 65536"`
 }
+
+// ByteRange is a range of a file's bytes: offset below 0 is the last -offset
+// bytes, and length 0 is as many as the bound allows.
+type ByteRange struct {
+	Offset int64 `json:"offset,omitempty" jsonschema:"the first byte; below 0, the last -offset bytes"`
+	Length int64 `json:"length,omitempty" jsonschema:"how many bytes, at most 65536; 0 is 65536"`
+}
+
+// maxBytes bounds a bytes read to one page of the hex view, so no answer
+// carries a file whole.
+const maxBytes = fileinfo.PageBytes
 
 func (d *toolset) readTiles(ctx context.Context, _ *mcp.CallToolRequest, in readTilesIn) (*mcp.CallToolResult, ReadTilesOut, error) {
 	if len(in.IDs) == 0 {
 		return nil, ReadTilesOut{}, errNoItems
 	}
+	if r := in.Bytes; r != nil && (r.Length < 0 || r.Length > maxBytes || r.Offset < -maxBytes) {
+		return nil, ReadTilesOut{}, fmt.Errorf("refused: bytes reads at most %d bytes at a time, and length is not below 0", maxBytes)
+	}
 	out := ReadTilesOut{Tiles: make([]TileRead, 0, len(in.IDs))}
+	var images []mcp.Content
 	for _, id := range in.IDs {
 		r, err := d.readTile(ctx, id)
+		if err == nil {
+			err = d.readExtras(ctx, id, in, &r, &images)
+		}
 		out.Tiles = append(out.Tiles, TileRead{Verdict: verdictOf(err), TileOut: r})
 	}
-	return nil, out, nil
+	if len(images) == 0 {
+		return nil, out, nil
+	}
+	answer, err := json.Marshal(out)
+	if err != nil {
+		return nil, ReadTilesOut{}, err
+	}
+	return &mcp.CallToolResult{Content: append([]mcp.Content{&mcp.TextContent{Text: string(answer)}}, images...)}, out, nil
+}
+
+// readExtras reads what in asks of id beside its row and content: the file
+// information (ReadContent info), the preview (GetTilePreview), each image
+// labelled by the id it shows, and a range of the bytes (ServeContent). A
+// link answers its target's, as its content.
+func (d *toolset) readExtras(ctx context.Context, id string, in readTilesIn, out *TileOut, images *[]mcp.Content) error {
+	if in.Info {
+		err := d.rt.ReadContent(ctx, &pb.ReadContentRequest{TileId: id, Info: true}, func(c *pb.ContentChunk) error {
+			out.Info = cmp.Or(out.Info, c.GetFileInfo())
+			return nil
+		})
+		if err != nil {
+			return refusal(err)
+		}
+		if out.Info == nil {
+			return errors.New("refused: only a file has file information")
+		}
+	}
+	if in.Preview {
+		p, err := d.rt.GetTilePreview(ctx, &pb.GetTilePreviewRequest{TileId: id})
+		if err != nil {
+			return refusal(err)
+		}
+		if out.PreviewBytes = len(p.GetJpeg()); out.PreviewBytes > 0 {
+			*images = append(*images, &mcp.TextContent{Text: "preview of " + id}, &mcp.ImageContent{Data: p.GetJpeg(), MIMEType: "image/jpeg"})
+		}
+	}
+	if r := in.Bytes; r != nil {
+		b, sized, data := &Bytes{Offset: r.Offset}, false, []byte(nil)
+		err := d.rt.ServeContent(ctx, &pb.ServeContentRequest{TileId: id, Offset: r.Offset, Length: cmp.Or(r.Length, maxBytes)}, func(c *pb.ServeContentChunk) error {
+			if c.MediaType != "" {
+				b.MediaType = c.MediaType
+			}
+			if c.Size != nil {
+				b.Size, sized = c.GetSize(), true
+			}
+			data = append(data, c.GetData()...)
+			return nil
+		})
+		if err != nil {
+			return refusal(err)
+		}
+		if !sized { // the source answered the whole page
+			b.Size = int64(len(data))
+			from := r.Offset
+			if from < 0 {
+				from = max(b.Size+from, 0)
+			}
+			from = min(from, b.Size)
+			data = data[from:min(from+cmp.Or(r.Length, maxBytes), b.Size)]
+		}
+		if b.Offset < 0 {
+			b.Offset = max(b.Size-int64(len(data)), 0)
+		}
+		b.Length = int64(len(data))
+		if utf8.Valid(data) {
+			b.Text = string(data)
+		} else {
+			b.Base64 = base64.StdEncoding.EncodeToString(data)
+		}
+		out.Bytes = b
+	}
+	return nil
 }
 
 // readTile is one read_tiles answer.

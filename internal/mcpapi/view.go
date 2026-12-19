@@ -28,6 +28,26 @@ type Tile struct {
 	Dead      bool   `json:"dead,omitempty" jsonschema:"the link's path ends in nothing: greyed, inert, still deletable"`
 	ChildGrid string `json:"child_grid,omitempty" jsonschema:"the grid a door holds"`
 	ReadOnly  string `json:"read_only,omitempty" jsonschema:"why this tile's body takes no edits"`
+	Named     bool   `json:"named,omitempty" jsonschema:"its name was typed by a rename, so no page title or file name replaces it"`
+	Framing   *View  `json:"framing,omitempty" jsonschema:"a door's framing of the grid it opens, where a descent lands; absent until it is framed"`
+	Text      *Text  `json:"text,omitempty" jsonschema:"a text tile's scroll and mode, where it was left"`
+	// ContentZoom is the scale of what a text, url or shell tile shows, 0
+	// for unset, which is 1.
+	ContentZoom  float64 `json:"content_zoom,omitempty" jsonschema:"the scale of the text, terminal or page inside the tile; absent is 1"`
+	Frozen       bool    `json:"frozen,omitempty" jsonschema:"a url or shell kept at its captured preview until the reconnect; the claim set's frozen takes"`
+	Preview      bool    `json:"preview,omitempty" jsonschema:"the tile has a preview picture, which read_tiles with preview answers"`
+	Presentation string  `json:"presentation,omitempty" jsonschema:"how a file's text presents: plain, code, both (rendered, with the raw source) or info (no body, the file information)"`
+	Page         bool    `json:"page,omitempty" jsonschema:"a url whose page is a file the node serves, with no address of its own"`
+	Stamp        string  `json:"stamp,omitempty" jsonschema:"a file's name for its bytes, its claim in place of a version"`
+	Gone         bool    `json:"gone,omitempty" jsonschema:"a door onto a directory no longer on disk, holding only the Gridwell tiles over it"`
+}
+
+// Text is a text tile's scroll offset in document pixels and its mode:
+// rendered, text (the raw source), info or hex.
+type Text struct {
+	X    int64  `json:"x"`
+	Y    int64  `json:"y"`
+	Mode string `json:"mode,omitempty"`
 }
 
 // GridOut answers read_grid.
@@ -53,7 +73,23 @@ type TileOut struct {
 	BodyStamp   string  `json:"body_stamp,omitempty" jsonschema:"the files' name for the body's bytes, its claim in place of a version"`
 	URL         string  `json:"url,omitempty"`
 	ShellTmux   string  `json:"shell_tmux,omitempty"`
-	Layout      *Layout `json:"layout,omitempty" jsonschema:"a workspace tile's panes"`
+	Layout      *Layout `json:"layout,omitempty" jsonschema:"a workspace tile's whole pane tree, in the shape write takes"`
+	// Info is a file's information, asked with info.
+	Info *pb.FileInfo `json:"info,omitempty" jsonschema:"what the disk says of a file: its inode's facts and its type sniffed from its first bytes"`
+	// PreviewBytes is the size of the preview picture, asked with preview,
+	// which follows the answer as an image.
+	PreviewBytes int    `json:"preview_bytes,omitempty" jsonschema:"the size of the preview picture, which follows the answer as an image labelled with the id"`
+	Bytes        *Bytes `json:"bytes,omitempty" jsonschema:"the range of the file's bytes asked with bytes"`
+}
+
+// Bytes is a range of a file's bytes as its source serves them.
+type Bytes struct {
+	Offset    int64  `json:"offset" jsonschema:"the first byte answered"`
+	Length    int64  `json:"length" jsonschema:"how many bytes are answered"`
+	Size      int64  `json:"size" jsonschema:"the file's whole size"`
+	MediaType string `json:"media_type,omitempty"`
+	Base64    string `json:"base64,omitempty" jsonschema:"the bytes in standard base64, when they are not UTF-8"`
+	Text      string `json:"text,omitempty" jsonschema:"the bytes as text, when they are UTF-8"`
 }
 
 // FindOut answers find. Skipped names every namespace that did not answer,
@@ -124,6 +160,14 @@ func tileOf(t *pb.Tile, roster []*pb.SourceInfo, node string) Tile {
 		Link: deadlink.TargetID(t), ReadOnly: t.GetReadOnly()}
 	if rpc.IsDoorKind(t.GetKind()) && !t.GetLink() {
 		out.ChildGrid = t.GetChildGridId()
+	}
+	out.Named, out.ContentZoom, out.Frozen, out.Preview = t.GetNamed(), t.GetContentZoom(), t.GetUrlFrozen(), t.GetPreviewBlobId() != 0
+	out.Presentation, out.Page, out.Stamp, out.Gone = t.GetTextPresentation(), t.GetServesPage(), t.GetContentStamp(), t.GetGone()
+	if f, ok := rpc.ViewOf(t.GetViewCx(), t.GetViewCy(), t.GetViewZoom()).Framing(); ok && rpc.IsDoorKind(t.GetKind()) {
+		out.Framing = &View{X: f.Cx(), Y: f.Cy(), Zoom: f.Zoom()}
+	}
+	if rpc.TextDocument(t) {
+		out.Text = &Text{X: t.GetTextX(), Y: t.GetTextY(), Mode: t.GetTextMode()}
 	}
 	out.Dead = roster != nil && deadlink.DeadTile(t, roster, node, nil)
 	return out

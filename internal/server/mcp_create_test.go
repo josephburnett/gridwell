@@ -47,7 +47,7 @@ func TestMCPCreateMakesTextUrlDoorAndWorkspaceTiles(t *testing.T) {
 	if work.Kind != rpc.KindWorkspace || work.Name != "work" {
 		t.Fatalf("the workspace = %+v, want one named work", work)
 	}
-	if r := readOne(t, s, work.ID); r.Layout == nil || len(r.Layout.Panes) != 0 {
+	if r := readOne(t, s, work.ID); r.Layout == nil || r.Layout.Root != nil {
 		t.Fatalf("the workspace = %+v, want it never arranged", r.Layout)
 	}
 

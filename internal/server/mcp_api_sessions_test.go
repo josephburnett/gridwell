@@ -330,10 +330,10 @@ func TestMCPSelectAddsAndRemovesWithoutAClaim(t *testing.T) {
 	}
 }
 
-// read_tiles on a workspace tile answers its layout as the panes it holds: each
-// one's place, the grid the blob names, its content tile and whether it is
-// the focused one, with the version the layout was read at; a link to the
-// workspace tile answers the same.
+// read_tiles on a workspace tile answers its whole layout tree: the split,
+// each pane's place as a reference path and frame by frame, each frame's view
+// and the focused pane, with the version the layout was read at; a link to
+// the workspace tile answers the same.
 func TestMCPReadTilesOnAWorkspaceAnswersItsLayout(t *testing.T) {
 	f := newShellAPIFixture(t, Config{})
 	s := agentAt(t, f.hs, nil)
@@ -347,7 +347,7 @@ func TestMCPReadTilesOnAWorkspaceAnswersItsLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr := pane.TreeAtPlace("", f.root, nil, rpc.ViewOf(0, 0, 1))
+	tr := pane.TreeAtPlace("", f.root, nil, rpc.ViewOf(2, 3, 1.5))
 	first := tr.FocusedPane()
 	second, err := tr.Split(pane.Vertical)
 	if err != nil {
@@ -369,16 +369,21 @@ func TestMCPReadTilesOnAWorkspaceAnswersItsLayout(t *testing.T) {
 
 	for _, r := range readTiles(t, s, pt.Id, link.ID) {
 		l := r.Layout
-		if r.Verdict != "ok" || l == nil || l.Version != pt.Version+1 || len(l.Panes) != 2 {
-			t.Fatalf("read_tiles = %+v (layout %+v), want two panes at version %d", r, l, pt.Version+1)
+		if r.Verdict != "ok" || l == nil || l.Version != pt.Version+1 || l.Focus != second.ID {
+			t.Fatalf("read_tiles = %+v (layout %+v), want the tree at version %d focused on %s", r, l, pt.Version+1, second.ID)
 		}
-		p1, p2 := l.Panes[0], l.Panes[1]
-		if p1.ID != first.ID || p1.Anchor != f.root || len(p1.Path) != 0 || p1.Grid != f.root || p1.Content != "" || p1.Focused {
-			t.Errorf("pane 1 = %+v, want unfocused on %s", p1, f.root)
+		root, err := rootOf(l)
+		if err != nil || root.Split == nil || root.Split.Dir != "v" || root.Split.A.Pane == nil || root.Split.B.Pane == nil {
+			t.Fatalf("root = %+v, %v; want a vertical split of two panes", root, err)
 		}
-		if p2.ID != second.ID || p2.Anchor != f.root || !slices.Equal(p2.Path, []string{door.Id}) || p2.Grid != "" ||
-			p2.Content != note.ID || !p2.Focused {
-			t.Errorf("pane 2 = %+v, want focused inside %s through %s, its grid not named", p2, note.ID, door.Id)
+		p1, p2 := root.Split.A.Pane, root.Split.B.Pane
+		if p1.ID != first.ID || p1.Place != "/"+f.root || len(p1.Frames) != 1 || p1.Frames[0].Grid != f.root {
+			t.Errorf("pane 1 = %+v, want on %s", p1, f.root)
+		}
+		want := "/" + f.root + "/" + rpc.LocalOf(door.Id) + "/" + rpc.LocalOf(note.ID)
+		if p2.ID != second.ID || p2.Place != want || len(p2.Frames) != 3 || p2.Frames[1].Door != door.Id ||
+			p2.Frames[2].Door != note.ID || !p2.Frames[2].Content {
+			t.Errorf("pane 2 = %+v, want inside %s through %s at %s", p2, note.ID, door.Id, want)
 		}
 	}
 }

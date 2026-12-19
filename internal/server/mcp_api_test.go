@@ -717,7 +717,7 @@ func TestMCPReadsTheTemplatesGrid(t *testing.T) {
 }
 
 // A workspace tile the + menu made has no layout until it is first entered,
-// and read_tiles answers it with no panes rather than refusing it.
+// and read_tiles answers it with no tree rather than refusing it.
 func TestMCPReadsANeverArrangedWorkspaceAsNoPanes(t *testing.T) {
 	n := newMCPNode(t)
 	s, err := n.agent(t, bearer(testPassword))
@@ -729,7 +729,7 @@ func TestMCPReadsANeverArrangedWorkspaceAsNoPanes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := readOne(t, s, ws.GetTile().GetId()); r.Layout == nil || len(r.Layout.Panes) != 0 {
+	if r := readOne(t, s, ws.GetTile().GetId()); r.Layout == nil || r.Layout.Root != nil {
 		t.Fatalf("read_tiles = %+v, want a layout with no panes", r.Layout)
 	}
 }

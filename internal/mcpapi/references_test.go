@@ -7,7 +7,7 @@ import (
 )
 
 // The instructions' sections are the ones docs/mcp.md gives under the same
-// headings, and create's description its row, word for word but for the
+// headings, and create's and read_tiles' descriptions their rows, word for word but for the
 // page's code marks.
 func TestDocsSayTheInstructionsSections(t *testing.T) {
 	doc, err := os.ReadFile("../../docs/mcp.md")
@@ -29,15 +29,9 @@ func TestDocsSayTheInstructionsSections(t *testing.T) {
 			t.Errorf("the instructions do not carry the %s section", heading)
 		}
 	}
-	for _, d := range []string{takeDoc, releaseDoc} {
-		if !strings.Contains(words(string(doc)), words(d)) {
-			t.Errorf("docs/mcp.md does not say a session tool's description:\n%s", d)
+	for tool, desc := range map[string]string{"create": createDoc, "read_tiles": readTilesDoc, "look": lookDoc, "take": takeDoc, "release": releaseDoc} {
+		if !strings.Contains(words(string(doc)), words(desc)) {
+			t.Errorf("docs/mcp.md's %s row does not say %s's description:\n%s", tool, tool, desc)
 		}
-	}
-	if !strings.Contains(words(string(doc)), words(lookDoc)) {
-		t.Errorf("docs/mcp.md's look row does not say look's description:\n%s", lookDoc)
-	}
-	if !strings.Contains(words(string(doc)), words(createDoc)) {
-		t.Errorf("docs/mcp.md's create row does not say create's description:\n%s", createDoc)
 	}
 }
