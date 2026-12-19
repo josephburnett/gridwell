@@ -753,11 +753,13 @@ func drawGridLinesIn(c js.Value, color string, clipX, clipY, clipW, clipH, cellS
 // fam is the tile's pane.TileFamily, asked once where the tile is met.
 func (a *App) drawNodeWithPreview(n *gridwellv1.Tile, x, y, w, h, parentCellSize float64, selected bool, fam theme.Family, dashed bool, paintPaneID string) {
 	n = a.shownRow(n)
-	a.see(func(e *e2e) {
-		_, picture := a.views.urlPreview.Get(rpc.ContentID(n), n.PreviewBlobId)
-		e.drawnAs[n.Id] = map[string]any{"name": n.AltText, "mode": n.TextMode, "scrollY": float64(n.TextY),
-			"zoom": n.ContentZoom, "readOnly": a.tileReadOnly(n), "frozen": n.UrlFrozen, "picture": picture}
-	})
+	if rpc.LeafLink(n) {
+		a.see(func(e *e2e) {
+			_, picture := a.views.urlPreview.Get(rpc.ContentID(n), n.PreviewBlobId)
+			e.drawnAs[n.Id] = map[string]any{"name": n.AltText, "mode": n.TextMode, "scrollY": float64(n.TextY),
+				"zoom": n.ContentZoom, "readOnly": a.tileReadOnly(n), "frozen": n.UrlFrozen, "picture": picture}
+		})
+	}
 	k := rpc.KindOf(n.Kind)
 	switch {
 	case k.Content == rpc.ContentBody:

@@ -55,7 +55,7 @@ type e2e struct {
 	// localEchoDraws is how many times a local echo overlay was drawn with a
 	// guess in it.
 	localEchoDraws int
-	// drawnAs is what each tile on a grid, in the bar, in the strip or under
+	// drawnAs is what each link on a grid, in the bar, in the strip or under
 	// a drag was last drawn as, by tile id: the facts of the row it is drawn
 	// from (shownRow), and whether its picture is held to draw.
 	drawnAs map[string]map[string]any
