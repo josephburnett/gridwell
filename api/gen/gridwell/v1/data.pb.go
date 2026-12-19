@@ -3719,11 +3719,16 @@ func (x *SetTileRequest) GetClaimFrozen() bool {
 // placement. A tile whose content or place moved meanwhile is refused with the
 // version conflict and stands. The APIs refuse a request with no claim; only
 // the node's own writers (a reap) reach a namespace without one.
+// destroy says which of the two stages the writer means: false moves a tile
+// to the trash and refuses one already there, true destroys a tile in the
+// trash and refuses one outside it, and absent, the trashcan's, is the stage
+// where the tile is. The MCP API always says (mcpapi.explicit).
 type DeleteTileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TileId        string                 `protobuf:"bytes,2,opt,name=tile_id,json=tileId,proto3" json:"tile_id,omitempty"`
 	ClaimVersion  int64                  `protobuf:"varint,4,opt,name=claim_version,json=claimVersion,proto3" json:"claim_version,omitempty"`
 	Claim         *Placement             `protobuf:"bytes,5,opt,name=claim,proto3" json:"claim,omitempty"`
+	Destroy       *bool                  `protobuf:"varint,6,opt,name=destroy,proto3,oneof" json:"destroy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3777,6 +3782,13 @@ func (x *DeleteTileRequest) GetClaim() *Placement {
 		return x.Claim
 	}
 	return nil
+}
+
+func (x *DeleteTileRequest) GetDestroy() bool {
+	if x != nil && x.Destroy != nil {
+		return *x.Destroy
+	}
+	return false
 }
 
 // DeleteTileResponse answers a delete that landed. tmux_left is why a shell's
@@ -5288,11 +5300,14 @@ const file_gridwell_v1_data_proto_rawDesc = "" +
 	"\r_content_zoomB\r\n" +
 	"\v_url_frozenB\x0f\n" +
 	"\r_claim_frozenJ\x04\b\x01\x10\x02J\x04\b\t\x10\n" +
-	"\"\x8b\x01\n" +
+	"\"\xb6\x01\n" +
 	"\x11DeleteTileRequest\x12\x17\n" +
 	"\atile_id\x18\x02 \x01(\tR\x06tileId\x12#\n" +
 	"\rclaim_version\x18\x04 \x01(\x03R\fclaimVersion\x12,\n" +
-	"\x05claim\x18\x05 \x01(\v2\x16.gridwell.v1.PlacementR\x05claimJ\x04\b\x01\x10\x02J\x04\b\x03\x10\x04\"1\n" +
+	"\x05claim\x18\x05 \x01(\v2\x16.gridwell.v1.PlacementR\x05claim\x12\x1d\n" +
+	"\adestroy\x18\x06 \x01(\bH\x00R\adestroy\x88\x01\x01B\n" +
+	"\n" +
+	"\b_destroyJ\x04\b\x01\x10\x02J\x04\b\x03\x10\x04\"1\n" +
 	"\x12DeleteTileResponse\x12\x1b\n" +
 	"\ttmux_left\x18\x01 \x01(\tR\btmuxLeft\"\x88\x01\n" +
 	"\x11SetFramingRequest\x12\x17\n" +
@@ -5573,6 +5588,7 @@ func file_gridwell_v1_data_proto_init() {
 	file_gridwell_v1_data_proto_msgTypes[17].OneofWrappers = []any{}
 	file_gridwell_v1_data_proto_msgTypes[20].OneofWrappers = []any{}
 	file_gridwell_v1_data_proto_msgTypes[44].OneofWrappers = []any{}
+	file_gridwell_v1_data_proto_msgTypes[45].OneofWrappers = []any{}
 	file_gridwell_v1_data_proto_msgTypes[62].OneofWrappers = []any{}
 	file_gridwell_v1_data_proto_msgTypes[63].OneofWrappers = []any{
 		(*Event_GridChanged)(nil),

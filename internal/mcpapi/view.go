@@ -97,7 +97,7 @@ type ReadTilesOut struct {
 type Verdict struct {
 	Verdict  string `json:"verdict" jsonschema:"ok, or the refusal: its kind (conflict:, disabled:, dead link:, ...) then the reason"`
 	Tile     *Tile  `json:"tile,omitempty" jsonschema:"the row as the write left it"`
-	Deleted  string `json:"deleted,omitempty" jsonschema:"the tile a delete moved to the trash"`
+	Deleted  string `json:"deleted,omitempty" jsonschema:"the tile a delete moved to the trash, or with destroy destroyed"`
 	TmuxLeft string `json:"tmux_left,omitempty" jsonschema:"why a shell's tmux the delete should have ended is still running"`
 }
 

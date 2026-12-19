@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"google.golang.org/protobuf/proto"
 
 	pb "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/gwerr"
@@ -33,8 +34,8 @@ back exactly as a tool answered it. Every write takes a list of items and
 answers a verdict per item, in order: "ok", or the refusal. Each item claims
 what you read: pass the version read_tiles or read_grid gave you and a write
 made since is refused as a conflict, or omit it to claim the row as it stands
-now; select claims nothing. Nothing here destroys a tile: delete moves it to
-the trash. Shells are not reachable here. When the user says "here", they
+now; select claims nothing. delete moves a tile to the trash, and only a
+delete that says destroy, of a tile already there, destroys it. Shells are not reachable here. When the user says "here", they
 mean the grid of the focused pane, or the workspace tile they are in, on their
 screen: sessions lists the screens showing this node, and marks yours, the
 one showing the shell you run in. "These" is that grid's selection, from
@@ -82,7 +83,7 @@ place, or with no password the login page.`
 // the web API does. node is the node's own id, the frame dead links are
 // judged in, and screens is what the node knows of the clients showing it.
 func New(rt namespace.Namespace, node, version string, screens Screens) *mcp.Server {
-	d := &toolset{rt: rt, node: node, screens: screens}
+	d := &toolset{rt: explicit{rt}, node: node, screens: screens}
 	s := mcp.NewServer(&mcp.Implementation{Name: "gridwell", Version: version},
 		&mcp.ServerOptions{Instructions: instructions})
 	mcp.AddTool(s, &mcp.Tool{Name: "sessions", Description: "Every screen showing this node, the most recently changed first: its id, label, when its view last changed, when it went away (a phone's browser in the background), the workspace tiles it is inside, outermost first, and each pane's place, the grid it shows, the content tile it is inside and whether it has focus. The screen showing the shell this agent runs in is marked yours. An empty list is no screen."}, d.sessions)
@@ -94,9 +95,21 @@ func New(rt namespace.Namespace, node, version string, screens Screens) *mcp.Ser
 	mcp.AddTool(s, &mcp.Tool{Name: "rename", Description: "Rename url, shell, door or workspace tiles, a list of items applied in order, a verdict per item. A text tile's name is its first line, so write_text renames it. Renaming a link renames its target, claiming the target's version."}, d.rename)
 	mcp.AddTool(s, &mcp.Tool{Name: "move", Description: "Move or resize tiles, within a grid or to another grid of the same node (a Gridwell tile between home and a directory, a file to another directory), a list of items applied in order, a verdict per item; each claims the placement its tile has now."}, d.move)
 	mcp.AddTool(s, &mcp.Tool{Name: "copy", Description: "Copy tiles into a grid (the tile's own when none is named), at the cell named or beside the tile, a list of items applied in order, a verdict per item. link false is a deep copy, but a directory's door, or a file copied onto a Gridwell grid, lands as a link, and a file into a directory of its node copies on disk; link true is a link: a dashed tile showing the same content, in this namespace or across one."}, d.copy)
-	mcp.AddTool(s, &mcp.Tool{Name: "delete", Description: "Delete tiles, a list of items applied in order, a verdict per item: each moves to the trash, claiming the version and placement it has now (or the version you read). Deleting a link unlinks."}, d.delete)
+	mcp.AddTool(s, &mcp.Tool{Name: "delete", Description: "Delete tiles, a list of items applied in order, a verdict per item: each moves to the trash, claiming the version and placement it has now (or the version you read). Deleting a link unlinks. A tile already in the trash is refused unless the item says destroy, which destroys it for good, a door with its grid and everything on it; destroy outside the trash is refused. A file or a directory goes to the OS trash, and destroy is refused for it."}, d.delete)
 	mcp.AddTool(s, &mcp.Tool{Name: "select", Description: "Clear, add tiles to and take tiles out of a grid's selection, the tiles the user has in hand; clear with recurse also clears every grid inside its doors, and clear with all (no grid) clears every selection the node and its far nodes hold. It claims nothing: the user's own selects meanwhile stand, and the last select of a tile wins. Every pane showing the grid shows it, inside a workspace tile too."}, d.selectTiles)
 	return s
+}
+
+// explicit is the router as every tool calls it: a delete through it says
+// whether it destroys, so no tool destroys a tile by deleting it twice.
+type explicit struct{ namespace.Namespace }
+
+func (e explicit) DeleteTile(ctx context.Context, req *pb.DeleteTileRequest) (*pb.DeleteTileResponse, error) {
+	if req.Destroy == nil {
+		req = proto.CloneOf(req)
+		req.Destroy = proto.Bool(false)
+	}
+	return e.Namespace.DeleteTile(ctx, req)
 }
 
 type toolset struct {
@@ -522,6 +535,7 @@ func (d *toolset) copy(ctx context.Context, _ *mcp.CallToolRequest, in copyIn) (
 type deleteItem struct {
 	ID      string `json:"id" jsonschema:"the tile"`
 	Version *int64 `json:"version,omitempty" jsonschema:"the version you read; omitted claims the version on disk now"`
+	Destroy bool   `json:"destroy,omitempty" jsonschema:"destroy a tile in the trash for good, with its grid and everything on it; refused for a tile outside the trash"`
 }
 
 type deleteIn struct {
@@ -535,6 +549,7 @@ func (d *toolset) delete(ctx context.Context, _ *mcp.CallToolRequest, in deleteI
 			return Verdict{}, err
 		}
 		req := rpc.DeleteOf(row)
+		req.Destroy = proto.Bool(it.Destroy)
 		if it.Version != nil {
 			req.ClaimVersion = *it.Version
 		}

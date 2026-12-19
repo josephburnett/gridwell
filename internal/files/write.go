@@ -491,7 +491,8 @@ func (s *Source) Probe(_ context.Context, req *pb.ProbeRequest) (*pb.ProbeRespon
 }
 
 // DeleteTile moves the file to the trash, a link itself and never what it
-// points at, and retires its row once the path is gone. A path already gone
+// points at, and retires its row once the path is gone; one that says it
+// destroys is refused, since nothing here empties the OS trash. A path already gone
 // is deleted. Every Gridwell tile over a directory deleted, or gone already,
 // goes to home's trash (store.FileRows.TrashOver): two trashes, and
 // restoring one does not restore the other.
@@ -502,6 +503,9 @@ func (s *Source) DeleteTile(_ context.Context, req *pb.DeleteTileRequest) (*pb.D
 	}
 	if s.isRoot(path) {
 		return nil, status.Errorf(codes.InvalidArgument, "files: %s is a root, which is config and is not deleted", path)
+	}
+	if req.GetDestroy() {
+		return nil, status.Errorf(codes.InvalidArgument, "files: %s is not in Gridwell's trash, so it is not destroyed: delete moves it to the OS trash, where it is emptied", path)
 	}
 	dir := filepath.Dir(path)
 	if req.GetClaim() != nil {

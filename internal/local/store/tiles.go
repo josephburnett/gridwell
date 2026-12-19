@@ -322,11 +322,24 @@ func (s *Store) SetTextScroll(ctx context.Context, tileIDStr string, textX, text
 	})
 }
 
+// destroyRefusal is why a delete naming its stage is refused where the tile
+// is: in the trash a delete that does not destroy, outside it one that does.
+func destroyRefusal(req *gridwellv1.DeleteTileRequest, inTrash bool) error {
+	switch {
+	case req.Destroy == nil || req.GetDestroy() == inTrash:
+		return nil
+	case inTrash:
+		return fmt.Errorf("%w: the tile is already in the trash; a delete with destroy destroys it for good", ErrInvalidArgument)
+	}
+	return fmt.Errorf("%w: only a tile in the trash is destroyed; delete moves it there first", ErrInvalidArgument)
+}
+
 // DeleteTile is the user's discard gesture, in two stages. A tile outside the
 // trash tree, an ended visit's included, moves into the trashcan's
 // current-month subgrid, same id and same row, so links keep resolving; a
 // second delete, on a tile already in the trash tree, destroys it and releases
-// its blobs and its interior child grid. A visit a workspace tile's layout
+// its blobs and its interior child grid. A request that names its stage
+// (destroy) is refused at the other one. A visit a workspace tile's layout
 // holds stays for it and the delete answers done: a visit lives while a pane
 // or a layout holds it, and the pane that ends it cannot see every layout.
 // What a destroy releases is tileRefs's to say.
@@ -352,6 +365,9 @@ func (s *Store) DeleteTile(ctx context.Context, req *gridwellv1.DeleteTileReques
 		}
 		destroy, err := s.inTrash(ctx, tx, srcGrid)
 		if err != nil {
+			return err
+		}
+		if err := destroyRefusal(req, destroy); err != nil {
 			return err
 		}
 		if !destroy {

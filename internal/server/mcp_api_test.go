@@ -32,6 +32,7 @@ import (
 // and the files over one directory, dir, whose grid is dirGrid.
 type mcpNode struct {
 	srv        *Server
+	home       *store.Store
 	url, root  string
 	dir        string
 	dirGrid    string
@@ -44,6 +45,12 @@ type mcpNode struct {
 
 func newMCPNode(t *testing.T) *mcpNode {
 	t.Helper()
+	return newMCPNodeTrashing(t, func(*os.File, string) error { return nil })
+}
+
+// newMCPNodeTrashing is newMCPNode with the files' OS trash trash.
+func newMCPNodeTrashing(t *testing.T, trash func(*os.File, string) error) *mcpNode {
+	t.Helper()
 	home, err := store.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -53,12 +60,12 @@ func newMCPNode(t *testing.T) *mcpNode {
 	node, root := registerPrimaryLocaldb(t, reg, home)
 	feedRoot := connectFar(t, reg, home, node, "feed")
 	dir := t.TempDir()
-	if reg.Files, err = files.New(home.Files(), []files.Root{{Path: dir}}, func(*os.File, string) error { return nil }); err != nil {
+	if reg.Files, err = files.New(home.Files(), []files.Root{{Path: dir}}, trash); err != nil {
 		t.Fatal(err)
 	}
 	srv := mustNew(t, reg, Config{ID: node})
 	hs := webAPITest(t, srv.WebHandler())
-	return &mcpNode{srv: srv, url: hs.URL + mcpapi.Path, root: root, dir: dir, dirGrid: rpc.QualifyID(node, rpc.KeyTileID(dir)),
+	return &mcpNode{srv: srv, home: home, url: hs.URL + mcpapi.Path, root: root, dir: dir, dirGrid: rpc.QualifyID(node, rpc.KeyTileID(dir)),
 		feedRoot: feedRoot, feedNS: node + "/feed", reg: reg, connectURL: hs.URL, web: hs.Client()}
 }
 

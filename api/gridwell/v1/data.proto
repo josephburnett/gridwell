@@ -860,12 +860,17 @@ message SetTileRequest {
 // placement. A tile whose content or place moved meanwhile is refused with the
 // version conflict and stands. The APIs refuse a request with no claim; only
 // the node's own writers (a reap) reach a namespace without one.
+// destroy says which of the two stages the writer means: false moves a tile
+// to the trash and refuses one already there, true destroys a tile in the
+// trash and refuses one outside it, and absent, the trashcan's, is the stage
+// where the tile is. The MCP API always says (mcpapi.explicit).
 message DeleteTileRequest {
   reserved 1; // path
   string tile_id = 2;
   reserved 3; // version
   int64 claim_version = 4;
   Placement claim = 5;
+  optional bool destroy = 6;
 }
 // DeleteTileResponse answers a delete that landed. tmux_left is why a shell's
 // tmux the destroy should have ended is still running, the row's own or an

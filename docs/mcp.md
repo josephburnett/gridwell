@@ -72,7 +72,7 @@ empty list.
 | `rename` | `items`: `id`, `name`, `version` | Renames a url, shell, door or workspace tile, home's or a file's. A file keeps the typed name on the node's row, over its file name; the file on disk is not renamed. A link has no name of its own, since it shows its target's: renaming one renames its target, here or on a far node, and `version` is the target's (read_tiles of the link's `link`), omitted the one it has now; a dead link's rename is refused with the reason. |
 | `move` | `items`: `id`, `x`, `y`, `w`, `h`, `grid` | Moves or resizes a tile. `w`/`h` of 0 keep its size; `grid` moves it to another grid of the same node: a Gridwell tile between home and a directory, a file to another directory, renamed on disk; a file onto a Gridwell grid and a move across a connection are refused. |
 | `copy` | `items`: `id`, `grid`, `at`, `link` | Lands in `grid` or the tile's own, at `at` or beside the tile. `link: false` is a deep copy; a directory's door, a file onto a Gridwell grid, a shell across nodes or a source that does not answer lands as a link, and a file into a directory of its node is a copy of the file on disk under its name (one already there is refused). `link: true` is a link to the tile: the same content shown in a second place, drawn dashed. A link to a link names the content. |
-| `delete` | `items`: `id`, `version` | Moves a home tile to the trash, on a directory's grid as in home. A file goes to the OS trash, never home's; a directory goes to the OS trash and every Gridwell tile over it, or over a directory under it, to home's. Deleting a link only unlinks. |
+| `delete` | `items`: `id`, `version`, `destroy` | Moves a home tile to the trash, on a directory's grid as in home. A file goes to the OS trash, never home's; a directory goes to the OS trash and every Gridwell tile over it, or over a directory under it, to home's. Deleting a link only unlinks. A tile already in the trash, under a trashed door or a month's door included, here or on a far node, is refused unless the item says `destroy: true`, which destroys it for good as the trashcan does, a door with its grid and everything on it, claiming its version and where it sits. `destroy` of a tile outside the trash is refused, so a destroy never skips the trash, and so is `destroy` of a file or a directory: the OS trash is emptied outside Gridwell. |
 | `select` | `grid`, `add`, `remove`, `clear`, `recurse`, `all` | Changes the grid's selection: `clear` empties it, then `add` puts tiles in and `remove` takes them out; a tile not on the grid is ignored. `clear` with `recurse` also empties every grid inside the grid's doors, to any depth, in the same namespace; `recurse` alone is refused. `clear` with `all` and no grid empties every selection the node holds, and each connected far node's. It claims nothing, and the last select of a tile wins. Use it to hand a set back: "I selected the five I changed". Every pane showing the grid shows it, inside a workspace tile too. |
 
 ## Here and these
@@ -155,8 +155,7 @@ starts with the kind of refusal, then the node's reason:
 
 ## Not exposed
 
-By decision, the API has no tool that destroys a tile from the trash,
-nothing that touches a shell (opening, typing into, or reading a terminal;
+By decision, the API has nothing that touches a shell (opening, typing into, or reading a terminal;
 the shell header only says which screen is yours),
 and nothing that changes the node's configuration. There is no
 configuration for the API itself: it is on whenever the web API is.
