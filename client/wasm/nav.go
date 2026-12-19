@@ -15,6 +15,7 @@ import (
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/cache"
+	"github.com/josephburnett/gridwell/client/contentrow"
 	"github.com/josephburnett/gridwell/client/door"
 	"github.com/josephburnett/gridwell/client/errsurface"
 	"github.com/josephburnett/gridwell/client/nav"
@@ -123,6 +124,14 @@ func (a *App) navWorldForRestore() nav.World {
 	a.forEachCachedGrid(func(gid string, g *cache.Grid) bool {
 		rows := make(map[string]nav.RestoreTile, len(g.Tiles))
 		for id, t := range g.Tiles {
+			// A link restores as the row it is drawn from, read first when
+			// it is not held (nav.RestoreTile.Unread).
+			var unread string
+			if target := a.c.Row(t.LinkTargetId); rpc.LeafLink(t) && target != nil {
+				t = contentrow.Shown(t, target)
+			} else if rpc.LeafLink(t) && !a.deadLink(t) {
+				unread = t.LinkTargetId
+			}
 			rows[id] = nav.RestoreTile{
 				ChildGridID:  t.ChildGridId,
 				IsDoor:       rpc.IsDoorKind(t.Kind),
@@ -131,6 +140,7 @@ func (a *App) navWorldForRestore() nav.World {
 				ReadOnly:     a.tileReadOnly(t),
 				TextY:        t.TextY,
 				TextMode:     t.TextMode,
+				Unread:       unread,
 			}
 		}
 		rw.Grids[gid] = rows

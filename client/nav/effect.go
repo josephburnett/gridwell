@@ -182,6 +182,9 @@ type Request struct {
 	Query string
 	Scope string
 	Limit int
+	// Restore resumes against the restore snapshot (RestoreWorld), which a
+	// restore's step plans on.
+	Restore bool
 }
 
 // Result is one async answer, handed back to Resume with the token that

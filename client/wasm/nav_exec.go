@@ -288,7 +288,11 @@ func (a *App) navAwait(e nav.Effect) {
 		// Claim-free, since the machine waits on its own answer, but
 		// bounded: a read the network swallows would leave the continuation
 		// owed forever.
-		a.await(tok, inflight.Bounded, a.navWorldCommon, func(ctx context.Context) nav.Result {
+		world := a.navWorldCommon
+		if e.Request.Restore {
+			world = a.navWorldForRestore
+		}
+		a.await(tok, inflight.Bounded, world, func(ctx context.Context) nav.Result {
 			tile, err := a.cl.GetTile(ctx, id)
 			if err != nil {
 				// Whether the failure is worth a notice is the step's call,
@@ -302,8 +306,13 @@ func (a *App) navAwait(e nav.Effect) {
 				return nav.Result{Err: rpcErrText(err), Dead: dead}
 			}
 			// The row lands in the cache first, so the place it heals to and
-			// the row the renderer draws are the same answer.
-			a.c.UpdateTile(tile.GridId, tile)
+			// the row the renderer draws are the same answer. A restore reads
+			// a link's target, held off its grid as the link's paint holds it.
+			if e.Request.Restore {
+				a.c.PutTarget(tile)
+			} else {
+				a.c.UpdateTile(tile.GridId, tile)
+			}
 			return nav.Result{OK: true, Tile: tile}
 		})
 	case nav.RequestGetGrid:

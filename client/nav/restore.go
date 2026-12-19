@@ -156,6 +156,14 @@ func (m *Machine) restoreWalk(d *restoreData, w World, pl *planner) Plan {
 		return m.finishRestore(d, path, w, pl)
 	}
 	row, cached := leafRow(d.State.Anchor, path, leaf, w.Restore)
+	if cached && row.Unread != "" && !d.Asked[row.Unread] {
+		// A link opens on its target's row, as its descent does; a read
+		// that fails installs it as it stands.
+		d.Asked[row.Unread] = true
+		pl.add(m.await(cont{Guard: Guard{Kind: GuardAlways}, Step: stepRestoreWalk, Restore: d},
+			Request{Kind: RequestGetTile, ID: row.Unread, Restore: true}))
+		return pl.plan()
+	}
 	in := textedit.ModeInput{TextDocument: true, CursorURL: d.State.CursorMode}
 	if cached {
 		in = textedit.ModeInput{TextDocument: row.TextDocument, ReadOnly: row.ReadOnly,

@@ -239,6 +239,27 @@ for (const where of ['home', 'far']) {
     expect((await getTile(gw.origin, text.id)).textMode, 'the target keeps its mode').toBe('text');
   });
 
+  test(`a pane restored inside a link to a ${where} text opens on its target's mode`, async ({ gw, window }) => {
+    const text = await createText(gw.origin, await targetGrid(gw, where), 0, 0, 'line 0\nline 1');
+    await setTextScroll(gw.origin, text.id, { x: 0, y: 0, w: 0, h: 0, mode: 'rendered' });
+    const l = await createLinkHere(gw, text, '');
+    await expect.poll(async () => (await drawnAs(window, l.id))?.mode, { timeout: 10_000 }).toBe('rendered');
+    const f = await gw.focused();
+    await gw.descendCell(Math.round(f.cx), Math.round(f.cy));
+    await gw.waitIdle();
+    expect((await gw.focused()).textMode, 'a fresh descent').toBe('rendered');
+    await expect
+      .poll(() => window.evaluate(() => globalThis.location.pathname), { timeout: (await gw.cadences()).urlUpdateMs * 40 })
+      .toContain(l.id.split('/').pop()!);
+
+    await window.reload();
+    await window.waitForFunction(() => !!(window as any).__gridwellTest, null, { timeout: 30_000 });
+    await expect
+      .poll(async () => { try { const p = await gw.focused(); return `${p.textFocus} ${p.textMode}`; } catch { return ''; } },
+        { message: "the restored pane is in the link, on its target's mode", timeout: 30_000 })
+      .toBe(`${l.id} rendered`);
+  });
+
   test(`a link to a ${where} file shows it read-only, reads dead when it goes and lives when it comes back`, async ({ gw, window }) => {
     const { node, root } = await filesOf(gw, where);
     const dir = path.join(root, `gone-${where}`);

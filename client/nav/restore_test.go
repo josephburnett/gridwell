@@ -393,3 +393,29 @@ func TestURLWriteBaseline(t *testing.T) {
 		t.Error("a restore's own write must replace, not push")
 	}
 }
+
+// A restored descent into a link opens on its target's row, as a fresh one
+// does: a target the snapshot does not hold is read first, once, and a read
+// that fails installs the link as it stands (Joe, 2026-12-19).
+func TestRestoreALinkReadsItsTargetFirst(t *testing.T) {
+	link := RestoreTile{IsContent: true, TextDocument: true, Unread: "p2/5"}
+	cold := map[string]map[string]RestoreTile{"p1/1": {"p1/99": link}}
+	warm := map[string]map[string]RestoreTile{"p1/1": {"p1/99": textIn(rpc.TextModeText, 40)}}
+
+	m := New()
+	e := only(t, m.Do(bootGesture("/99"), restoreWorld(cold)), EffAwait)
+	if e.Request.Kind != RequestGetTile || e.Request.ID != "p2/5" || !e.Request.Restore {
+		t.Fatalf("await = %+v, want the target's row read for the restore", e.Request)
+	}
+	st := *m.Resume(e.Token, Result{OK: true}, restoreWorld(warm)).Effects[0].Stack
+	if st.ContentID() != "p1/99" || st.TextMode != rpc.TextModeText || st.TextScrollY != 40 {
+		t.Fatalf("restored (%q, %q, %v), want the link on its target's mode and scroll", st.ContentID(), st.TextMode, st.TextScrollY)
+	}
+
+	m2 := New()
+	tok := only(t, m2.Do(bootGesture("/99"), restoreWorld(cold)), EffAwait).Token
+	plan := m2.Resume(tok, Result{}, restoreWorld(cold))
+	if plan.Effects[0].Kind != EffInstallPlace || plan.Effects[0].Stack.ContentID() != "p1/99" {
+		t.Fatalf("a failed read: effects %v, want the link installed as it stands", kinds(plan))
+	}
+}

@@ -114,6 +114,9 @@ type RestoreTile struct {
 	ReadOnly     bool
 	TextY        int64
 	TextMode     string
+	// Unread is a leaf link's target while the cache does not hold its row;
+	// once it does, the leaf's half is the target's (contentrow.Shown).
+	Unread string
 }
 
 // RestoreWorld is the cache as the URL walk reads it. The whole cached set is
