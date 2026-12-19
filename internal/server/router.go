@@ -775,12 +775,18 @@ func (s *Server) asSwitched(ev *pb.Event) *pb.Event {
 // far node declares are not this node's to stop.
 func (rt *router) DisableSource(_ context.Context, req *pb.DisableSourceRequest) (*pb.DisableSourceResponse, error) {
 	ns := req.GetNamespace()
+	switch ns {
+	case rt.srv.cfg.ID:
+		return nil, status.Errorf(gcodes.InvalidArgument, "disable: %q is home, and home is never disabled: only a connection is", ns)
+	case rpc.FilesOwner(rt.srv.cfg.ID):
+		return nil, status.Errorf(gcodes.InvalidArgument, "disable: %q is the files, and the files are never disabled: they are dark or told", ns)
+	}
 	name, ok := rt.srv.connectionOf(ns)
 	if !ok {
-		return nil, status.Errorf(gcodes.FailedPrecondition, "disable: %q is not a connection this node declares", ns)
+		return nil, status.Errorf(gcodes.InvalidArgument, "disable: %q is not a connection this node declares", ns)
 	}
 	if err := rt.srv.src.Switches.Disable(name); err != nil {
-		return nil, status.Error(gcodes.FailedPrecondition, "disable: "+err.Error())
+		return nil, status.Error(gcodes.InvalidArgument, "disable: "+err.Error())
 	}
 	rt.srv.switchedOff.Publish(rpc.DisabledEvent(ns))
 	rt.srv.announceDisabled(ns)

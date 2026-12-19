@@ -12,14 +12,12 @@ import (
 // cousins and the predicates, and by the producers below, each a conflict or
 // the PTY owner's tmux gone (gwerr.IsTmuxGone). A reader asks a predicate,
 // never the code; a new refusal answers another code, as a connection's
-// landing mismatch answers InvalidArgument. The two DisableSource refusals
-// are counted until they move to another code.
+// landing mismatch answers InvalidArgument, as DisableSource's refusals do.
 func TestFailedPreconditionHasNamedProducersAndNoBareReaders(t *testing.T) {
 	root := repoRoot(t)
 	allowed := map[string]int{
 		"internal/files/content.go": 1, // a stale content stamp
 		"internal/local/local.go":   1, // a started tmux that is gone
-		"internal/server/router.go": 2, // DisableSource's refusals
 		"internal/server/reach.go":  1, // the comment saying why it answers InvalidArgument
 	}
 	needle := "Failed" + "Precondition"

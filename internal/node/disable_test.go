@@ -142,7 +142,7 @@ func TestOnlyADeclaredConnectionCanBeDisabled(t *testing.T) {
 	cl := webClient(t, "http://"+n.Ln.Addr().String(), cfg.WebPassword)
 	for _, ns := range []string{cfg.ID, rpc.FilesOwner(cfg.ID), rpc.QualifyID(cfg.ID, "nobody"), "nosuchplugin"} {
 		err := cl.DisableSource(context.Background(), ns)
-		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("disable %q = %v, want refused with the reason", ns, err)
 		}
 	}

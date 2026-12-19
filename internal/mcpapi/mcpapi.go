@@ -95,7 +95,7 @@ place, or with no password the login page.`
 // judged in, screens is what the node knows of the clients showing it, and
 // host what it knows of itself.
 func New(rt namespace.Namespace, node, version string, screens Screens, host Host) *mcp.Server {
-	d := &toolset{rt: explicit{rt}, node: node, screens: screens, host: host}
+	d := &toolset{rt: explicit{rt}, router: rt, node: node, screens: screens, host: host}
 	s := mcp.NewServer(&mcp.Implementation{Name: "gridwell", Version: version},
 		&mcp.ServerOptions{Instructions: instructions})
 	mcp.AddTool(s, &mcp.Tool{Name: "sessions", Description: "Every screen showing this node, the most recently changed first: its id, label, when its view last changed, when it went away (a phone's browser in the background), the workspace tiles it is inside, outermost first, and each pane's place, the grid it shows, the content tile it is inside and whether it has focus. The screen showing the shell this agent runs in is marked yours. An empty list is no screen."}, d.sessions)
@@ -110,6 +110,7 @@ func New(rt namespace.Namespace, node, version string, screens Screens, host Hos
 	mcp.AddTool(s, &mcp.Tool{Name: "move", Description: "Move or resize tiles, within a grid or to another grid of the same node (a Gridwell tile between home and a directory, a file to another directory), a list of items applied in order, a verdict per item; each claims the placement its tile has now."}, d.move)
 	mcp.AddTool(s, &mcp.Tool{Name: "copy", Description: "Copy tiles into a grid (the tile's own when none is named), at the cell named or beside the tile, a list of items applied in order, a verdict per item. link false is a deep copy, but a directory's door, or a file copied onto a Gridwell grid, lands as a link, and a file into a directory of its node copies on disk; link true is a link: a dashed tile showing the same content, in this namespace or across one."}, d.copy)
 	mcp.AddTool(s, &mcp.Tool{Name: "delete", Description: "Delete tiles, a list of items applied in order, a verdict per item: each moves to the trash, claiming the version and placement it has now (or the version you read). Deleting a link unlinks. A tile already in the trash is refused unless the item says destroy, which destroys it for good, a door with its grid and everything on it; destroy outside the trash is refused. A file or a directory goes to the OS trash, and destroy is refused for it."}, d.delete)
+	mcp.AddTool(s, &mcp.Tool{Name: "disable", Description: disableDoc}, d.disable)
 	mcp.AddTool(s, &mcp.Tool{Name: "select", Description: "Clear, add tiles to and take tiles out of a grid's selection, the tiles the user has in hand; clear with recurse also clears every grid inside its doors, and clear with all (no grid) clears every selection the node and its far nodes hold. It claims nothing: the user's own selects meanwhile stand, and the last select of a tile wins. Every pane showing the grid shows it, inside a workspace tile too."}, d.selectTiles)
 	addSessionTools(s, d)
 	return s
@@ -128,7 +129,9 @@ func (e explicit) DeleteTile(ctx context.Context, req *pb.DeleteTileRequest) (*p
 }
 
 type toolset struct {
-	rt      namespace.Namespace
+	rt namespace.Namespace
+	// router is rt as New was given it, for its verbs no namespace has.
+	router  any
 	node    string
 	screens Screens
 	host    Host
