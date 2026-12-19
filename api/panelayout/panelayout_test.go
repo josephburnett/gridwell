@@ -47,3 +47,23 @@ func TestHeldIDsRejectsANewerVersion(t *testing.T) {
 		t.Error("corrupt blob decoded without error")
 	}
 }
+
+// Valid takes a layout of this version with a root, and a newer one
+// whatever it holds, and nothing else.
+func TestValidTakesOnlyALayout(t *testing.T) {
+	for blob, ok := range map[string]bool{
+		`{"v":1,"root":{"pane":{"id":"p1"}}}`: true,
+		`{"v":1,"root":{"split":{"dir":"h","ratio":0.5,"a":{"pane":{"id":"p1"}},"b":{"pane":{"id":"p2"}}}}}`: true,
+		`{"v":2}`:                               true,
+		`# plan`:                                false,
+		`{}`:                                    false,
+		`{"v":1}`:                               false,
+		`{"v":1,"root":{}}`:                     false,
+		`[1]`:                                   false,
+		`{"v":1,"root":{"pane":{},"split":{}}}`: false,
+	} {
+		if err := Valid([]byte(blob)); (err == nil) != ok {
+			t.Errorf("Valid(%s) = %v, want ok %v", blob, err, ok)
+		}
+	}
+}

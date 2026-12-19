@@ -57,7 +57,7 @@ func TestWriteContentPaneLayoutClaimsAndBumps(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create pane: %v", err)
 	}
-	first := []byte(`{"v":1,"a":1}`)
+	first := []byte(`{"v":1,"root":{"pane":{"id":"p1"}}}`)
 	got, err := s.WriteContent(ctx, pane.Id, pane.Version, first)
 	if err != nil {
 		t.Fatalf("write layout: %v", err)
@@ -65,7 +65,7 @@ func TestWriteContentPaneLayoutClaimsAndBumps(t *testing.T) {
 	if got.Version != pane.Version+1 {
 		t.Fatalf("version %d -> %d, want a bump", pane.Version, got.Version)
 	}
-	if _, err := s.WriteContent(ctx, pane.Id, pane.Version, []byte(`{"v":1,"b":2}`)); !errors.Is(err, ErrVersionConflict) {
+	if _, err := s.WriteContent(ctx, pane.Id, pane.Version, []byte(`{"v":1,"root":{"pane":{"id":"p2"}}}`)); !errors.Is(err, ErrVersionConflict) {
 		t.Fatalf("stale layout write: got %v, want ErrVersionConflict", err)
 	}
 	data, _, version, err := s.ReadContent(ctx, pane.Id)

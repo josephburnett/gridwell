@@ -14,14 +14,27 @@ import (
 )
 
 // The store side of the workspace tile kind: a tile whose content blob is an
-// api/panelayout split-pane layout. The store treats it as opaque bytes; the
-// codec, the id-relativity rule and the restore semantics live in client/pane.
+// api/panelayout split-pane layout. The store refuses bytes that are no
+// layout (panelayout.Valid) and reads nothing else of them; the codec, the
+// id-relativity rule and the restore semantics live in client/pane.
+
+// layoutBytes refuses data that is no layout, so no writer, through any API,
+// leaves a workspace tile its client cannot read.
+func layoutBytes(data []byte) error {
+	if err := panelayout.Valid(data); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidArgument, err)
+	}
+	return nil
+}
 
 // CreateWorkspace creates a workspace tile. Empty data leaves blob_id NULL, meaning
 // never arranged, and descent installs the default single pane.
 func (s *Store) CreateWorkspace(ctx context.Context, gridID string, x, y, w, h int64, alt string, named bool, data []byte) (*gridwellv1.Tile, error) {
 	if int64(len(data)) > MaxBlobBytes {
 		return nil, fmt.Errorf("%w: layout too large", ErrInvalidArgument)
+	}
+	if err := layoutBytes(data); len(data) > 0 && err != nil {
+		return nil, err
 	}
 	return s.createTile(ctx, gridID, x, y, w, h, named,
 		func(tx *sql.Tx, gid, now int64) (int64, error) {
@@ -55,6 +68,9 @@ func (s *Store) SetWorkspaceLayout(ctx context.Context, tileID, version int64, d
 	}
 	if int64(len(data)) > MaxBlobBytes {
 		return nil, fmt.Errorf("%w: layout too large", ErrInvalidArgument)
+	}
+	if err := layoutBytes(data); err != nil {
+		return nil, err
 	}
 	return s.claimContentVersion(ctx, "SetWorkspaceLayout", tileID, version, func(tx *sql.Tx, n *gridwellv1.Tile, events *[]*gridwellv1.Event) (*gridwellv1.Tile, error) {
 		if rpc.KindOf(n.Kind).Content != rpc.ContentLayout {

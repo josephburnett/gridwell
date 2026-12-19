@@ -326,14 +326,14 @@ func TestAnalysisOverFreshAndMigratedFiles(t *testing.T) {
 	}
 }
 
-// A layout that will not read could name any ephemeral visit, so while one
+// A layout that will not read, a newer build's, could name any ephemeral visit, so while one
 // stands every visit is reached and Clean removes none, as the boot sweep
 // reaps none.
 func TestCleanKeepsEveryVisitWhileALayoutWillNotRead(t *testing.T) {
 	ctx := context.Background()
 	s := newTestStore(t)
 	s.SetNodeID(fixtureNode)
-	if _, err := s.CreateWorkspace(ctx, rootID(t, s), 0, 0, 1, 1, "ws", false, []byte("not a layout")); err != nil {
+	if _, err := s.CreateWorkspace(ctx, rootID(t, s), 0, 0, 1, 1, "ws", false, []byte(`{"v":2}`)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.CreateScratchURL(ctx, "https://example.org"); err != nil {

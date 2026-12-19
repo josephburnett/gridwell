@@ -35,12 +35,12 @@ func TestCreateWorkspaceDefaultsAndGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 	txtID, _ := parseID(txt.Id)
-	if _, err := s.SetWorkspaceLayout(ctx, txtID, txt.Version, []byte(`{"v":1}`)); !errors.Is(err, ErrNotWorkspace) {
+	if _, err := s.SetWorkspaceLayout(ctx, txtID, txt.Version, []byte(`{"v":1,"root":{"pane":{"id":"p1"}}}`)); !errors.Is(err, ErrNotWorkspace) {
 		t.Errorf("SetWorkspaceLayout on text tile: err = %v, want ErrNotWorkspace", err)
 	}
 	// A layout is the user's bytes and claims its version. See
 	// version_rule_test.go.
-	if _, err := s.SetWorkspaceLayout(ctx, id, pt.Version+7, []byte(`{"v":1}`)); !errors.Is(err, ErrVersionConflict) {
+	if _, err := s.SetWorkspaceLayout(ctx, id, pt.Version+7, []byte(`{"v":1,"root":{"pane":{"id":"p1"}}}`)); !errors.Is(err, ErrVersionConflict) {
 		t.Errorf("stale claim: err = %v, want ErrVersionConflict", err)
 	}
 	// An empty layout can never be written (NULL means never-arranged; an
@@ -184,7 +184,7 @@ func TestDeleteKeepsAVisitALayoutHolds(t *testing.T) {
 		t.Fatalf("delete of a visit no layout names = %v, gone %v; want trashed", err, gone(loose))
 	}
 
-	if n, err = s.WriteContent(ctx, ws.Id, n.Version, []byte("{not a layout")); err != nil {
+	if n, err = s.WriteContent(ctx, ws.Id, n.Version, []byte(`{"v":2}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteTile(ctx, rpc.DeleteOf(held)); err != nil || gone(held) {

@@ -99,6 +99,24 @@ func Parse(data []byte) (*LayoutV1, error) {
 	return &l, nil
 }
 
+// ErrNotLayout is bytes that are no workspace layout of any version.
+var ErrNotLayout = errors.New("not a workspace layout")
+
+// Valid refuses bytes no Gridwell wrote as a layout, so a store keeps none
+// its client cannot read: a JSON object naming a version, and of this
+// version a root that is a pane or a split. A newer version's blob is kept
+// for the build that reads it.
+func Valid(data []byte) error {
+	var l LayoutV1
+	if err := json.Unmarshal(data, &l); err != nil || l.V < 1 {
+		return ErrNotLayout
+	}
+	if l.V == Version && (l.Root.Pane == nil) == (l.Root.Split == nil) {
+		return ErrNotLayout
+	}
+	return nil
+}
+
 // HeldIDs returns the rows a workspace tile's layout holds: every frame of
 // each pane's path, its doors and the tile it is inside, each once. Every
 // reader of what a layout holds reads it, the boot sweep, clean and the
