@@ -37,6 +37,13 @@ import (
 	pb "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 )
 
+// Standing is a source that tells a new stream its standing health first:
+// HealthNow is those events, what a Subscribe opened now would send after its
+// header, read without opening one.
+type Standing interface {
+	HealthNow() []*pb.Event
+}
+
 // Namespace is the gridwell.v1 service's method set in Go.
 type Namespace interface {
 	// ── identity and capabilities ────────────────────────────────────────

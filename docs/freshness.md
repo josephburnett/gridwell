@@ -81,7 +81,7 @@ transport learns of a connection is a fact with one writer: a refused dial
 the landing's Info (`learnRoot`), the far node's refusal of the share
 (`tellFar`) and the user's disable. `derive` alone reads them into up and
 told, and `setHealth` publishes one `EventSourceHealth` per transition, not
-one per retry. `Server.Subscribe` opens with `healthNow()`, so a subscriber
+one per retry. `Server.Subscribe` opens with `HealthNow()`, so a subscriber
 attaching after the machine died is told. Landing is checked, not learned:
 `learnRoot` refuses a connection whose far node answers a home other than
 the stored one (`noteLandingMismatch`), and that refusal is an
@@ -323,7 +323,7 @@ Both health directions, and what each one costs the user.
 **Down, discovered by the transport.** `connection.fanInRemote`'s
 `namespace.Follow` returns; `note` records it in `s.health` and publishes
 one `EventSourceHealth` on the hub, the transition only. `Server.Subscribe`
-relays it, and opens with `healthNow()` for anyone attaching later.
+relays it, and opens with `HealthNow()` for anyone attaching later.
 
 `Layer.setDark` is the one writer of the cache's dark map, and the layer
 learns from two directions through it. The map is the same fact either way;
@@ -592,7 +592,7 @@ Each cross-layer behaviour in the three traces, and what pins it.
 | Behaviour | Pinned by |
 |---|---|
 | The transport learns darkness from its own stream and publishes once | `internal/connection/fanin_health_test.go:TestFanInRemotePublishesHealthOnStreamDeath` |
-| A subscriber arriving after the outage is told (`healthNow`) | `fanin_health_test.go:TestASubscriberArrivingAfterTheOutageIsToldOfIt` |
+| A subscriber arriving after the outage is told (`HealthNow`) | `fanin_health_test.go:TestASubscriberArrivingAfterTheOutageIsToldOfIt` |
 | A far node that refuses the connection's share turns its live updates off on a healthy event, not told, replayed to a late subscriber, cleared when a share lands | `internal/connection/liveoff_test.go:TestAShareTheFarNodeRefusesTurnsItsLiveUpdatesOff` |
 | Direction one: a failed pass-through is darkness, the cached grid still serves, and the next answer clears it | `sourcecache/dark_test.go:TestAFailedCallIsDarkness` |
 | A call its caller abandoned is neither dark nor light | `dark_test.go:TestAnAbandonedCallLearnsNothing` |

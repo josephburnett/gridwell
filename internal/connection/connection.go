@@ -854,7 +854,7 @@ func (s *Server) Subscribe(ctx context.Context, _ *gridwellv1.SubscribeRequest, 
 	if err := send(nil); err != nil {
 		return err
 	}
-	for _, ev := range s.healthNow() {
+	for _, ev := range s.HealthNow() {
 		if err := send(ev); err != nil {
 			return err
 		}

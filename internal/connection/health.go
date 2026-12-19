@@ -80,7 +80,7 @@ func derive(f connFacts) connState {
 }
 
 // heard is how a connection reads before anything is known of it, which
-// healthNow leaves out.
+// HealthNow leaves out.
 var heard = derive(connFacts{})
 
 // setHealth applies one writer's edit to name's facts under mu, at the next
@@ -133,9 +133,9 @@ func (s *Server) stateOf(name string) connState {
 	return derive(s.facts[name])
 }
 
-// healthNow is every connection whose health is not heard, in name order,
-// then every far namespace's standing health.
-func (s *Server) healthNow() []*gridwellv1.Event {
+// HealthNow is every connection whose health is not heard, in name order,
+// then every far namespace's standing health (namespace.Standing).
+func (s *Server) HealthNow() []*gridwellv1.Event {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []*gridwellv1.Event

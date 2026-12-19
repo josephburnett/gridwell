@@ -1037,6 +1037,15 @@ func (c *Layer) Subscribe(ctx context.Context, in *pb.SubscribeRequest, send fun
 	return ownErr
 }
 
+// HealthNow is the standing health of the source this layer fronts
+// (namespace.Standing): a cache tells no health of its own.
+func (c *Layer) HealthNow() []*pb.Event {
+	if h, ok := c.Namespace.(namespace.Standing); ok {
+		return h.HealthNow()
+	}
+	return nil
+}
+
 // emitGridChanged announces one changed or evicted grid to the synthetic
 // stream's subscribers, under this layer's local id.
 func (c *Layer) emitGridChanged(gridID string) {

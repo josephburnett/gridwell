@@ -84,7 +84,7 @@ func TestAnInfoAfterTheStreamFailedIsUpButNotTold(t *testing.T) {
 		t.Fatalf("state = %+v, want up and not told", st)
 	}
 	var standing bool
-	for _, ev := range s.healthNow() {
+	for _, ev := range s.HealthNow() {
 		if h := ev.GetSourceHealth(); h.GetUuid() == "rtb" && h.Told != nil && !h.GetTold() {
 			standing = true
 		}

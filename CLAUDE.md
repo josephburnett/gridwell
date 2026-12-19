@@ -811,8 +811,8 @@ These were decided deliberately. Do not reverse one without a new decision.
   lift all but shells. for both sets.", reversing 2026-11-22's "Let's keep
   these limitations though");
   `docs/mcp.md` is the contract; `read_grid` with the id `templates` reads
-  home's templates grid (2026-11-09). It has fifteen tools (2026-10-18,
-  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `read_grid`, `read_tiles`, `find`,
+  home's templates grid (2026-11-09). It has sixteen tools (2026-10-18,
+  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `sources`, `read_grid`, `read_tiles`, `find`,
   `write`, `create`, `set`, `rename`, `move`, `copy`, `delete` and `select`,
   and every write
   takes a list and answers a verdict per item in order, each item its own
@@ -825,7 +825,9 @@ These were decided deliberately. Do not reverse one without a new decision.
   only a layout on a workspace tile (`panelayout.Valid`). `set` writes
   framing, a text's scroll and mode, the content zoom or the freeze, one
   operation per item as `rpc.OneOperation` holds, the freeze alone
-  claiming, as the decisions above have it. `delete`
+  claiming, as the decisions above have it. `sources` answers the roster
+  and each source's standing health, what a stream opened now is first
+  told (`namespace.Standing`), asking no source, and no secret. `delete`
   moves a tile to the trash and refuses one already there unless the item
   says `destroy`, which destroys it as the trashcan does and is refused
   outside the trash, so no delete destroys by accident and none skips the

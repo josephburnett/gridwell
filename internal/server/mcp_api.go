@@ -21,7 +21,7 @@ import (
 // mcpAPI is stateless: each request stands alone, so the API holds no
 // session for an agent that went away.
 func (s *Server) mcpAPI() http.Handler {
-	srv := mcpapi.New(newRouter(s), s.cfg.ID, s.build, s)
+	srv := mcpapi.New(newRouter(s), s.cfg.ID, s.build, s, s)
 	srv.AddReceivingMiddleware(traceTools)
 	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})

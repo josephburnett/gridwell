@@ -92,12 +92,14 @@ place, or with no password the login page.`
 
 // New is the MCP server over rt, the node's router, which every tool calls as
 // the web API does. node is the node's own id, the frame dead links are
-// judged in, and screens is what the node knows of the clients showing it.
-func New(rt namespace.Namespace, node, version string, screens Screens) *mcp.Server {
-	d := &toolset{rt: explicit{rt}, node: node, screens: screens}
+// judged in, screens is what the node knows of the clients showing it, and
+// host what it knows of itself.
+func New(rt namespace.Namespace, node, version string, screens Screens, host Host) *mcp.Server {
+	d := &toolset{rt: explicit{rt}, node: node, screens: screens, host: host}
 	s := mcp.NewServer(&mcp.Implementation{Name: "gridwell", Version: version},
 		&mcp.ServerOptions{Instructions: instructions})
 	mcp.AddTool(s, &mcp.Tool{Name: "sessions", Description: "Every screen showing this node, the most recently changed first: its id, label, when its view last changed, when it went away (a phone's browser in the background), the workspace tiles it is inside, outermost first, and each pane's place, the grid it shows, the content tile it is inside and whether it has focus. The screen showing the shell this agent runs in is marked yours. An empty list is no screen."}, d.sessions)
+	mcp.AddTool(s, &mcp.Tool{Name: "sources", Description: sourcesDoc}, d.sources)
 	mcp.AddTool(s, &mcp.Tool{Name: "read_grid", Description: "Read a grid: its selection, the tiles the user has in hand, and its rows, each the whole row read_tiles answers: id, kind, name, placement, version, whether it is a link and dead, its framing, scroll, content zoom and freeze. No id reads the node's home grid, and the id templates its templates grid, the + menu's templates."}, d.readGrid)
 	mcp.AddTool(s, &mcp.Tool{Name: "read_tiles", Description: readTilesDoc}, d.readTiles)
 	mcp.AddTool(s, &mcp.Tool{Name: "find", Description: "Find tiles by name, body or address, everywhere or within one namespace; each hit carries the doors it sits inside. Filters narrow it and combine: grid (with recurse, the grids inside its doors too), created, modified (any write: a move, a framing, content) and content_changed, each a {from, to} range of RFC 3339 times, either end left open,, selected (only tiles in their grid's selection) and kind (text, url, shell, door or workspace). With a filter the query may be empty: it then lists what passes, newest first, by the time filtered on, else when made; kind workspace with content_changed {} lists the workspaces by when their layout last changed."}, d.find)
@@ -129,6 +131,7 @@ type toolset struct {
 	rt      namespace.Namespace
 	node    string
 	screens Screens
+	host    Host
 }
 
 // Reader answers read_grid and read_tiles outside a tool call, so the JSON

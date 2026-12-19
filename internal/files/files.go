@@ -280,12 +280,21 @@ func (s *Source) Subscribe(ctx context.Context, _ *pb.SubscribeRequest, send fun
 	if err := send(nil); err != nil {
 		return err
 	}
-	if h := s.health(); h != (health{}) {
-		if err := send(h.event()); err != nil {
+	for _, ev := range s.HealthNow() {
+		if err := send(ev); err != nil {
 			return err
 		}
 	}
 	return namespace.Relay(ctx, ch, send)
+}
+
+// HealthNow is the health a subscriber arriving now is told at once: none
+// while every directory reads and the watch is told (namespace.Standing).
+func (s *Source) HealthNow() []*pb.Event {
+	if h := s.health(); h != (health{}) {
+		return []*pb.Event{h.event()}
+	}
+	return nil
 }
 
 // health is the files as one health event tells them, naming them by their
