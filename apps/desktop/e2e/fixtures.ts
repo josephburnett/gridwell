@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as net from 'node:net';
 import { spawn, ChildProcess } from 'node:child_process';
 import { GridwellDriver } from './driver';
+import { dumpNow } from './trace';
 import { setOracleAuth } from './oracle';
 import { makeHome, homeEnv, removeHome } from './homes';
 import { serveBin, treeEnv } from './runtree';
@@ -180,6 +181,7 @@ type Fixtures = {
   fontconfig: string;
   // The keyboard invariant every spec ends on; see keyboardHeld.
   keyboardInvariant: void;
+  failureEvidence: void;
 };
 
 // KEYBOARD_OPT_OUTS are specs that end the app mid-gesture by design, by
@@ -235,6 +237,33 @@ export const test = base.extend<Fixtures>({
       throw new Error(`keyboard invariant: ${miss}`);
     },
     { auto: true },
+  ],
+
+  // After every test that failed, evidence.json in its output: what the page
+  // and main hold, and the node's trace ring, since a CI runner's failure is
+  // read from its artifacts alone.
+  failureEvidence: [
+    async ({ electronApp, window, home }, use, testInfo) => {
+      await use();
+      if (testInfo.status === testInfo.expectedStatus) return;
+      const e: Record<string, unknown> = {};
+      const take = async (k: string, f: () => Promise<unknown>) => {
+        e[k] = await Promise.race([f(), new Promise((r) => setTimeout(() => r('timed out'), 10_000))]).catch(
+          (err) => `failed: ${err}`,
+        );
+      };
+      const hook = (fn: string) => () => window.evaluate((n) => (window as any).__gridwellTest[n](), fn);
+      for (const fn of ['panes', 'idleDetail', 'errors', 'urlViews', 'keyboard', 'outbox']) await take(fn, hook(fn));
+      await take('main', () =>
+        electronApp.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => ({ id: w.id, url: w.getURL() }))),
+      );
+      await take('trace', async () => {
+        const origin = new URL(window.url()).origin;
+        return (await dumpNow(window, origin, await loginToken(origin, homePassword(home)))).lines;
+      });
+      fs.writeFileSync(testInfo.outputPath('evidence.json'), JSON.stringify(e, null, 1));
+    },
+    { auto: true, timeout: 40_000 },
   ],
 
   home: async ({ filesRoots, extraNodes, farDelayMs, extraYaml }, use) => {
