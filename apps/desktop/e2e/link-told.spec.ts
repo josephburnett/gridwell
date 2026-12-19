@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { makeRunDir } from './homes';
-import { createDoorToOtherNamespace, createLeafLink, createText, createTile, getTile, renameTile, setContentZoom, setFrozen, setTextScroll, setURLPreview, updateText, Tile } from './oracle';
+import { createDoorToOtherNamespace, createLeafLink, createText, createTile, getTile, handshake, renameTile, templateCell, setContentZoom, setFrozen, setTextScroll, setURLPreview, updateText, Tile } from './oracle';
 import type { Page } from '@playwright/test';
 import type { GridwellDriver } from './driver';
 
@@ -95,6 +95,26 @@ test("a link to a far node's file follows its disk", async ({ gw, window }) => {
   await expect
     .poll(() => painted(window, l.id), { message: 'the far disk change reached the link', timeout: 5_000 })
     .toContain('far disk after');
+});
+
+test("a template linking a far node's file follows its disk while the strip shows it", async ({ gw, window }) => {
+  const far = (await farRoot(gw)).replace(/\/[^/]+$/, '');
+  const dir = path.join(FAR, 'strip');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'tpl.txt');
+  fs.writeFileSync(file, 'strip before\n');
+  const tg = (await handshake(gw.origin)).templatesGridId ?? '';
+  const target = await getTile(gw.origin, fileID(far, file));
+  const l = await createLeafLink(gw.origin, tg, target.id, '', ...templateCell(0), target.kind, 1);
+  await gw.openMenu();
+  await gw.expandSources();
+  const slot = async () => (await painted(window, l.id)).replace(/\s/g, '');
+  await expect.poll(slot, { timeout: 10_000 }).toContain('stripbefore');
+
+  fs.writeFileSync(file, 'strip after\n');
+  await expect
+    .poll(slot, { message: 'the disk change reached the template', timeout: 5_000 })
+    .toContain('stripafter');
 });
 
 test("a door linking a far node's grid previews a tile added there", async ({ gw, window }) => {

@@ -77,7 +77,7 @@ func TestShowing(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			tr, laid := c.build()
-			if got, _ := Showing(tr, &Levels{}, laid, fakeLeaf, noTiles); !reflect.DeepEqual(got, c.want) {
+			if got, _ := Showing(tr, &Levels{}, laid, fakeLeaf, noTiles, ""); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("Showing = %v, want %v", got, c.want)
 			}
 		})
@@ -92,9 +92,34 @@ func TestShowingALevelShowsOnlyItsOwnTree(t *testing.T) {
 	var lv Levels
 	lv.Push(Level{OuterTree: outer, OriginPane: outer.Focus, TileID: "pt/4", GridID: "outer/1"})
 	inner := TreeAtPlace("w1:", "inner/1", nil, rpc.ViewOf(0, 0, 1))
-	got, _ := Showing(inner, &lv, allLaidOut(inner), fakeLeaf, noTiles)
+	got, _ := Showing(inner, &lv, allLaidOut(inner), fakeLeaf, noTiles, "")
 	if !reflect.DeepEqual(got, []string{"inner/1", "outer/1"}) || strings.Contains(strings.Join(got, ","), "g-w3") {
 		t.Errorf("Showing = %v, want the level in front and the workspace tile's grid", got)
+	}
+}
+
+// Every place a link is drawn from its target lists the target: a crumb in
+// the bar standing for one, a level's band among them, and a template in the
+// open strip; a closed strip lists nothing (Joe, 2026-12-19).
+func TestShowingListsEveryDrawnLink(t *testing.T) {
+	grids := map[string]map[string]*gridwellv1.Tile{
+		"outer/1": {"wl": {Id: "wl", Kind: rpc.KindWorkspace, Link: true, LinkTargetId: "far/w"}},
+		"tpl/1": {
+			"t1": {Id: "t1", Kind: rpc.KindText, Link: true, LinkTargetId: "far/t"},
+			"t2": {Id: "t2", Kind: rpc.KindText},
+		},
+	}
+	tiles := func(g string) map[string]*gridwellv1.Tile { return grids[g] }
+	outer := TreeAtPlace("w0:", "outer/1", nil, rpc.ViewOf(0, 0, 1))
+	var lv Levels
+	lv.Push(Level{OuterTree: outer, OriginPane: outer.Focus, TileID: "wl", GridID: "outer/1"})
+	inner := TreeAtPlace("w1:", "inner/1", nil, rpc.ViewOf(0, 0, 1))
+	if _, got := Showing(inner, &lv, allLaidOut(inner), fakeLeaf, tiles, ""); !reflect.DeepEqual(got, []string{"far/w"}) {
+		t.Errorf("a level entered through a link: targets %v, want its target", got)
+	}
+	grids2, got := Showing(inner, &lv, allLaidOut(inner), fakeLeaf, tiles, "tpl/1")
+	if !reflect.DeepEqual(got, []string{"far/t", "far/w"}) || !reflect.DeepEqual(grids2, []string{"inner/1", "outer/1", "tpl/1"}) {
+		t.Errorf("an open strip: grids %v targets %v, want the strip's grid and its link's target", grids2, got)
 	}
 }
 
@@ -146,7 +171,7 @@ func TestShowingDoorPreviews(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			tr, laid := c.build()
-			if got, _ := Showing(tr, &Levels{}, laid, fakeLeaf, tiles); !reflect.DeepEqual(got, c.want) {
+			if got, _ := Showing(tr, &Levels{}, laid, fakeLeaf, tiles, ""); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("Showing = %v, want %v", got, c.want)
 			}
 		})
@@ -197,7 +222,7 @@ func TestShowingLinkTargets(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			tr, laid := c.build()
-			if _, got := Showing(tr, &Levels{}, laid, fakeLeaf, tiles); !reflect.DeepEqual(got, c.want) {
+			if _, got := Showing(tr, &Levels{}, laid, fakeLeaf, tiles, ""); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("Showing targets = %v, want %v", got, c.want)
 			}
 		})

@@ -17,15 +17,30 @@ import (
 // draws that grid as its preview. A leaf link on a pane's screen, or the one a
 // pane stands in, shows its target, since it draws the target's content. The
 // bar shows the grid each of its tile crumbs sits on, since it draws the crumb
-// from that grid's row and its selection. A parked level's tree is off screen
-// and is not shown. leaf resolves a place to its grid id, "" when it cannot
-// yet; tiles is a grid's cached rows, nil when it is not cached.
-func Showing(t *Tree, levels *Levels, laidOut map[string]Rect, leaf func(anchor string, path []string) string, tiles func(grid string) map[string]*gridwellv1.Tile) (grids, targets []string) {
+// from that grid's row and its selection, and a crumb standing for a link
+// shows its target. strip is the templates grid while a + menu's strip shows
+// it, else "": shown, with the target of every link on it. A parked level's
+// tree is off screen and is not shown. leaf resolves a place to its grid id,
+// "" when it cannot yet; tiles is a grid's cached rows, nil when it is not
+// cached.
+func Showing(t *Tree, levels *Levels, laidOut map[string]Rect, leaf func(anchor string, path []string) string, tiles func(grid string) map[string]*gridwellv1.Tile, strip string) (grids, targets []string) {
+	link := func(n *gridwellv1.Tile) {
+		if n != nil && rpc.LeafLink(n) {
+			targets = append(targets, n.LinkTargetId)
+		}
+	}
 	for _, nc := range levels.NavChain(t.FocusedPane()) {
-		if _, anchor, path, ok := nc.SelectTarget(); ok {
+		if id, anchor, path, ok := nc.SelectTarget(); ok {
 			if g := leaf(anchor, path); g != "" {
 				grids = append(grids, g)
+				link(tiles(g)[id])
 			}
+		}
+	}
+	if strip != "" {
+		grids = append(grids, strip)
+		for _, n := range tiles(strip) {
+			link(n)
 		}
 	}
 	t.Walk(func(p *Pane) {
@@ -39,9 +54,7 @@ func Showing(t *Tree, levels *Levels, laidOut map[string]Rect, leaf func(anchor 
 		}
 		grids = append(grids, g)
 		if c := p.ContentID(); c != "" {
-			if n := tiles(g)[c]; n != nil && rpc.LeafLink(n) {
-				targets = append(targets, n.LinkTargetId)
-			}
+			link(tiles(g)[c])
 			return
 		}
 		ps, ok := p.Screen(r)
@@ -52,10 +65,8 @@ func Showing(t *Tree, levels *Levels, laidOut map[string]Rect, leaf func(anchor 
 			if !ps.Shows(float64(n.X), float64(n.Y), float64(n.W), float64(n.H)) {
 				continue
 			}
-			switch {
-			case rpc.LeafLink(n):
-				targets = append(targets, n.LinkTargetId)
-			case rpc.IsDoorKind(n.Kind) && n.ChildGridId != "":
+			link(n)
+			if rpc.IsDoorKind(n.Kind) && n.ChildGridId != "" {
 				grids = append(grids, n.ChildGridId)
 			}
 		}
