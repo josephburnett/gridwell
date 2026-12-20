@@ -1,13 +1,12 @@
 import { test, expect } from './fixtures';
 
 // Fixture teardown must complete whatever state a spec ends in. A spec that
-// dies mid-body leaves its live tiles attached, and a live shell wedges
-// electronApp.close(): the app process exits while the Playwright-side promise
-// never settles. The worker is then SIGKILLed at the test timeout, tmux servers
-// and the temp node directory leak, and the report gains an unattributed teardown error
-// that reads as a flake. These specs end deliberately dirty, and the assertion
-// is the teardown itself: each passes only if the fixture cleans up inside the
-// test timeout and the leak checks, the sidecar assert and the tmux kill, run.
+// dies mid-body leaves its live tiles attached, and a live shell's tmux server
+// outlives the app. These specs end deliberately dirty, and the assertion is
+// the teardown itself: each passes only if electronApp.close() settles, which
+// it does not while that server holds the app's stdio
+// (cli.closeInheritedOnExec), and the leak checks, the sidecar assert and the
+// tmux kill, run.
 
 test('a spec ending with a live shell attached does not hang teardown', async ({ gw, window }) => {
   await gw.enterSource('home');

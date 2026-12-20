@@ -386,11 +386,12 @@ export const test = base.extend<Fixtures>({
       // The app already crashed or closed; the pid is unknown.
     }
 
-    // close() does not settle when a live shell stream existed at close time:
-    // the Electron process exits with code 0 while the Playwright-side promise
-    // hangs. So close() races a deadline and the exit is verified here.
-    // A spec that ended by quitting the app leaves no process handle to read,
-    // and teardown must still finish: that is the whole point of this block.
+    // close() settles when the app's stdio closes, so a process the app
+    // started that still holds them, as a tmux server once held every
+    // descriptor Electron leaked to the node (cli.closeInheritedOnExec), keeps
+    // it pending after the app exited. That is a leak, so it fails the test,
+    // after the cleanup below has run. A spec that ended by quitting the app
+    // leaves no process handle to read, and teardown must still finish.
     let proc: ChildProcess | null = null;
     try {
       proc = app.process();
@@ -407,19 +408,15 @@ export const test = base.extend<Fixtures>({
         t.unref?.();
       }),
     ]);
-    if (!closed) {
-      // Expected only with a live shell, so elsewhere it is new information.
-      console.warn('[e2e teardown] electronApp.close() did not settle in 10s; proceeding with direct cleanup');
-      if (proc && proc.exitCode === null) {
-        // Still alive, rather than the wedge where it has already exited. The
-        // sidecar would otherwise never receive before-quit's SIGTERM.
-        proc.kill('SIGKILL');
-        if (sidecarPid != null) {
-          try {
-            process.kill(sidecarPid, 'SIGKILL');
-          } catch {
-            // already gone
-          }
+    const hung = !closed && proc != null && proc.exitCode === null;
+    if (hung) {
+      // The sidecar would otherwise never receive before-quit's SIGTERM.
+      proc!.kill('SIGKILL');
+      if (sidecarPid != null) {
+        try {
+          process.kill(sidecarPid, 'SIGKILL');
+        } catch {
+          // already gone
         }
       }
     }
@@ -429,6 +426,14 @@ export const test = base.extend<Fixtures>({
     await assertSidecarExited(sidecarPid);
 
     removeHome(home);
+    if (!closed) {
+      throw new Error(
+        hung
+          ? 'e2e teardown: the app did not quit within 10s of electronApp.close()'
+          : 'e2e teardown leak: the app exited but electronApp.close() did not settle in 10s: ' +
+              'a process the app started still holds its stdio',
+      );
+    }
   },
 
   window: async ({ electronApp }, use) => {

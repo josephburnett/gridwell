@@ -7,6 +7,7 @@ import (
 
 // Main dispatches a subcommand and returns the process exit code.
 func Main(args []string) int {
+	closeInheritedOnExec()
 	if len(args) < 1 {
 		usage()
 		return 2
