@@ -164,6 +164,9 @@ test("an agent's right-drag from a live page's edge splits as the mouse's does",
 
 // longPageDrag starts a long right-drag from the page's edge, which split
 // would add a pane; interrupted partway it splits nothing.
+// The drag plays for about half a second, a frame a step, and the two tests
+// that interrupt it need the interruption to land inside that, so they are
+// @timing: on a loaded machine the abort arrived after the drop.
 async function longPageDrag(h: Hand, urlPane: string, signal?: AbortSignal) {
   const s = await h.look();
   const p = s.panes.find((x: any) => x.id === urlPane);
@@ -175,7 +178,7 @@ async function longPageDrag(h: Hand, urlPane: string, signal?: AbortSignal) {
   return { n: s.panes.length, pressing };
 }
 
-test("the user's press on the page mid-drag takes the screen back and the drag splits nothing", async ({ electronApp, gw, window, home }) => {
+test("the user's press on the page mid-drag takes the screen back and the drag splits nothing @timing", async ({ electronApp, gw, window, home }) => {
   const page = await servePage();
   try {
     const { urlPane, h } = await heldBeside(electronApp, gw, window, home, page.url);
@@ -193,7 +196,7 @@ test("the user's press on the page mid-drag takes the screen back and the drag s
   }
 });
 
-test("an agent's call ending mid-drag on the page lets go and splits nothing, and the screen stays its", async ({ electronApp, gw, window, home }) => {
+test("an agent's call ending mid-drag on the page lets go and splits nothing, and the screen stays its @timing", async ({ electronApp, gw, window, home }) => {
   const page = await servePage();
   try {
     const { urlPane, h } = await heldBeside(electronApp, gw, window, home, page.url);

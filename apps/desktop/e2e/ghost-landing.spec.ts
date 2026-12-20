@@ -22,7 +22,7 @@ async function textTile(gw: GridwellDriver, cx: number, cy: number) {
   return t;
 }
 
-test('a tile grabbed while the last drop lands keeps its ghost and lands where released', async ({
+test('a tile grabbed while the last drop lands keeps its ghost and lands where released @timing', async ({
   gw,
   window,
 }) => {

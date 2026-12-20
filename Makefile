@@ -174,6 +174,22 @@ PW_FLAGS ?=
 # playwright configs' outputFile, which test/boundary pins against these.
 FLAKY_REPORT := node scripts/flaky-report.mjs
 
+# run-projects runs a Playwright suite one project at a time, E2E_PROJECTS in
+# order, so the timing project's specs never share the machine
+# (apps/desktop/e2e/projects.ts): $(1) the npm script, $(2) its flags, $(3)
+# the audit of the report each run leaves. A project the flags leave empty is
+# skipped, and the gate fails when every one was, so a misspelt spec name is
+# never green. CI runs one project per job: E2E_PROJECTS=parallel.
+E2E_PROJECTS ?= parallel timing
+define run-projects
+s=0; ran=0; for p in $(E2E_PROJECTS); do \
+  (cd $(DESKTOP) && npm run $(1) -- --project=$$p --pass-with-no-tests $(2)) || s=1; \
+  n=$$(node -p "const t = require('./$(lastword $(3))').stats; t.expected + t.unexpected + t.flaky" 2>/dev/null || echo 0); \
+  if [ "$$n" != 0 ]; then $(3) || s=1; fi; ran=$$((ran + n)); \
+done; \
+if [ "$$ran" = 0 ]; then echo "no test matched $(2)"; s=1; fi; exit $$s
+endef
+
 # check-electron runs the live-tile harnesses under a virtual display,
 # exercising the real Electron WebContentsView. Shells ride a WebSocket on the
 # web API, so check-web owns that path; CLAUDE.md's Gates table says when to
@@ -188,19 +204,23 @@ check-electron: node-modules
 # asserting outcomes against the live server over Connect-RPC. It is the only
 # test that exercises the whole renderer, wasm, RPC, server and SQLite
 # composition, and it builds the binaries and boots Electron, so it is a
-# pre-merge gate rather than part of the per-commit check. It needs xvfb and a
-# prior `make vendor` for node_modules and Playwright.
+# pre-merge gate rather than part of the per-commit check. It needs Xvfb on
+# PATH, since each worker starts its own display (e2e/display.ts), and a
+# prior `make vendor` for node_modules and Playwright. GRIDWELL_E2E_WORKERS
+# sets the workers; the @timing specs run after the rest, one at a time
+# (e2e/projects.ts). Named specs run alone: make check-e2e PW_FLAGS=shell-drop
 check-e2e: build node-modules
-	cd $(DESKTOP) && npm run build && xvfb-run -a npm run test:e2e -- --grep-invert @far $(PW_FLAGS)
-	$(FLAKY_REPORT) $(DESKTOP)/playwright-report/e2e.json
+	cd $(DESKTOP) && npm run build
+	@$(call run-projects,test:e2e,--grep-invert @far $(PW_FLAGS),$(FLAKY_REPORT) $(DESKTOP)/playwright-report/e2e.json)
 
 # check-far is the latency gate: the specs tagged @far, a session of ordinary
 # use on a far node's grids (far-session.spec.ts) and typing into a far shell
 # (far-shell-echo.spec.ts), over a direct hop and over delayed ones, timing
 # every gesture and key to its first paint and auditing the session's dump. check-e2e leaves them to it, so neither runs
-# them twice, and CI runs both.
+# them twice, and CI runs both. Its specs are in the timing project, so they
+# run one at a time.
 check-far: build node-modules
-	cd $(DESKTOP) && npm run build && xvfb-run -a npm run test:e2e -- --grep @far $(PW_FLAGS)
+	cd $(DESKTOP) && npm run build && npm run test:e2e -- --project=timing --grep @far $(PW_FLAGS)
 
 # check-mac runs the specs of a press over a live url view on macOS, with the
 # window server's own pointer (e2e/macpointer.py), where the OS routes a click
@@ -208,8 +228,8 @@ check-far: build node-modules
 # agent's input main injects into a view and its picture. Every other gate
 # runs on Linux, and the views' input routing is the platform's.
 check-mac: build node-modules
-	cd $(DESKTOP) && npm run build && npm run test:e2e -- url-left-press-focus url-press-after click-lands keyboard-owner agent-page $(PW_FLAGS)
-	$(FLAKY_REPORT) $(DESKTOP)/playwright-report/e2e.json
+	cd $(DESKTOP) && npm run build
+	@$(call run-projects,test:e2e,url-left-press-focus url-press-after click-lands keyboard-owner agent-page $(PW_FLAGS),$(FLAKY_REPORT) $(DESKTOP)/playwright-report/e2e.json)
 
 # check-web drives the browser-mode client: `gridwell serve` and the system
 # Chromium, so the repo stays offline-buildable. It is the only gate that sees
@@ -217,8 +237,7 @@ check-mac: build node-modules
 # affordances, and client/touchgest driven by real injected TouchEvents. It is
 # headless. CLAUDE.md's Gates table says when to run it.
 check-web: build node-modules
-	cd $(DESKTOP) && npm run test:e2e:web -- $(PW_FLAGS)
-	$(FLAKY_REPORT) $(DESKTOP)/playwright-report/web.json
+	@$(call run-projects,test:e2e:web,$(PW_FLAGS),$(FLAKY_REPORT) $(DESKTOP)/playwright-report/web.json)
 
 # check-connections is the spawn gate: the real binaries through a real ssh
 # tunnel, with one write and read crossing every hop. The in-process seam

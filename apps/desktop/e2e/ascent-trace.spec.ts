@@ -10,7 +10,7 @@ async function traces(window: any) {
   return window.evaluate(() => (window as any).__gridwellTest.traces());
 }
 
-test('ascending arms a fading trace on the tile just left, then it expires', async ({
+test('ascending arms a fading trace on the tile just left, then it expires @timing', async ({
   gw,
   window,
 }) => {

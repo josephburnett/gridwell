@@ -1,9 +1,12 @@
 import { defineConfig } from '@playwright/test';
+import { workers } from './e2e/display';
+import { PROJECTS } from './e2e/projects';
 
 // End-to-end tests that drive the real Electron app, Go sidecar and wasm
 // renderer against a fresh on-disk database. Each test launches its own Electron
-// instance through _electron.launch (see e2e/fixtures.ts), so they run serially
-// on a single worker. `make check-e2e` runs this under xvfb.
+// instance, node and home (see e2e/fixtures.ts), and each worker draws on its
+// own X display (e2e/display.ts), so tests run in parallel; the timing
+// project's run one at a time after them (e2e/projects.ts).
 export default defineConfig({
   testDir: './e2e',
   // Sweep the leftovers of previous aborted runs before this one starts; a
@@ -14,7 +17,8 @@ export default defineConfig({
   // evidence.
   globalTeardown: './e2e/global-teardown.ts',
   fullyParallel: false,
-  workers: 1,
+  workers: workers(),
+  projects: PROJECTS,
   forbidOnly: !!process.env.CI,
   retries: 0,
   timeout: 90_000,

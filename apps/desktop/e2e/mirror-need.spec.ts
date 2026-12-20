@@ -21,7 +21,7 @@ async function pixelAt(window: any, x: number, y: number): Promise<number[]> {
   );
 }
 
-test('a live url is captured only while another pane shows it', async ({ electronApp, gw, window }) => {
+test('a live url is captured only while another pane shows it @timing', async ({ electronApp, gw, window }) => {
   const mirrorCalls = () =>
     electronApp.evaluate(() => (globalThis as any).__gwRegistry.mirrorCalls as number);
   const liveIn = (paneId: string) =>
@@ -118,7 +118,7 @@ test('a live url is captured only while another pane shows it', async ({ electro
 });
 
 
-test('a live shell snapshots only at a park and while another pane shows it', async ({ gw, home, window }) => {
+test('a live shell snapshots only at a park and while another pane shows it @timing', async ({ gw, home, window }) => {
   const c = await gw.cadences();
   await gw.enterSource('home');
   await gw.splitFocusedPaneVertical();

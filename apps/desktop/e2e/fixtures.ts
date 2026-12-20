@@ -10,6 +10,7 @@ import { makeHome, homeEnv, removeHome } from './homes';
 import { serveBin, treeEnv } from './runtree';
 import { parseServingLine } from '../src/main/lines';
 import { freePort } from '../src/main/freeport';
+import { startDisplay } from './display';
 
 // apps/desktop, the app directory `electron .` launches. The artifacts a launch
 // runs come from the run's own snapshot, never from the checkout beside it
@@ -256,7 +257,23 @@ export async function keyboardHeld(app: ElectronApplication, win: Page): Promise
 // introspection hook. Electron's userData is set to ~/.gridwell/electron both by the
 // --user-data-dir flag and by applyUserDataOverride, so no test instance shares
 // ~/.config/gridwell-desktop with the live app or a concurrent instance.
-export const test = base.extend<Fixtures>({
+// The worker's own X display (display.ts), in DISPLAY before anything the
+// worker launches reads it. A spec that launches an app of its own extends
+// this rather than Playwright's test.
+export const displayTest = base.extend<{}, { display: string }>({
+  display: [
+    async ({}, use) => {
+      if (process.platform === 'darwin') return use('');
+      const d = await startDisplay();
+      process.env.DISPLAY = d.name;
+      await use(d.name);
+      await d.stop();
+    },
+    { scope: 'worker', auto: true },
+  ],
+});
+
+export const test = displayTest.extend<Fixtures>({
   filesRoots: [[], { option: true }],
   extraNodes: [[], { option: true }],
   farFilesRoots: [[], { option: true }],

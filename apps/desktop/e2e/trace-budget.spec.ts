@@ -43,7 +43,7 @@ async function anchored(window: Page): Promise<void> {
   );
 }
 
-test('ordinary use does no work nobody asked for', async ({ gw, home, window }, testInfo) => {
+test('ordinary use does no work nobody asked for @timing', async ({ gw, home, window }, testInfo) => {
   test.setTimeout(180_000);
   fs.writeFileSync(path.join(ROOT, 'one.txt'), 'one\n');
   const token = await loginToken(gw.origin, homePassword(home));

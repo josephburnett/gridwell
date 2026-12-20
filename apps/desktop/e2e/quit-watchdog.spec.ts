@@ -21,7 +21,7 @@ function alive(pid: number): boolean {
   }
 }
 
-test('a renderer that stalls its unload does not hold the quit past the watchdog', async ({ window, electronApp }) => {
+test('a renderer that stalls its unload does not hold the quit past the watchdog @timing', async ({ window, electronApp }) => {
   const pid = await electronApp.evaluate(
     () => (globalThis as { __gwSidecarPid?: number }).__gwSidecarPid ?? null,
   );

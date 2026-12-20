@@ -1,4 +1,6 @@
 import { defineConfig } from '@playwright/test';
+import { workers } from './e2e/display';
+import { PROJECTS } from './e2e/projects';
 
 // Browser-mode e2e (`make check-web`). The same wasm client `make check-e2e`
 // exercises under Electron, served by `gridwell serve` and loaded in a plain
@@ -16,8 +18,10 @@ export default defineConfig({
   // launched from.
   globalSetup: './e2e/global-setup.ts',
   globalTeardown: './e2e/global-teardown.ts',
+  // Headless, so a worker needs no display; each test has its own node.
   fullyParallel: false,
-  workers: 1,
+  workers: workers(),
+  projects: PROJECTS,
   forbidOnly: !!process.env.CI,
   retries: 0,
   timeout: 90_000,

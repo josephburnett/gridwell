@@ -171,7 +171,7 @@ async function measure(window: Page, gw: GridwellDriver, home: any, electronApp:
   return before.lines;
 }
 
-test('a grid of many long texts zooms and pans within the paint budget', async ({ gw, home, window, electronApp }, testInfo) => {
+test('a grid of many long texts zooms and pans within the paint budget @timing', async ({ gw, home, window, electronApp }, testInfo) => {
   test.setTimeout(240_000);
   const ids = new Set<string>();
   const { f, entered } = await enter(gw, electronApp, async (grid) => {
@@ -218,7 +218,7 @@ test('a grid of many long texts zooms and pans within the paint budget', async (
   await measure(window, gw, home, electronApp, f, testInfo, report);
 });
 
-test('a grid of many doors over many tiles zooms and pans within the paint budget', async ({ gw, home, window, electronApp }, testInfo) => {
+test('a grid of many doors over many tiles zooms and pans within the paint budget @timing', async ({ gw, home, window, electronApp }, testInfo) => {
   test.setTimeout(300_000);
   let children = 0;
   const { f } = await enter(gw, electronApp, async (grid) => {
@@ -251,7 +251,7 @@ function codeNote(i: number, lang: string): string {
 // coloured code or not (Joe, 2026-12-07: "I would like syntax highlighting
 // with color on rendered files").
 for (const [lang, how] of [['go', 'coloured'], ['', 'uncoloured']]) {
-  test(`a grid of rendered texts with ${how} code zooms and pans within the paint budget`, async ({ gw, home, window, electronApp }, testInfo) => {
+  test(`a grid of rendered texts with ${how} code zooms and pans within the paint budget @timing`, async ({ gw, home, window, electronApp }, testInfo) => {
     test.setTimeout(240_000);
     const ids = new Set<string>();
     const { f } = await enter(gw, electronApp, async (grid) => {
@@ -289,7 +289,7 @@ for (const [lang, how] of [['go', 'coloured'], ['', 'uncoloured']]) {
 // pictures (80 ms p95 when every new tile was made in the paint that met it).
 const ALLOWANCE_MB = 128;
 const PICTURE_MB = 2.5;
-test('a pan across many rendered notes holds only the pictures on screen', async ({ gw, home, window, electronApp }, testInfo) => {
+test('a pan across many rendered notes holds only the pictures on screen @timing', async ({ gw, home, window, electronApp }, testInfo) => {
   test.setTimeout(300_000);
   const COLS = 50;
   const at = new Map<string, [number, number]>();

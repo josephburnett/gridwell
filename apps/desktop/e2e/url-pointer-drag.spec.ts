@@ -110,7 +110,7 @@ async function drag(
 }
 
 for (const where of ['edge', 'view'] as const) {
-  test(`a right-drag split pressed on a live url pane's ${where} draws its line at the pointer on every move`, async ({
+  test(`a right-drag split pressed on a live url pane's ${where} draws its line at the pointer on every move @timing`, async ({
     electronApp,
     gw,
     window,
@@ -139,7 +139,7 @@ for (const where of ['edge', 'view'] as const) {
   });
 }
 
-test('a left-drag of the divider beside a live url view draws the boundary at the pointer on every move', async ({
+test('a left-drag of the divider beside a live url view draws the boundary at the pointer on every move @timing', async ({
   electronApp,
   gw,
   window,
