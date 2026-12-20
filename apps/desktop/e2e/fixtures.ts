@@ -2,7 +2,7 @@ import { test as base, _electron as electron, ElectronApplication, Page } from '
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import * as net from 'node:net';
-import { spawn, ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, ChildProcess } from 'node:child_process';
 import { GridwellDriver } from './driver';
 import { dumpNow } from './trace';
 import { setOracleAuth } from './oracle';
@@ -169,7 +169,7 @@ export async function loginToken(origin: string, password: string): Promise<stri
 
 // Blames a leaked sidecar on the test that caused it, rather than on a later
 // one hitting a stale port or database lock.
-async function assertSidecarExited(pid: number | null): Promise<void> {
+async function assertSidecarExited(pid: number | null, closing: CloseTimes): Promise<void> {
   if (pid == null) return;
 
   // before-quit SIGTERMs the sidecar; 3 s to exit cleanly.
@@ -185,10 +185,33 @@ async function assertSidecarExited(pid: number | null): Promise<void> {
   }
 
   throw new Error(
-    `e2e teardown leak: sidecar (pid ${pid}) still running after app.close(). ` +
-      'This test did not clean up properly (e.g. a live shell tile was left open). ' +
-      'The sidecar must exit before the next test starts or port/DB locks will bleed.',
+    `e2e teardown leak: sidecar (pid ${pid}) still running ${Date.now() - closing.began} ms after app.close(); ` +
+      `${closing.said()}; a parent pid of 1 is a sidecar the app never stopped:\n` +
+      spawnSync('ps', ['-o', 'pid,ppid,stat,etime,command', '-p', String(pid)], { encoding: 'utf8' }).stdout,
   );
+}
+
+// What the teardown knows of the app's quit: when the close began, when the
+// app's process exited, and the last step the quit sequence logged
+// (src/main/quit.ts), which names what a stuck quit waits on.
+class CloseTimes {
+  began = 0;
+  exited: number | null = null;
+  step = 'no quit step logged';
+
+  constructor(proc: ChildProcess | null) {
+    const hear = (d: Buffer) => {
+      for (const m of String(d).matchAll(/\[quit\] [^\n]*/g)) this.step = m[0];
+    };
+    proc?.stdout?.on('data', hear);
+    proc?.stderr?.on('data', hear);
+    proc?.once('exit', () => (this.exited = Date.now()));
+  }
+
+  said(): string {
+    const exit = this.exited == null ? 'the app had not exited' : `the app exited ${this.exited - this.began} ms after it`;
+    return `${exit}; its last quit step: ${this.step}`;
+  }
 }
 
 type Fixtures = {
@@ -383,6 +406,7 @@ export const test = displayTest.extend<Fixtures>({
         ...treeEnv(),
       },
     });
+    const closing = new CloseTimes(app.process());
     await use(app);
 
     // ── Teardown (runs after every test, pass or fail) ──────────────────────
@@ -418,6 +442,7 @@ export const test = displayTest.extend<Fixtures>({
     } catch {
       // Already exited.
     }
+    closing.began = Date.now();
     const closed = await Promise.race([
       app.close().then(
         () => true,
@@ -430,7 +455,7 @@ export const test = displayTest.extend<Fixtures>({
     ]);
     const hung = !closed && proc != null && proc.exitCode === null;
     if (hung) {
-      const description = 'the app did not quit within 10s of electronApp.close(); killed';
+      const description = `the app did not quit within 10s of electronApp.close(); killed; ${closing.said()}`;
       testInfo.annotations.push({ type: 'quit-hang', description });
       console.warn(`[e2e teardown] ${description}`);
       // The sidecar would otherwise never receive before-quit's SIGTERM.
@@ -446,7 +471,7 @@ export const test = displayTest.extend<Fixtures>({
 
     // After the sidecar is gone, so no shell reconnect can start a server the
     // kill would miss.
-    await assertSidecarExited(sidecarPid);
+    await assertSidecarExited(sidecarPid, closing);
 
     removeHome(home);
     if (!closed && !hung) {
