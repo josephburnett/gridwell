@@ -128,6 +128,8 @@ interface RegistryCallbacks {
   onPointer?: (ev: PointerReport) => void;
   // A view was added over the others; the agent box's strips go back on top.
   onViewAdded?: () => void;
+  // True once the app quits: remove() then captures nothing, as no answer arrives.
+  quitting?: () => boolean;
 }
 
 // How a view is made, injected so webviews.test.ts runs the registry under
@@ -510,7 +512,7 @@ export class WebviewRegistry {
 
     // bridgeRemove in client/wasm/url_stream_client.go drops an empty freeze
     // rather than writing back, so a good preview survives.
-    const freeze = await this.stateOf(e, 'view crashed while closing — preview not updated');
+    const freeze = this.cb.quitting?.() ? noFreeze() : await this.stateOf(e, 'view crashed while closing — preview not updated');
     // Even when the capture failed: a view left attached sits blank over what
     // it ascended into, and its page outlives a window destroyed under it.
     try {

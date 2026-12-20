@@ -207,13 +207,11 @@ func (a *App) postInOrder(ws []write) {
 // doOnUnload is `do` during beforeunload. The reply can never arrive and the
 // outbox dies with the page, so the beacon form is what survives. A write
 // without one is fired and never waited on: blocking the unload handler turns
-// a quit into a hang.
+// a quit into a hang. A beacon has no answer, so then, which reads the call's,
+// never runs.
 func (a *App) doOnUnload(w write) error {
 	if w.beacon != nil {
 		if path, body, ct := w.beacon(); body != nil && a.sendBeacon(path, body, ct) {
-			if w.then != nil {
-				w.then()
-			}
 			return nil
 		}
 	}

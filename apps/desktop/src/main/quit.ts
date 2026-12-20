@@ -1,4 +1,4 @@
-import { trace } from './trace';
+import { logLine } from './trace';
 
 // The quit sequence. Quit is two-phase, because the renderer's unload flush
 // needs the views and the sidecar still alive: close the windows, wait for
@@ -31,41 +31,46 @@ interface QuitFlushDeps {
 }
 
 // One quit. Whichever comes first, the windows or the watchdog, ends the wait
-// and the teardown runs exactly once.
+// and the teardown runs exactly once. Its steps go to main's console, which
+// outlives the trace.
 export class QuitFlush {
-  // True once the wait is over, so a second before-quit lets the quit through.
-  flushed = false;
+  // True once the sidecar has been told to stop.
+  done = false;
   private started = false;
   private timer: Timer = null;
 
   constructor(private readonly deps: QuitFlushDeps) {}
 
-  begin(): void {
-    if (this.started) return;
+  // beforeQuit answers whether to hold this quit, and the first starts the
+  // teardown. Every quit is held until the sidecar is told, whoever raised it:
+  // on Linux and Windows the windows' close raises one while views detach.
+  beforeQuit(): boolean {
+    if (this.done || this.started) return !this.done;
     this.started = true;
-    trace({ src: 'quit', kind: 'begin', msg: 'closing the windows' });
+    logLine('log', '[quit] closing the windows');
     // While the windows are still up: the API dies with the sidecar, so this
     // is the last batch that can land.
     this.deps.flushTrace();
     const set = this.deps.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
-    this.timer = set(() => this.finish(), QUIT_FLUSH_WATCHDOG_MS);
-    void this.deps.closeWindows().then(
-      () => this.finish(),
-      () => this.finish(),
-    );
+    this.timer = set(() => this.finish('the watchdog fired'), QUIT_FLUSH_WATCHDOG_MS);
+    const closed = () => this.finish('the windows closed');
+    void this.deps.closeWindows().then(closed, closed);
+    return true;
   }
 
-  private finish(): void {
-    if (this.flushed) return;
-    this.flushed = true;
+  private finish(why: string): void {
+    if (this.timer === null) return;
     const clear = this.deps.clearTimer ?? ((t: Timer) => clearTimeout(t as NodeJS.Timeout));
     clear(this.timer);
     this.timer = null;
+    logLine('log', `[quit] ${why}; detaching the views`);
     // The windows are gone, so no post may be in flight from here on.
     this.deps.stopTrace();
     this.deps.stopMirror();
     const done = (): void => {
+      logLine('log', '[quit] stopping the sidecar');
       this.deps.stopSidecar();
+      this.done = true;
       this.deps.quit();
     };
     // A view that will not detach must not hold the sidecar open.

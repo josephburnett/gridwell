@@ -112,6 +112,7 @@ async function boot(): Promise<void> {
     onEscapeKey: forwarder(rootWC, EV.escapeKey),
     onViewGone: forwarder(rootWC, EV.viewGone),
     onPointer: forwarder(rootWC, EV.pointer),
+    quitting: () => quitting,
   });
   registry = reg;
   pump = new MirrorPump(async (paneIds) => {
@@ -179,10 +180,8 @@ const quitFlush = new QuitFlush({
     );
   },
   stopMirror: () => {
-    if (pump) {
-      pump.stop();
-      pump = null;
-    }
+    pump?.stop();
+    pump = null;
   },
   removeAll: () => {
     const reg = registry;
@@ -192,17 +191,13 @@ const quitFlush = new QuitFlush({
   flushTrace,
   stopTrace,
   stopSidecar: () => {
-    if (sidecar) {
-      sidecar.stop();
-      sidecar = null;
-    }
+    sidecar?.stop();
+    sidecar = null;
   },
   quit: () => app.quit(),
 });
 
 app.on('before-quit', (e) => {
   quitting = true;
-  if (quitFlush.flushed) return;
-  e.preventDefault();
-  quitFlush.begin();
+  if (quitFlush.beforeQuit()) e.preventDefault();
 });
