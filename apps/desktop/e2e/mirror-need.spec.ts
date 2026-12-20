@@ -91,9 +91,7 @@ test('a live url is captured only while another pane shows it @timing', async ({
   // records a Dump logs writes, reported.
   const paneOf = async (id: string) => (await gw.panes()).find((p) => p.id === id)!;
   await gw.focusPane(await paneOf(home.id));
-  const popped = pickFromNativeMenu(electronApp, 'Dump logs');
-  await gw.rightClickCircle();
-  await popped;
+  await pickFromNativeMenu(electronApp, 'Dump logs', () => gw.rightClickCircle());
   let file = '';
   await expect.poll(async () => {
     const n = (await window.evaluate(() => (window as any).__gridwellTest.errors())).notices.find((x: any) => x.source === 'trace');

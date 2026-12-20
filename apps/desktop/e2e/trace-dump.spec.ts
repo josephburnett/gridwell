@@ -48,9 +48,7 @@ test('Dump logs writes one file holding both halves of the trace', async ({
   const cid: string = (await window.evaluate(() => (window as any).__gridwellTest.trace())).cid;
   expect(cid, 'the client mints a cid at boot').toBeTruthy();
 
-  const popped = pickFromNativeMenu(electronApp, 'Dump logs');
-  await gw.rightClickCircle();
-  await popped;
+  await pickFromNativeMenu(electronApp, 'Dump logs', () => gw.rightClickCircle());
 
   const notice = await dumpNotice(window);
   expect(notice.severity, 'a dump that worked is not an error').toBe('info');

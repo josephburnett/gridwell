@@ -284,9 +284,7 @@ test('Clear selections empties every grid\'s set', async ({ electronApp, gw, win
   await expectSelection(gw, window, f.id, f.gridID, [a.id], 'selected here');
   expect(await onNode(gw, door.childGridId!), 'selected in the door').toEqual([b.id]);
 
-  const picked = pickFromNativeMenu(electronApp, 'Clear selections');
-  await gw.rightClickCircle();
-  await picked;
+  await pickFromNativeMenu(electronApp, 'Clear selections', () => gw.rightClickCircle());
   await expectSelection(gw, window, f.id, f.gridID, [], 'cleared here');
   await expect.poll(() => onNode(gw, door.childGridId!), { message: 'cleared in the door' }).toEqual([]);
 });
@@ -299,8 +297,6 @@ test('Clear selections empties the set a pane inside a workspace tile shows', as
   await shiftClick(gw, window, wx + 2, wy);
   await expectSelection(gw, window, inner.id, f.gridID, [a.id], 'selected inside');
 
-  const picked = pickFromNativeMenu(electronApp, 'Clear selections');
-  await gw.rightClickCircle();
-  await picked;
+  await pickFromNativeMenu(electronApp, 'Clear selections', () => gw.rightClickCircle());
   await expectSelection(gw, window, inner.id, f.gridID, [], 'cleared inside');
 });

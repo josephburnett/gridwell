@@ -3,8 +3,14 @@ import { expect } from './fixtures';
 
 // The native popup blocks under xvfb, so Menu.popup is intercepted and the
 // menu stashed; the item's own click still settles main's promise. Same trick
-// as e2e/theme.spec.ts.
-export async function pickFromNativeMenu(electronApp: ElectronApplication, label: string): Promise<void> {
+// as e2e/theme.spec.ts. The hook is in place before press runs: the hook rides
+// the inspector to main and the press rides the renderer's IPC, which keep no
+// order between them.
+export async function pickFromNativeMenu(
+  electronApp: ElectronApplication,
+  label: string,
+  press: () => Promise<void>,
+): Promise<void> {
   await electronApp.evaluate(({ Menu }) => {
     const g = globalThis as any;
     g.__gwChoiceOrigPopup = Menu.prototype.popup;
@@ -15,6 +21,7 @@ export async function pickFromNativeMenu(electronApp: ElectronApplication, label
     };
   });
   try {
+    await press();
     await expect
       .poll(() => electronApp.evaluate(() => Boolean((globalThis as any).__gwChoiceMenu)), {
         timeout: 10_000,

@@ -104,9 +104,7 @@ test('a notice pressed away leaves a record of how it went', async ({ electronAp
   await gw.waitIdle();
   // Dump logs puts up an info notice with no button, so a press on its row
   // dismisses it.
-  const popped = pickFromNativeMenu(electronApp, 'Dump logs');
-  await gw.rightClickCircle();
-  await popped;
+  await pickFromNativeMenu(electronApp, 'Dump logs', () => gw.rightClickCircle());
   await expect
     .poll(async () => (await window.evaluate(() => (window as any).__gridwellTest.errors())).notices.length, {
       timeout: 20_000,
@@ -248,9 +246,7 @@ test('a move the node never heard is taken back, and the dump says so', async ({
 test('Clear selections reads as clearing all, not as one grid\'s select', async ({ electronApp, gw, home, window }) => {
   await gw.enterSource('home');
   await gw.waitIdle();
-  const picked = pickFromNativeMenu(electronApp, 'Clear selections');
-  await gw.rightClickCircle();
-  await picked;
+  await pickFromNativeMenu(electronApp, 'Clear selections', () => gw.rightClickCircle());
 
   const token = await loginToken(gw.origin, homePassword(home));
   let cid = '';
