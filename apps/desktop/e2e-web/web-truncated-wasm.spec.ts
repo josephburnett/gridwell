@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect } from '../e2e/expect';
 import { test, authenticate } from './fixtures';
 
 // A wasm download that ends early must say so. The gzip sidecar carries no

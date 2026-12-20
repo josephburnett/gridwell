@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect } from './expect';
 import { GridwellDriver } from './driver';
 import { tileAt } from './oracle';
 import { settle } from './cadence';

@@ -505,4 +505,4 @@ export const test = displayTest.extend<Fixtures>({
 });
 
 // So specs import expect from './fixtures' without a second import.
-export { expect } from '@playwright/test';
+export { expect } from './expect';

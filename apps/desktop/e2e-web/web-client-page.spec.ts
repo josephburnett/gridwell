@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect } from '../e2e/expect';
 import { test } from './fixtures';
 import { dumpViaAPI } from '../e2e/trace';
 

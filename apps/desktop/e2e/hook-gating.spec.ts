@@ -1,4 +1,5 @@
-import { expect, _electron as electron } from '@playwright/test';
+import { _electron as electron } from '@playwright/test';
+import { expect } from './expect';
 import * as path from 'node:path';
 import { test, displayTest as base, seedHome } from './fixtures';
 import { treeEnv } from './runtree';

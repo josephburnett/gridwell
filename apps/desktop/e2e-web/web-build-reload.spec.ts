@@ -1,4 +1,5 @@
-import { test as base, expect, Page, Route } from '@playwright/test';
+import { test as base, Page, Route } from '@playwright/test';
+import { expect } from '../e2e/expect';
 import { seedHome } from '../e2e/fixtures';
 import { removeHome } from '../e2e/homes';
 import { RestartableServe, Served, freePort, authenticate, authHeaders } from './fixtures';

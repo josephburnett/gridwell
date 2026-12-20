@@ -1,4 +1,5 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base } from '@playwright/test';
+import { expect } from '../e2e/expect';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawnServe, stopServe, authenticate, freePort } from './fixtures';

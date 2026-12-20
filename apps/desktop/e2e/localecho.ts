@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect } from './expect';
 import type { Page } from '@playwright/test';
 import type { GridwellDriver } from './driver';
 
