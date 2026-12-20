@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect, homePassword } from './fixtures';
 import { Agent, AgentRefusal, Hand, holding } from './agent';
-import { createText, createTile, getGrid, getTile, tileAt, trashed } from './oracle';
+import { createText, createTile, getGrid, getTile, mcpTool, tileAt, trashed } from './oracle';
+import { settle } from './cadence';
 import type { GridwellDriver } from './driver';
 
 // An agent's pointer on a screen the user handed it (CLAUDE.md, Experience,
@@ -187,4 +188,39 @@ test("the user's own click mid-command takes the screen back, and acts", async (
   await expect.poll(async () => (await gw.focused()).path).toEqual([door.id]);
   expect((await at(origin, f.gridID, 'text', cx + 2, cy))?.id, 'the drag snapped back').toBe(text.id);
   await expect(h.press({ pane: f.id })).rejects.toThrow(/not handed/);
+});
+
+test('an open workspace replaced under a command answers once it settles, with the new sight', async ({ gw, window, home }) => {
+  await gw.enterSource('home');
+  const f = await gw.focused();
+  const wx = Math.round(f.cx);
+  const wy = Math.round(f.cy);
+  await gw.openMenu();
+  await gw.dragCreate('workspace', wx, wy);
+  const ws = tileAt(await gw.getGrid(f.gridID), 'workspace', wx, wy)!;
+  const c = await gw.cadences();
+  await gw.descendCell(wx, wy);
+  await gw.waitIdle();
+  await settle(window, c.workspaceSaveMs);
+  await gw.splitFocusedPaneVertical();
+  await expect
+    .poll(async () => (await mcpTool(gw.origin, 'read_tiles', { ids: [ws.id] })).tiles[0].layout?.root?.split, { timeout: 10_000 })
+    .toBeTruthy();
+  await gw.waitIdle();
+  await settle(window, c.workspaceSaveMs);
+  const h = await hand(window, home);
+  const p = (await h.look()).panes.find((x: any) => x.focused);
+  // A long pan across the pane, and another writer's four panes landing
+  // while it plays.
+  const pressing = h.press({ pane: p.id }, { to: { point: { x: p.rect.x + 10, y: p.rect.y + 10 } } });
+  const layout = (await mcpTool(gw.origin, 'read_tiles', { ids: [ws.id] })).tiles[0].layout;
+  const leaf = { pane: { place: layout.root.split.a.pane.place } };
+  const four = {
+    root: { split: { dir: 'v', ratio: 0.5, a: { split: { dir: 'h', ratio: 0.5, a: leaf, b: leaf } }, b: { split: { dir: 'h', ratio: 0.5, a: leaf, b: leaf } } } },
+  };
+  const wrote = await mcpTool(gw.origin, 'write', { items: [{ id: ws.id, layout: four, version: layout.version }] });
+  expect(wrote.items[0].verdict).toBe('ok');
+  const s = await pressing;
+  expect(s.panes.length, 'the answer is the sight after the adopted layout').toBe(4);
+  expect(s.unsettled).toBeUndefined();
 });
