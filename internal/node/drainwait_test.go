@@ -28,27 +28,19 @@ func setCloseDrainWait(t *testing.T, d time.Duration) time.Duration {
 	return closeDrainWait
 }
 
-// nodeServing is a node whose web API runs handle, on a real listener, with
-// the production wiring of request contexts: one cancellable base context that
-// Close cancels. It returns once a request is inside the handler.
-func nodeServing(t *testing.T, handle func(ctx context.Context)) *Node {
+// nodeOn is a node whose web API runs h on a real listener, with the
+// production wiring of request contexts: one cancellable base context that
+// Close cancels.
+func nodeOn(t *testing.T, h http.Handler) *Node {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "gridwell.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := make(chan struct{})
-	var once bool
 	requestCtx, cancel := context.WithCancel(context.Background())
 	// The API's one server shape, so the drain under test is the one the node
 	// runs.
-	srv := server.WebAPIServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !once {
-			once = true
-			close(in)
-		}
-		handle(r.Context())
-	}))
+	srv := server.WebAPIServer(h)
 	srv.BaseContext = func(net.Listener) context.Context { return requestCtx }
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -57,9 +49,23 @@ func nodeServing(t *testing.T, handle func(ctx context.Context)) *Node {
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	// A Node always holds a cache store, unavailable or not, as Start builds it.
-	n := &Node{Ln: ln, st: st, cache: sourcecache.Unavailable("no cache in this test"), webSrv: srv, cancelRequest: cancel}
+	return &Node{Ln: ln, st: st, cache: sourcecache.Unavailable("no cache in this test"), webSrv: srv, cancelRequest: cancel}
+}
+
+// nodeServing is nodeOn running handle, returned once a request is inside it.
+func nodeServing(t *testing.T, handle func(ctx context.Context)) *Node {
+	t.Helper()
+	in := make(chan struct{})
+	var once bool
+	n := nodeOn(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !once {
+			once = true
+			close(in)
+		}
+		handle(r.Context())
+	}))
 	go func() {
-		res, err := http.Get("http://" + ln.Addr().String() + "/")
+		res, err := http.Get("http://" + n.Ln.Addr().String() + "/")
 		if err == nil {
 			res.Body.Close()
 		}
@@ -119,5 +125,34 @@ func TestCloseReturnsAsSoonAsTheAPIsEmpty(t *testing.T) {
 	}
 	if took := time.Since(start); took >= wait {
 		t.Fatalf("Close took %v; a request that ends on the cancellation must not wait out closeDrainWait (%v)", took, wait)
+	}
+}
+
+// A connection that has sent no request has nothing to drain, whoever opened
+// it: a client's spare socket, a browser's preconnect. net/http counts one as
+// in flight for its first five seconds, so without the API's own close the
+// node's shutdown waits on a peer that may never speak.
+func TestCloseDoesNotWaitOnAConnectionThatSentNothing(t *testing.T) {
+	wait := setCloseDrainWait(t, 3*time.Second)
+	n := nodeOn(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	c, err := net.Dial("tcp", n.Ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	// A request on another connection, answered, so the silent one has been
+	// accepted before Close runs.
+	res, err := http.Get("http://" + n.Ln.Addr().String() + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+
+	start := time.Now()
+	if err := n.Close(); err != nil {
+		t.Fatalf("Close = %v after %v, want nil: a connection that sent nothing has nothing in flight", err, time.Since(start))
+	}
+	if took := time.Since(start); took >= wait/3 {
+		t.Fatalf("Close took %v with a silent connection open; it has nothing to drain (closeDrainWait %v)", took, wait)
 	}
 }

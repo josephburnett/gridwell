@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 
 	"google.golang.org/grpc"
@@ -31,11 +32,21 @@ func (s *Server) WebHandler() http.Handler { return s.authWrap(s.mux) }
 // BaseContext per its own listener. ReadHeaderTimeout stays here alone,
 // because this API carries no raw-gRPC stream for a deadline to cut, and the
 // absent Protocols is what refuses raw gRPC (TestWebAPIServesNoGRPC).
+// Shutdown closes a connection that has sent no request, a client's spare
+// socket or a browser's preconnect: net/http counts one as in flight for its
+// first five seconds, and it has nothing to drain.
 func WebAPIServer(h http.Handler) *http.Server {
-	return &http.Server{
-		Handler:           h,
-		ReadHeaderTimeout: 10 * time.Second,
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	var silent sync.Map
+	srv.ConnState = func(c net.Conn, st http.ConnState) {
+		if st == http.StateNew {
+			silent.Store(c, nil)
+		} else {
+			silent.Delete(c)
+		}
 	}
+	srv.RegisterOnShutdown(func() { silent.Range(func(c, _ any) bool { c.(net.Conn).Close(); return true }) })
+	return srv
 }
 
 // ConnectionHandler is the connection API: the Gridwell service over raw gRPC,
