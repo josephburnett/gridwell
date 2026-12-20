@@ -1,6 +1,8 @@
 # The heavy gates, on PRs and main: the browser suite, the connection spawn,
 # direct and partition gates, whose sshd is self-contained through dialtest,
-# and the full Electron e2e under xvfb. PW_FLAGS=--retries=1 gives each suite
+# and the full Electron e2e, its parallel project in shards and its timing
+# project on a runner of its own; gates-ok is the one check that says all
+# of them passed. PW_FLAGS=--retries=1 gives each suite
 # one retry, and the target that runs it fails the job on a retry that passed
 # an unledgered spec (scripts/flaky-report.mjs), so the retry is never silent.
 # Every gate here is a Makefile target and this file only sequences them,
@@ -74,24 +76,24 @@ jobs:
           name: macos-press-results
           path: apps/desktop/test-results/
           retention-days: 7
+  # The Electron suite's parallel project in SHARDS shards, each runner
+  # running it on its own workers and displays (e2e/display.ts). Each shard's
+  # make target audits its own report, so a retry that passed in any shard
+  # fails that shard.
   electron-e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
+      SHARDS: 4
       # Electron's SUID sandbox helper needs a root-owned mode-4755 binary,
       # which a runner cannot provide. The dev box uses the same switch
       # under its user-namespace xvfb.
       ELECTRON_DISABLE_SANDBOX: "1"
     steps:
       - uses: actions/checkout@v4
-        with:
-          # The shim report below reads commit messages, and the default
-          # depth-1 checkout has none to read.
-          fetch-depth: 0
-      # A shim commit's message is the only record that a gate ran, since
-      # `make check` executes none of client/wasm. This warns rather than
-      # fails: a name in a message is a claim, and this job is the proof.
-      - name: shim commits that name no gate
-        run: ./scripts/gates-named.sh "${{ github.event.pull_request.base.sha || github.event.before }}..${{ github.sha }}"
       # Every live shell rides a tmux (internal/local/tmux), so it
       # is pinned present rather than trusted to the runner image.
       - name: system deps
@@ -124,6 +126,7 @@ jobs:
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ hashFiles('apps/desktop/package-lock.json') }}
+      # --with-deps brings Xvfb, which each worker starts for itself.
       - name: node modules + playwright
         run: |
           cd apps/desktop && npm ci
@@ -131,18 +134,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: build
         run: make build
-      - name: electron harnesses
-        run: make check-electron
-      - name: pre-e2e socket dir evidence
-        run: ls -ldn /tmp/tmux-* 2>/dev/null || echo "no /tmp/tmux-* before e2e"
       - name: e2e
-        run: make check-e2e PW_FLAGS=--retries=1
-        env:
-          GRIDWELL_E2E_VERBOSE: "1"
-      # The latency gate, with no retry: a gesture that waits on the far
-      # node is a cell in far-session.json, never a flake.
-      - name: latency gate
-        run: make check-far
+        run: make check-e2e E2E_PROJECTS=parallel PW_FLAGS="--retries=1 --shard=${{ matrix.shard }}/$SHARDS"
         env:
           GRIDWELL_E2E_VERBOSE: "1"
       # Traces and error-context for every failed spec. A runner-only
@@ -157,6 +150,78 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-test-results
+          name: e2e-test-results-${{ matrix.shard }}
           path: apps/desktop/test-results/
           retention-days: 7
+  # What must not share a loaded runner: the timing project, one spec at a
+  # time (e2e/projects.ts), the latency gate, and the live-tile harnesses.
+  electron-timing:
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_DISABLE_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The shim report below reads commit messages, and the default
+          # depth-1 checkout has none to read.
+          fetch-depth: 0
+      # A shim commit's message is the only record that a gate ran, since
+      # `make check` executes none of client/wasm. This warns rather than
+      # fails: a name in a message is a claim, and these jobs are the proof.
+      - name: shim commits that name no gate
+        run: ./scripts/gates-named.sh "${{ github.event.pull_request.base.sha || github.event.before }}..${{ github.sha }}"
+      - name: system deps
+        run: sudo apt-get update && sudo apt-get install -y tmux
+      - name: tmux socket dir hygiene
+        run: |
+          sudo rm -rf "/tmp/tmux-$(id -u)"
+          mkdir -m 700 "/tmp/tmux-$(id -u)"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: cache the Electron runtime
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('apps/desktop/package-lock.json') }}
+      - name: node modules + playwright
+        run: |
+          cd apps/desktop && npm ci
+          node node_modules/electron/install.js
+          npx playwright install --with-deps chromium
+      - name: build
+        run: make build
+      - name: electron harnesses
+        run: make check-electron
+      - name: timing specs
+        run: make check-e2e E2E_PROJECTS=timing PW_FLAGS=--retries=1
+        env:
+          GRIDWELL_E2E_VERBOSE: "1"
+      # The latency gate, with no retry: a gesture that waits on the far
+      # node is a cell in far-session.json, never a flake.
+      - name: latency gate
+        run: make check-far
+        env:
+          GRIDWELL_E2E_VERBOSE: "1"
+      - name: upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-results-timing
+          path: apps/desktop/test-results/
+          retention-days: 7
+  # The one check a merge waits on: every gate job above passed.
+  gates-ok:
+    if: always()
+    needs: [web-and-connections, macos-press, electron-e2e, electron-timing]
+    runs-on: ubuntu-latest
+    steps:
+      - name: every gate passed
+        run: |
+          echo '${{ toJSON(needs) }}'
+          test '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}' = false
