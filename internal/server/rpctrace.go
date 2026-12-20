@@ -10,8 +10,9 @@ package server
 // request id, tells apart from this node's own.
 // kv["id"] is the entity the request is about; see rpc.EntityOf. kv["session"]
 // is the client session it names; see sessionOf. A select's span carries its
-// counts and flags, since the ids it names are not one entity, and a list
-// read its n (rpc.ListLen).
+// counts and flags, since the ids it names are not one entity, a list read
+// its n (rpc.ListLen), and a SetTile that writes a preview its JPEG's bytes
+// as preview, so a dump says when each tile's preview was last written.
 
 import (
 	"context"
@@ -69,6 +70,9 @@ func (s *span) saw(msg any) {
 		s.add("clear", strconv.FormatBool(sel.GetClear()))
 		s.add("recurse", strconv.FormatBool(sel.GetRecurse()))
 		s.add("all", strconv.FormatBool(sel.GetAll()))
+	}
+	if t, ok := msg.(*pb.SetTileRequest); ok && len(t.GetPreview()) > 0 {
+		s.add("preview", strconv.Itoa(len(t.GetPreview())))
 	}
 	if n := rpc.ListLen(msg); n > 0 {
 		s.add("n", strconv.Itoa(n))

@@ -160,3 +160,27 @@ func TestAViewUnionRecordCountsItsGrids(t *testing.T) {
 	}
 	t.Fatal("no view/union record")
 }
+
+// A SetTile that writes a preview says its size on both of its span's
+// records, so a dump says when each tile's preview was last written; one
+// that writes none says nothing of it.
+func TestASetTileSpanNamesThePreviewItWrites(t *testing.T) {
+	for req, preview := range map[string][]byte{"rq-preview": make([]byte, 7), "rq-nopreview": nil} {
+		s := rpcSpan("web", req, "/gridwell.v1.Gridwell/SetTile", &gridwellv1.SetTileRequest{TileId: "n/5", Preview: preview})
+		s.end(nil, "")
+		want := map[bool]string{true: "7"}[preview != nil]
+		n := 0
+		for _, rec := range trace.Default().Snapshot() {
+			if rec.KV["req"] != req {
+				continue
+			}
+			n++
+			if rec.KV["id"] != "n/5" || rec.KV["preview"] != want {
+				t.Errorf("%s kv = %v, want id n/5 and preview %q", rec.Msg, rec.KV, want)
+			}
+		}
+		if n != 2 {
+			t.Errorf("%s: %d records, want the span's two", req, n)
+		}
+	}
+}
