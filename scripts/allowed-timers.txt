@@ -18,6 +18,7 @@ client/wasm/agent.go:settle | poll | an agent's command waits for the page to se
 client/wasm/agent.go:agentPressCmd | bound | the gap between an agent's pointer events, a frame, so the paints and flights between a hand's events happen between its own
 client/wasm/agent.go:agentPagePress | bound | the gap between an agent's pointer events into a live page, a frame, as between a hand's
 client/wasm/agent_keys.go:agentKey | bound | the gap between an agent's keys, a frame, as between a hand's
+client/wasm/agent_keys.go:pageKey | bound | the gap between an agent's keys into a live page, a frame, as between a hand's
 client/wasm/touch.go:HoldMs | bound | the long-press hold: a touch held this long becomes the right button
 apps/desktop/src/main/sidecar.ts:arm | debounce | the sidecar's silence deadline, re-armed on every line it prints
 apps/desktop/src/main/webviews.ts:focusSettle | debounce | the live view's focus settle

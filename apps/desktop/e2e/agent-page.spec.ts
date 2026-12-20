@@ -213,3 +213,27 @@ test("an agent's call ending mid-drag on the page lets go and splits nothing, an
   }
 });
 
+// An agent's typing reaches the page's focused field as the user's does,
+// its keys edit there, and no record a dump reads spells what it typed.
+test("an agent types into a live page's field, and the dump spells none of it", async ({ electronApp, gw, window, home }) => {
+  const page = await servePage();
+  try {
+    const { urlPane, h } = await heldBeside(electronApp, gw, window, home, page.url);
+    const s0 = await h.look();
+    const live = s0.panes.find((x: any) => x.id === urlPane).live;
+    // The field's middle, at the view's own zoom.
+    const zoom = await electronApp.evaluate((_e, id) => (globalThis as any).__gwRegistry.webContentsFor(id).getZoomFactor(), urlPane);
+    let s = await h.press({ point: { x: live.rect.x + 120 * zoom, y: live.rect.y + 32 * zoom } });
+    expect(s.keyboard).toEqual({ owner: 'page', pane: urlPane });
+    await expect.poll(() => pageEval(electronApp, urlPane, 'document.activeElement && document.activeElement.id')).toBe('i');
+    s = await h.type('swordfish');
+    expect(s.control.state).toBe('taken');
+    await expect.poll(() => pageEval(electronApp, urlPane, "document.getElementById('i').value")).toBe('swordfish');
+    await h.key('Backspace', 'Backspace');
+    await expect.poll(() => pageEval(electronApp, urlPane, "document.getElementById('i').value")).toBe('swordfi');
+    const dump = await h.agent.call('dump', { limit: 2000 });
+    expect(JSON.stringify(dump)).not.toContain('swordfi');
+  } finally {
+    page.close();
+  }
+});

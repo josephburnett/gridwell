@@ -18,17 +18,22 @@ import (
 
 // An agent's keys and typing, which go to the keyboard's owner
 // (gesture.Keyboard) through that owner's own input path: the open input's
-// text, the raw editor's edit, or the canvas's key handlers. A live terminal
-// and a live page take none of them (sight.KeysRefusal).
+// text, the raw editor's edit, the canvas's key handlers, or a live page's,
+// which main injects into its view. A live terminal takes none of them
+// (sight.KeysRefusal).
 
 // keysOwner is the keyboard's owner an agent's keys go to and its element,
 // holding the focus, or why they are refused.
 func (a *App) keysOwner() (gesture.Owner, js.Value, error) {
 	o := a.keyboardOwner()
-	if why := sight.KeysRefusal(o.Kind); why != "" {
+	if why := sight.KeysRefusal(o.Kind, a.caps.LiveURL); why != "" {
 		return o, js.Value{}, errors.New(why)
 	}
 	a.applyKeyboard(false)
+	if o.Kind == gesture.OwnerPage {
+		// Main holds the page's focus (WebviewRegistry.applyKeyboard).
+		return o, js.Value{}, nil
+	}
 	el := a.keyboardElement(o)
 	if o.Kind != gesture.OwnerCanvas && !holdsKeyboard(el, a.doc.Get("activeElement")) {
 		return o, el, fmt.Errorf("refused: the %s does not hold the focus", o.Kind)
@@ -53,6 +58,15 @@ func (a *App) agentTypeCmd(r *actRun, raw string) error {
 	}
 	a.emit(traceevent.AgentInput(r.id, sight.Type, 0, 0, 0, 0, fmt.Sprint(len([]rune(args.Text)), " characters into the ", o.Kind)))
 	switch o.Kind {
+	case gesture.OwnerPage:
+		for _, ch := range args.Text {
+			if r.ended != "" {
+				return nil
+			}
+			if err := a.pageKey(o, sight.KeyStroke{Key: string(ch), Code: sight.CodeOf(ch)}); err != nil {
+				return err
+			}
+		}
 	case gesture.OwnerEditor:
 		start := el.Get("selectionStart").Int()
 		if !a.applyTextareaEdit(el, textedit.ListEdit{Start: start, End: el.Get("selectionEnd").Int(), Insert: args.Text,
@@ -102,9 +116,28 @@ func (a *App) agentKeyCmd(r *actRun, raw string) error {
 			named = "a character"
 		}
 		a.emit(traceevent.AgentInput(r.id, sight.Key, 0, 0, 0, 0, named+" to the "+o.Kind.String()))
+		if o.Kind == gesture.OwnerPage {
+			if err := a.pageKey(o, k); err != nil {
+				return err
+			}
+			continue
+		}
 		a.agentKey(o, el, k)
 	}
 	return nil
+}
+
+// pageKey presses one key on the live page holding the keyboard, as main
+// injects it into the view (CH.agentKeys), a frame before the next.
+func (a *App) pageKey(o gesture.Owner, k sight.KeyStroke) error {
+	names := []any{}
+	for _, n := range k.Mods.Names() {
+		names = append(names, n)
+	}
+	key := map[string]any{"key": k.Key, "modifiers": names, "typed": k.Printable()}
+	err := a.pageKeys(map[string]any{"paneId": o.Pane, "keys": []any{key}})
+	time.Sleep(agentFrame)
+	return err
 }
 
 // agentKey dispatches one key at el, and does what the browser does for a

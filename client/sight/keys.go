@@ -102,13 +102,14 @@ func CheckKeys(keys []string) error {
 // KeysRefusal is why the keyboard's owner takes no agent's keys, "" where it
 // takes them: a live terminal is a shell's, and an agent reaches no shell
 // (Joe, 2026-12-19: "let's lift all but shells. for both sets."); a live
-// page's keys are not yet built.
-func KeysRefusal(owner gesture.OwnerKind) string {
-	switch owner {
-	case gesture.OwnerTerminal:
+// page takes them only where the client can reach into it, pageKeys, as the
+// desktop app's main injects them into the view.
+func KeysRefusal(owner gesture.OwnerKind, pageKeys bool) string {
+	switch {
+	case owner == gesture.OwnerTerminal:
 		return "refused: a live terminal holds the keyboard, and shells are not reachable by an agent"
-	case gesture.OwnerPage:
-		return "refused: a live page holds the keyboard; typing into a page is not built yet"
+	case owner == gesture.OwnerPage && !pageKeys:
+		return "refused: a live page holds the keyboard, and this client cannot reach into a live page"
 	}
 	return ""
 }

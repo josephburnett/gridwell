@@ -286,6 +286,12 @@ func (a *App) pagePointer(fields map[string]any) error {
 	return toPage(func(ok func(js.Value), fail func()) bool { return a.bridgeVerb("agentPointer", fields, ok, fail) })
 }
 
+// pageKeys sends an agent's keys to main for a live page (CH.agentKeys) and
+// waits for its verdict.
+func (a *App) pageKeys(fields map[string]any) error {
+	return toPage(func(ok func(js.Value), fail func()) bool { return a.bridgeVerb("agentKeys", fields, ok, fail) })
+}
+
 // toPage is the verdict main answers an agent's input for a live page: nil
 // taken, or why not.
 func toPage(send func(ok func(js.Value), fail func()) bool) error {

@@ -78,8 +78,9 @@ const VERBS = {
   setAgentBox: CH.setAgentBox,
   // A look's picture of the window as the user sees it; see PictureArgs.
   pictureScreen: CH.pictureScreen,
-  // An agent's pointer into a live page; see AgentPointerArgs.
+  // An agent's pointer and keys into a live page; see AgentPointerArgs.
   agentPointer: CH.agentPointer,
+  agentKeys: CH.agentKeys,
 } as const;
 
 // The verbs web/index.html's loader calls, outside the wasm, which

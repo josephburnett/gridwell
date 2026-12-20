@@ -43,19 +43,19 @@ test('keys go only to a live page on screen that holds the keyboard', () => {
 });
 
 test('a key is its press, the text it types, and its release', () => {
-  assert.deepEqual(keyEvents({ key: 'a', modifiers: [], text: 'a' }), [
+  assert.deepEqual(keyEvents({ key: 'a', modifiers: [], typed: 'a' }), [
     { type: 'keyDown', keyCode: 'a', modifiers: [] },
     { type: 'char', keyCode: 'a', modifiers: [] },
     { type: 'keyUp', keyCode: 'a', modifiers: [] },
   ]);
-  assert.deepEqual(keyEvents({ key: 'Enter', modifiers: [], text: '' }).map((e) => [e.type, e.keyCode]), [
+  assert.deepEqual(keyEvents({ key: 'Enter', modifiers: [], typed: '' }).map((e) => [e.type, e.keyCode]), [
     ['keyDown', 'Enter'],
     ['char', '\r'],
     ['keyUp', 'Enter'],
   ]);
-  assert.deepEqual(keyEvents({ key: 'ArrowLeft', modifiers: ['shift'], text: '' }).map((e) => [e.type, e.keyCode, e.modifiers]), [
+  assert.deepEqual(keyEvents({ key: 'ArrowLeft', modifiers: ['shift'], typed: '' }).map((e) => [e.type, e.keyCode, e.modifiers]), [
     ['keyDown', 'Left', ['shift']],
     ['keyUp', 'Left', ['shift']],
   ]);
-  assert.deepEqual(keyEvents({ key: 'a', modifiers: ['ctrl'], text: '' }).map((e) => e.type), ['keyDown', 'keyUp'], 'a chord types nothing');
+  assert.deepEqual(keyEvents({ key: 'a', modifiers: ['ctrl'], typed: '' }).map((e) => e.type), ['keyDown', 'keyUp'], 'a chord types nothing');
 });

@@ -24,11 +24,11 @@ export interface AgentPointerArgs {
 }
 
 // One key as client/sight.KeyStroke carries it: the DOM key, the modifiers
-// held, and the text it types, '' for none.
+// held, and what it types, '' for none.
 interface AgentKey {
   key: string;
   modifiers: string[];
-  text: string;
+  typed: string;
 }
 
 // CH.agentKeys's payload: keys pressed in turn on the page in paneId.
@@ -135,7 +135,7 @@ export function keyEvents(k: AgentKey): KeyboardInputEvent[] {
   const keyCode = ELECTRON_KEYS[k.key] ?? k.key;
   const modifiers = modsOf(k.modifiers);
   const out: KeyboardInputEvent[] = [{ type: 'keyDown', keyCode, modifiers }];
-  const text = k.key === 'Enter' && modifiers.length === 0 ? '\r' : k.text;
+  const text = k.key === 'Enter' && modifiers.length === 0 ? '\r' : k.typed;
   if (text) out.push({ type: 'char', keyCode: text, modifiers });
   out.push({ type: 'keyUp', keyCode, modifiers });
   return out;

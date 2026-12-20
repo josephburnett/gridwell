@@ -29,7 +29,7 @@ import { choiceMenuTemplate } from './contextmenu';
 import { WebviewRegistry } from './webviews';
 import { AgentBox, AgentBoxArgs } from './agentbox';
 import type { PictureArgs, PictureResult } from './picture';
-import type { AgentPointerArgs } from './agentinput';
+import type { AgentKeysArgs, AgentPointerArgs } from './agentinput';
 import { handOverTrace, logLine, trace } from './trace';
 import { IpcTotals, statsRecords } from './mainstats';
 import { clientExited, menuChose, menuOpened } from './viewtrace';
@@ -124,6 +124,7 @@ export function registerWebviewIpc(
     box.set(a);
   });
   handle(CH.agentPointer, (a: AgentPointerArgs): string => registry.agentPointer(a));
+  handle(CH.agentKeys, (a: AgentKeysArgs): string => registry.agentKeys(a));
   handle(CH.pictureScreen, (a: PictureArgs): Promise<PictureResult> => registry.picture(a, box.drawn()));
   handle(CH.place, (a: PlaceArgs): Promise<void> => {
     return registry.place(a.paneId, a.tileId, a.url, a.bounds, a.contentZoom ?? 0, a.history ?? '', a.hidden ?? false, a.gen ?? 0);

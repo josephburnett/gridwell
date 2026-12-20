@@ -56,9 +56,12 @@ test('a url tile made through the entry modal: the swatch, the address, Enter', 
   expect(s.keyboard.owner).toBe('input');
   s = await h.key('Enter');
   await expect.poll(async () => (await made())?.urlString ?? '').toContain('/wasm_exec.js');
-  // A live page now holds the keyboard, and typing into a page is not built.
+  // A live page now holds the keyboard, and typing goes to it as the
+  // user's does (agent-page.spec.ts), the screen still the agent's.
   await expect.poll(async () => (await h.look()).keyboard.owner, { timeout: 15_000 }).toBe('page');
-  await expect(h.type('x')).rejects.toThrow(/typing into a page is not built yet/);
+  s = await h.type('x');
+  expect(s.keyboard.owner).toBe('page');
+  expect(s.control.state).toBe('taken');
 });
 
 test('typing into a raw text saves the body, as one edit', async ({ gw, window, home }) => {

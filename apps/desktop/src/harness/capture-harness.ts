@@ -1025,7 +1025,7 @@ app.whenReady().then(async () => {
   if ((agentPresses.length as number) !== 2 || agentPresses[1].agent !== undefined) fail(`a hand's press was heard as the agent's: ${JSON.stringify(agentPresses)}`);
   regAg.setKeyboard('paneAg');
   await wcAg.executeJavaScript("document.getElementById('i').focus()");
-  const keys = [...'ab'].map((ch) => ({ key: ch, modifiers: [], text: ch })).concat([{ key: 'Enter', modifiers: [], text: '' }]);
+  const keys = [...'ab'].map((ch) => ({ key: ch, modifiers: [], typed: ch })).concat([{ key: 'Enter', modifiers: [], typed: '' }]);
   if (regAg.agentKeys({ paneId: 'paneAg', keys }) !== '') fail("an agent's keys on the keyboard's page were refused");
   let typed = { value: '', submits: 0 };
   for (const by = Date.now() + 3000; Date.now() < by && typed.submits === 0; ) {

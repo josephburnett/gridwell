@@ -36,17 +36,24 @@ func TestParseKeyIsTheHandsEvent(t *testing.T) {
 	}
 }
 
-// Shells stay out: an agent's keys to a live terminal are refused, and a
-// live page's are not built; every other owner takes them.
+// Shells stay out: an agent's keys to a live terminal are refused on every
+// client; a live page takes them where the client can reach into it, the
+// desktop app's main, and nowhere else; every other owner takes them.
 func TestKeysRefusal(t *testing.T) {
-	for o, refused := range map[gesture.OwnerKind]string{
-		gesture.OwnerTerminal: "shells are not reachable",
-		gesture.OwnerPage:     "typing into a page is not built yet",
-		gesture.OwnerCanvas:   "", gesture.OwnerInput: "", gesture.OwnerEditor: "",
-	} {
-		got := KeysRefusal(o)
-		if refused == "" && got != "" || refused != "" && !strings.Contains(got, refused) {
-			t.Errorf("%v: %q", o, got)
+	for _, pageKeys := range []bool{true, false} {
+		page := ""
+		if !pageKeys {
+			page = "this client cannot reach into a live page"
+		}
+		for o, refused := range map[gesture.OwnerKind]string{
+			gesture.OwnerTerminal: "shells are not reachable",
+			gesture.OwnerPage:     page,
+			gesture.OwnerCanvas:   "", gesture.OwnerInput: "", gesture.OwnerEditor: "",
+		} {
+			got := KeysRefusal(o, pageKeys)
+			if refused == "" && got != "" || refused != "" && !strings.Contains(got, refused) {
+				t.Errorf("%v, page keys %v: %q", o, pageKeys, got)
+			}
 		}
 	}
 }

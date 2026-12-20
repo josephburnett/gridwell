@@ -944,10 +944,10 @@ test("no agent's input reaches the root's webContents or a parked page", async (
   const at = { x: 60, y: 70, button: 0, buttons: 1, modifiers: [] };
   for (const paneId of ['', 'root', 'p2']) {
     assert.match(r.reg.agentPointer({ ...at, paneId, kind: 'down' }), /shows no live page/);
-    assert.match(r.reg.agentKeys({ paneId, keys: [{ key: 'a', modifiers: [], text: 'a' }] }), /shows no live page/);
+    assert.match(r.reg.agentKeys({ paneId, keys: [{ key: 'a', modifiers: [], typed: 'a' }] }), /shows no live page/);
   }
   assert.match(r.reg.agentPointer({ ...at, paneId: 'p1', kind: 'down' }), /parked/);
-  assert.match(r.reg.agentKeys({ paneId: 'p1', keys: [{ key: 'a', modifiers: [], text: 'a' }] }), /parked/);
+  assert.match(r.reg.agentKeys({ paneId: 'p1', keys: [{ key: 'a', modifiers: [], typed: 'a' }] }), /parked/);
   assert.deepEqual(r.root.sent, []);
   assert.deepEqual(r.views[0].webContents!.sent, []);
 });
@@ -957,7 +957,7 @@ test("no agent's input reaches the root's webContents or a parked page", async (
 test("an agent's keys go to the page holding the keyboard, and the trace names no character", async () => {
   const r = rig();
   await r.reg.place('p1', 'u1/9', SLACK, BOUNDS);
-  const keys = [...'swordfish'].map((ch) => ({ key: ch, modifiers: [], text: ch }));
+  const keys = [...'swordfish'].map((ch) => ({ key: ch, modifiers: [], typed: ch }));
   assert.match(r.reg.agentKeys({ paneId: 'p1', keys }), /does not hold the keyboard/);
   r.reg.setKeyboard('p1');
   assert.equal(r.reg.agentKeys({ paneId: 'p1', keys }), '');
