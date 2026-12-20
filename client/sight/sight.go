@@ -16,6 +16,22 @@ import (
 // Look is the command kind that answers the sight and does nothing else.
 const Look = "look"
 
+// Capture is the command kind that asks the screen holding a tile live
+// (CaptureArgs) for its preview as it shows it now: the page writes one
+// capture and answers once the node has it, CaptureUnchanged when nothing
+// changed since its last, or why not. It needs no take.
+const Capture = "capture"
+
+// CaptureUnchanged is a Capture's verdict when the stored preview is
+// already what the screen shows.
+const CaptureUnchanged = "unchanged"
+
+// CaptureArgs is a Capture's argument: the tile, as ViewPane.live_tile_id
+// names it.
+type CaptureArgs struct {
+	Tile string `json:"tile"`
+}
+
 // Rect is a box on screen, in CSS pixels from the page's top left.
 type Rect struct {
 	X float64 `json:"x"`

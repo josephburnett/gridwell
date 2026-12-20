@@ -81,9 +81,12 @@ type TileOut struct {
 	PreviewBytes int `json:"preview_bytes,omitempty" jsonschema:"the size of the preview picture, which follows the answer as an image labelled with the id"`
 	// PreviewWidth and PreviewHeight are the preview picture's own pixels,
 	// which a point in it is scaled from to the rect look draws it in.
-	PreviewWidth  int    `json:"preview_width,omitempty" jsonschema:"the preview picture's width in its own pixels"`
-	PreviewHeight int    `json:"preview_height,omitempty" jsonschema:"the preview picture's height in its own pixels"`
-	Bytes         *Bytes `json:"bytes,omitempty" jsonschema:"the range of the file's bytes asked with bytes"`
+	PreviewWidth  int `json:"preview_width,omitempty" jsonschema:"the preview picture's width in its own pixels"`
+	PreviewHeight int `json:"preview_height,omitempty" jsonschema:"the preview picture's height in its own pixels"`
+	// PreviewFrom says, of a tile some screen holds live, whether the
+	// preview answered is what that screen shows now (toolset.fresh).
+	PreviewFrom string `json:"preview_from,omitempty" jsonschema:"for a tile live on a screen: whether the preview is a capture of what it shows now, or the stored one and why"`
+	Bytes       *Bytes `json:"bytes,omitempty" jsonschema:"the range of the file's bytes asked with bytes"`
 }
 
 // Bytes is a range of a file's bytes as its source serves them.

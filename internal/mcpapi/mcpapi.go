@@ -281,6 +281,7 @@ func (d *toolset) readExtras(ctx context.Context, id string, in readTilesIn, out
 		}
 	}
 	if in.Preview {
+		out.PreviewFrom = d.fresh(ctx, cmp.Or(out.Tile.Link, id), id)
 		p, err := d.rt.GetTilePreview(ctx, &pb.GetTilePreviewRequest{TileId: id})
 		if err != nil {
 			return refusal(err)
