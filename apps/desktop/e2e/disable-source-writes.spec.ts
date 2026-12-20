@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createLeafLink, disableSource, updateText } from './oracle';
+import { createLeafLink, disableSource, getTile, getTileContent, updateText } from './oracle';
 
 // A disabled source is read-only until the node restarts, and that is a
 // verdict, not an outage (gwerr.SourceDisabled): a far node that answered once
@@ -7,6 +7,11 @@ import { createLeafLink, disableSource, updateText } from './oracle';
 // a framing write the node refuses, which the client drops without a notice
 // and never parks for the backstop to re-post; its text opens with no editor
 // and the bar says why, from the node's stamp (Tile.read_only).
+//
+// The node holds a far body only once a read of it ends clean, and drops it on
+// a write, so its text's body is read through the node before the disable;
+// the client's own reads are held until after it, so the descent shows the
+// body the node holds and not one the client happened to read in time.
 
 test.use({ extraNodes: ['second'] });
 
@@ -19,16 +24,29 @@ test('a disabled far node reads read-only and its writes are dropped, not retrie
   const far = (await gw.sources()).find((p) => p.label === 'second')!;
   const f = await gw.focused();
   const [cx, cy] = [Math.round(f.cx), Math.round(f.cy) - 1];
+  const held: { continue(): Promise<void> }[] = [];
+  await window.route('**/gridwell.v1.Gridwell/ReadContent', (r) => {
+    held.push(r);
+  });
   // A plain text tile: CreateTile with no link target.
   const note = await createLeafLink(gw.origin, f.gridID, '', 'notes.md', cx, cy);
   await updateText(gw.origin, note.id, Number(note.version ?? 0), 'far words\n');
   await gw.waitClientTileAt(f.id, cx, cy, note.id);
+  // The write's echo has folded into the node's rows once the client holds
+  // its version, so no fold refuses the read that fills the node's body.
+  const written = `v${Number((await getTile(gw.origin, note.id)).version ?? 0)} `;
+  await expect
+    .poll(() => window.evaluate((id) => (window as any).__gridwellTest.gridSigs(id), f.gridID).then((s) => String(s[note.id] ?? '')))
+    .toMatch(new RegExp(`^${written}`));
+  expect(await getTileContent(gw.origin, note.id), 'the node reads the far body').toBe('far words\n');
   await gw.waitIdle();
   // Six backstop ticks fit in the quiet window below.
   await window.evaluate(() => (window as any).__gridwellTest.setBackstopMs(500));
 
   const reads = await gw.watchGridReads();
   await disableSource(gw.origin, far.uuid);
+  await window.unroute('**/gridwell.v1.Gridwell/ReadContent');
+  for (const r of held) await r.continue();
   await expect
     .poll(() => reads.of(f.gridID), { message: 'the view showing the far home reads it again', timeout: 15_000 })
     .toBeGreaterThan(0);
