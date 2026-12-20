@@ -1023,8 +1023,18 @@ app.whenReady().then(async () => {
   wcAg.sendInputEvent({ type: 'mouseDown', x: 60, y: 30, button: 'left', clickCount: 1 });
   wcAg.sendInputEvent({ type: 'mouseUp', x: 60, y: 30, button: 'left', clickCount: 1 });
   if ((agentPresses.length as number) !== 2 || agentPresses[1].agent !== undefined) fail(`a hand's press was heard as the agent's: ${JSON.stringify(agentPresses)}`);
+  // The hand's press lands off the field and blurs it whenever it reaches the
+  // page, and input events and executeJavaScript ride separate channels, so
+  // the field is focused by the agent's own press once the hand's has landed.
+  for (const by = Date.now() + 3000; Date.now() < by; ) {
+    if (((await wcAg.executeJavaScript('window.__gwLog.length')) as number) >= 2) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  const onField = { ...agAt, x: 100 + Math.round(50 * zoom), y: 50 + Math.round(20 * zoom) };
+  if (regAg.agentPointer({ ...onField, kind: 'down' }) !== '' || regAg.agentPointer({ ...onField, kind: 'up', buttons: 0 }) !== '') {
+    fail("an agent's press on the page's field was refused");
+  }
   regAg.setKeyboard('paneAg');
-  await wcAg.executeJavaScript("document.getElementById('i').focus()");
   const keys = [...'ab'].map((ch) => ({ key: ch, modifiers: [], typed: ch })).concat([{ key: 'Enter', modifiers: [], typed: '' }]);
   if (regAg.agentKeys({ paneId: 'paneAg', keys }) !== '') fail("an agent's keys on the keyboard's page were refused");
   let typed = { value: '', submits: 0 };
@@ -1032,7 +1042,10 @@ app.whenReady().then(async () => {
     typed = (await wcAg.executeJavaScript("({ value: document.getElementById('i').value, submits: window.__gwSubmits })")) as typeof typed;
     await new Promise((r) => setTimeout(r, 50));
   }
-  if (typed.value !== 'ab' || typed.submits !== 1) fail(`the agent's keys did not type and submit: ${JSON.stringify(typed)}`);
+  if (typed.value !== 'ab' || typed.submits !== 1) {
+    const page = await wcAg.executeJavaScript('[document.hasFocus(), document.activeElement && document.activeElement.id, window.__gwLog]');
+    fail(`the agent's keys did not type and submit: ${JSON.stringify(typed)}; window focused ${win.isFocused()}, view focused ${wcAg.isFocused()}, page [hasFocus, activeElement, log] ${JSON.stringify(page)}`);
+  }
   if (regAg.agentPointer({ ...agAt, kind: 'wheel', dy: 300 }) !== '') fail("an agent's wheel on a page on screen was refused");
   let scrolled = 0;
   for (const by = Date.now() + 3000; Date.now() < by && scrolled === 0; ) {
