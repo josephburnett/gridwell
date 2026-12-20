@@ -203,6 +203,33 @@ func (a *App) drawTrashcanIcon(c js.Value, x, y, w, h float64) {
 	c.Set("lineWidth", 1.0)
 }
 
+// drawDarkGlyph paints a cloud struck through, the dark mark. The cloud is
+// filled, so the strike is first cut out of it in bg.
+func drawDarkGlyph(c js.Value, x, y, w, h float64, color, bg string) {
+	beginGlyph(c, w, h, color)
+	cx, cy, half := glyphBox(x, y, w, h)
+	c.Call("beginPath")
+	for _, lobe := range [][3]float64{{-0.45, 0.12, 0.33}, {0.02, -0.12, 0.45}, {0.45, 0.14, 0.31}} {
+		c.Call("moveTo", cx+(lobe[0]+lobe[2])*half, cy+lobe[1]*half)
+		c.Call("arc", cx+lobe[0]*half, cy+lobe[1]*half, lobe[2]*half, 0, 2*math.Pi)
+	}
+	c.Call("rect", cx-0.45*half, cy+0.12*half, 0.9*half, 0.33*half)
+	c.Call("fill")
+	lw := glyphLineWidth(w, h)
+	for _, stroke := range []struct {
+		color string
+		width float64
+	}{{bg, lw * 4}, {color, lw * 1.5}} {
+		c.Set("strokeStyle", stroke.color)
+		c.Set("lineWidth", stroke.width)
+		c.Call("beginPath")
+		c.Call("moveTo", cx-0.75*half, cy-0.75*half)
+		c.Call("lineTo", cx+0.75*half, cy+0.75*half)
+		c.Call("stroke")
+	}
+	endGlyph(c)
+}
+
 // drawWorkspaceGlyph paints a split layout: a rectangle divided vertically, its
 // right half divided again. Also the glyph of a workspace tile whose layout is not
 // loaded or not arranged yet.

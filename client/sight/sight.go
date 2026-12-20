@@ -56,6 +56,7 @@ type Pane struct {
 	Mode    string   `json:"mode,omitempty" jsonschema:"a text's mode: rendered, raw, info or hex"`
 	Cells   *Cells   `json:"cells,omitempty" jsonschema:"where the pane's grid is drawn"`
 	Live    *Live    `json:"live,omitempty" jsonschema:"the live page or terminal drawn over the pane"`
+	Dark    bool     `json:"dark,omitempty" jsonschema:"the content tile's content is drawn as the dark mark, a cloud struck through: nothing here holds it and its source is dark or disabled"`
 	Tiles   []Tile   `json:"tiles"`
 }
 
@@ -95,6 +96,7 @@ type Tile struct {
 	Focused  bool   `json:"focused,omitempty" jsonschema:"the pane's focused tile, a plain click's target"`
 	Link     bool   `json:"link,omitempty" jsonschema:"drawn dashed"`
 	Dead     bool   `json:"dead,omitempty"`
+	Dark     bool   `json:"dark,omitempty" jsonschema:"its content is drawn as the dark mark: nothing here holds it and its source is dark or disabled"`
 }
 
 // Bar is the bottom bar riding the focused pane.
@@ -199,11 +201,32 @@ func FamilyWord(f theme.Family) string {
 // between paints.
 type Recorder struct {
 	cur, last Sight
+	// dark is the tiles the paint in progress drew as the dark mark ahead of
+	// their Tile record; see Dark.
+	dark map[string]bool
 }
 
 // Begin starts a paint of a w×h screen, forgetting the one in progress.
 func (r *Recorder) Begin(w, h float64) {
 	r.cur = Sight{Width: w, Height: h, Panes: r.cur.Panes[:0], Notices: r.cur.Notices[:0], Choices: r.cur.Choices[:0]}
+	clear(r.dark)
+}
+
+// Dark records the dark mark drawn: over a pane recorded, or with pane ""
+// for a tile whose Tile record follows.
+func (r *Recorder) Dark(pane, tile string) {
+	if pane == "" {
+		if r.dark == nil {
+			r.dark = map[string]bool{}
+		}
+		r.dark[tile] = true
+		return
+	}
+	for i := range r.cur.Panes {
+		if r.cur.Panes[i].ID == pane {
+			r.cur.Panes[i].Dark = true
+		}
+	}
 }
 
 // Pane records a pane drawn, before its tiles.
@@ -217,6 +240,10 @@ func (r *Recorder) Pane(p Pane) {
 func (r *Recorder) Tile(pane string, t Tile) {
 	for i := range r.cur.Panes {
 		if r.cur.Panes[i].ID == pane {
+			if r.dark[t.ID] {
+				t.Dark = true
+				delete(r.dark, t.ID)
+			}
 			r.cur.Panes[i].Tiles = append(r.cur.Panes[i].Tiles, t)
 			return
 		}

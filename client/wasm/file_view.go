@@ -14,6 +14,7 @@ import (
 
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
+	"github.com/josephburnett/gridwell/client/cache"
 	"github.com/josephburnett/gridwell/client/errsurface"
 	"github.com/josephburnett/gridwell/client/fileinfo"
 	"github.com/josephburnett/gridwell/client/inflight"
@@ -90,6 +91,13 @@ func (a *App) refreshFileView() {
 	if v.shown.Show(rpc.ContentID(t), row.GetContentStamp()) {
 		a.resetFileView(v)
 	}
+	if a.fileInfoHeld(t) == cache.HeldDark {
+		// The canvas draws the dark mark; the read is asked again once the
+		// source answers.
+		v.root.Get("style").Set("display", "none")
+		v.asked = false
+		return
+	}
 	s := v.root.Get("style")
 	x, y, w, h := textInnerBox(r)
 	setBoundsPx(s, x, y, w, h)
@@ -113,6 +121,14 @@ func (a *App) refreshFileView() {
 		a.nextFilePage(v)
 	}
 	a.restoreFileViewScroll(p, v, hex)
+}
+
+// fileInfoHeld is cache.HeldOf for the file information of the file n
+// presents, which is never cached for a dark source.
+func (a *App) fileInfoHeld(n *gridwellv1.Tile) cache.Held {
+	id := rpc.ContentID(n)
+	v := a.overlays.fileView
+	return cache.HeldOf(v != nil && v.shown.ID == id && v.info != nil, a.c.SourceDark(id), false)
 }
 
 func (a *App) resetFileView(v *fileView) {

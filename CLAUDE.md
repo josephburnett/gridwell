@@ -970,6 +970,18 @@ These were decided deliberately. Do not reverse one without a new decision.
   hex modes are the row's text mode, so a file reopens as it was left
   (`textedit.DecideDescent`, `client/fileinfo`). A file's information is
   read when it is opened and never cached for a dark source.
+- Content nothing here holds, from a source that is dark or disabled, is
+  drawn as one muted mark, a cloud struck through, centred, with no text
+  (Joe, 2026-12-20: "re uncaches tiles how about a generic offline icon
+  instead. no one wants to read all that ai generated text"). One verdict
+  decides (`cache.HeldOf`, `cache.Cache.Body`): bytes held, an empty body
+  included, are drawn; not held from a source that answers is loading and
+  draws nothing; a dead link keeps the dead look. A text's body on its
+  grid and in a pane, focused or not, a workspace tile's layout on its
+  grid and a file's information in its pane wear it, a link its target's;
+  no overlay or editor stands over it (`cache.Held.Editable`), and the
+  read the source's return asks replaces it with no gesture. `look` says
+  `dark` on the pane and the tile; `read_tiles` answers that id's refusal.
 - An agent looks over the user's shoulder (Joe, 2026-12-19: "I want it to
   be as if the agent was able to look over my shoulder and even take over
   when I ask it to. that includes all actions I can take and see all the

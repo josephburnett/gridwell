@@ -1011,6 +1011,34 @@ func (a *App) tileBody(n *gridwellv1.Tile) ([]byte, bool) {
 	return nav.PaintRead(func() ([]byte, bool) { return a.c.TileContent(id) }, func() { a.fetchTileContent(id) })
 }
 
+// bodyHeld is cache.Body for the body n presents, a leaf link's target's.
+func (a *App) bodyHeld(n *gridwellv1.Tile) cache.Held {
+	return a.c.Body(rpc.ContentID(n), rpc.LeafLink(n) && a.deadLink(n))
+}
+
+// darkMarkPx is the most the dark mark spans, so a pane shows it at the size
+// a tile does rather than across the screen.
+const darkMarkPx = 96.0
+
+// drawDarkMark draws the dark mark centred in a box filled bg, over pane p's
+// content tile, or with p nil on the tile tileID, and records it there.
+func (a *App) drawDarkMark(p *pane.Pane, tileID string, x, y, w, h float64, bg string) {
+	s := min(w, h, darkMarkPx)
+	drawDarkGlyph(a.cctx, x+(w-s)/2, y+(h-s)/2, s, s, a.pal.Muted, bg)
+	key := tileID
+	if p != nil {
+		key = "pane:" + p.ID
+		a.sight.Dark(p.ID, "")
+	} else {
+		a.sight.Dark("", tileID)
+	}
+	a.see(func(e *e2e) { e.paintedText[key] = darkMarkPainted })
+}
+
+// darkMarkPainted is what the e2e hook says a box holding the dark mark
+// painted.
+const darkMarkPainted = "dark mark"
+
 // drawChildPreview paints the cached child grid at previewCell px. Child
 // doors render flat: the one-level rule.
 func (a *App) drawChildPreview(child *cache.Grid,

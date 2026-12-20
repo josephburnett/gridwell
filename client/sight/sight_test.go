@@ -43,6 +43,36 @@ func TestRecorderIsTheLastFinishedPaint(t *testing.T) {
 	}
 }
 
+// The dark mark is in the sight where the paint drew it: over a pane, or on
+// the tile drawn next, and no paint after keeps it.
+func TestTheDarkMarkIsWhereItWasDrawn(t *testing.T) {
+	var r Recorder
+	r.Begin(800, 600)
+	r.Pane(Pane{ID: "p1"})
+	r.Pane(Pane{ID: "p2"})
+	r.Dark("p2", "")
+	r.Dark("", "n/5")
+	r.Tile("p1", Tile{ID: "n/5"})
+	r.Tile("p1", Tile{ID: "n/6"})
+	r.End()
+	got := r.Last()
+	if got.Panes[0].Dark || !got.Panes[1].Dark {
+		t.Errorf("pane dark = %v, %v, want only p2", got.Panes[0].Dark, got.Panes[1].Dark)
+	}
+	if !got.Panes[0].Tiles[0].Dark || got.Panes[0].Tiles[1].Dark {
+		t.Errorf("tiles = %+v, want only n/5 dark", got.Panes[0].Tiles)
+	}
+	r.Begin(800, 600)
+	r.Dark("", "n/6")
+	r.Begin(800, 600)
+	r.Pane(Pane{ID: "p1"})
+	r.Tile("p1", Tile{ID: "n/6"})
+	r.End()
+	if r.Last().Panes[0].Tiles[0].Dark {
+		t.Error("a paint begun again kept the last one's dark mark")
+	}
+}
+
 // Every owner and family has its word, and the JSON is the shape look answers.
 func TestWords(t *testing.T) {
 	for k := gesture.OwnerCanvas; k <= gesture.OwnerPage; k++ {

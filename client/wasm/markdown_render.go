@@ -11,6 +11,7 @@ import (
 	"syscall/js"
 
 	"github.com/josephburnett/gridwell/api/rpc"
+	"github.com/josephburnett/gridwell/client/cache"
 	"github.com/josephburnett/gridwell/client/contentrow"
 	"github.com/josephburnett/gridwell/client/contentzoom"
 	"github.com/josephburnett/gridwell/client/fileinfo"
@@ -64,8 +65,17 @@ func (a *App) drawMarkdownInPane(p *pane.Pane, n *gridwellv1.Tile, x, y, w, h fl
 		if textedit.FileView(mode) {
 			// The view is the focused pane's overlay; any other pane shows
 			// the file's preview, which reads nothing.
+			if p.ID == a.tree.Focus && a.fileInfoHeld(n) == cache.HeldDark {
+				a.drawDarkMark(p, n.Id, x, y, w, h, a.pal.FileInnerBg)
+				return
+			}
 			lines := a.drawMarkdownText(a.cctx, filePreview(row), x, y, a.textContentWidth(p), h, scale, 0, markdown.WrapRawText)
 			a.see(func(e *e2e) { e.paintedText["pane:"+p.ID] = strings.Join(lines, "\n") })
+			return
+		}
+		// Neither overlay is shown over the dark mark, focused or not.
+		if a.bodyHeld(n) == cache.HeldDark {
+			a.drawDarkMark(p, n.Id, x, y, w, h, a.pal.FileInnerBg)
 			return
 		}
 		ready := a.overlays.textareaReady
@@ -147,6 +157,8 @@ func (a *App) drawMarkdownNode(n *gridwellv1.Tile, x, y, w, h float64, selected 
 						frame.ContentW, h-topInset+scrollY*scale, scale, 0, a.memoWrap(n))
 					a.noteTextPreview(n.Id, nil, 0)
 					a.see(func(e *e2e) { e.paintedText[n.Id] = strings.Join(lines, "\n") })
+				} else if a.bodyHeld(n) == cache.HeldDark {
+					a.drawDarkMark(nil, n.Id, x, y+topInset, w, h-topInset, a.pal.FileInnerBg)
 				}
 			}
 		}

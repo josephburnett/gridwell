@@ -265,6 +265,50 @@ func (c *Cache) TileContent(tileID string) ([]byte, bool) {
 	return e.data, true
 }
 
+// Held is what this client can show of a tile's content.
+type Held int
+
+const (
+	// HeldBytes: the bytes are held, empty or not.
+	HeldBytes Held = iota
+	// HeldLoading: not held, and the source serving them answers, so the
+	// read brings them.
+	HeldLoading
+	// HeldDark: not held, and the source serving them is dark or disabled,
+	// so nothing will bring them until it answers; the dark mark is drawn.
+	HeldDark
+	// HeldDead: not held, and the link that names them is dead, which the
+	// dead look says alone.
+	HeldDead
+)
+
+// HeldOf is the one verdict over held, the source being dark (SourceDark)
+// and the link being dead (deadlink.DeadTile).
+func HeldOf(held, dark, dead bool) Held {
+	switch {
+	case held:
+		return HeldBytes
+	case dead:
+		return HeldDead
+	case dark:
+		return HeldDark
+	}
+	return HeldLoading
+}
+
+// Editable reports whether the raw editor is offered over the body. Never
+// over the dark mark: what it would hold is not the body, and its save would
+// write over bytes it never read once the source answers.
+func (h Held) Editable() bool { return h != HeldDark }
+
+// Body is HeldOf for the body cached under contentID.
+func (c *Cache) Body(contentID string, dead bool) Held {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, held := c.content[contentID]
+	return HeldOf(held, c.darkLocked(contentID), dead)
+}
+
 // PutGrid replaces a grid's metadata and tile set after a fresh GetGrid,
 // aging and sweeping bodies exactly as events would.
 func (c *Cache) PutGrid(g *gridwellv1.Grid, tiles []*gridwellv1.Tile) {
@@ -479,8 +523,9 @@ func (c *Cache) NoteTold(h *gridwellv1.EventSourceHealth) {
 	c.untold[uuid] = true
 }
 
-// SourceDark reports that the source serving gridID is not answering, so this
-// grid is served from cache, not answered live. Derived, never stored.
+// SourceDark reports that the source serving gridID, or any id, is not
+// answering, so this grid is served from cache, not answered live. Derived,
+// never stored.
 func (c *Cache) SourceDark(gridID string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()

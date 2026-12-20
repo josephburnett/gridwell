@@ -9,6 +9,7 @@ package main
 import (
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 
+	"github.com/josephburnett/gridwell/client/cache"
 	"github.com/josephburnett/gridwell/client/errsurface"
 	"github.com/josephburnett/gridwell/client/nav"
 	"github.com/josephburnett/gridwell/client/pane"
@@ -41,9 +42,12 @@ func (a *App) drawWorkspacePreview(n *gridwellv1.Tile, x, y, w, h float64, selec
 	fillRectC(c, x, y, w, h, fc.Fill)
 
 	tree, ok := a.workspaceLayout(n)
-	if !ok {
+	switch {
+	case !ok && a.c.Body(n.Id, false) == cache.HeldDark:
+		a.drawDarkMark(nil, n.Id, x, y, w, h, fc.Fill)
+	case !ok:
 		drawWorkspaceGlyph(c, x, y, w, h, fc.Line)
-	} else {
+	default:
 		tileRect := pane.Rect{X: x, Y: y, W: w, H: h}
 		withClip(c, x, y, w, h, func() {
 			for _, leaf := range panepreview.Leaves(tree, tileRect, a.rootLayoutRect()) {

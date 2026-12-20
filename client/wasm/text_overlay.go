@@ -283,6 +283,10 @@ func (a *App) refreshFileOverlay() {
 		a.overlays.textareaReady = dec.Value != ""
 	}
 	a.overlays.lastTextareaTileID = dec.NewLastTileID
+	if file != nil && !a.bodyHeld(file).Editable() {
+		style.Set("display", "none")
+		return
+	}
 	// Reflect saved scroll in; on later calls the user's own scroll wins.
 	if ta.Get("scrollTop").Float() == 0 && p.TextScrollY > 0 {
 		ta.Set("scrollTop", p.TextScrollY*a.textareaScale(p))
@@ -296,7 +300,7 @@ func (a *App) syncTextOverlayPosition() {
 	if !a.hasTextarea() {
 		return
 	}
-	p, _, r, d := a.focusedTextDescent()
+	p, file, r, d := a.focusedTextDescent()
 	shown := a.overlays.textTextarea.Get("style").Get("display").String() != "none"
 	if d.Mode == rpc.TextModeText && p.ContentID() != a.overlays.lastTextareaTileID {
 		a.refreshFileOverlay()
@@ -305,7 +309,7 @@ func (a *App) syncTextOverlayPosition() {
 	if !shown {
 		return
 	}
-	if d.Mode != rpc.TextModeText {
+	if d.Mode != rpc.TextModeText || file != nil && !a.bodyHeld(file).Editable() {
 		a.overlays.textTextarea.Get("style").Set("display", "none")
 		return
 	}
