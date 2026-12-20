@@ -81,3 +81,24 @@ func TestMirrorFramesAreTallied(t *testing.T) {
 		t.Errorf("stats kv %v", s.KV)
 	}
 }
+
+// A capture for a row's preview is one record naming why it was taken, its
+// ms and bytes, and whether it was posted, and the stats count both kinds.
+func TestACaptureIsRecordedAndCounted(t *testing.T) {
+	var tot Totals
+	e := tot.Capture("p1", "n/5", CaptureAscent, 12.34, 2048, true)
+	if e.Src != SrcPreview || e.Kind != "capture" || e.KV["why"] != "ascent" || e.KV["ms"] != "12.3" || e.KV["bytes"] != "2048" || e.KV["tile"] != "n/5" {
+		t.Errorf("posted = %+v", e)
+	}
+	e = tot.Capture("p1", "n/6", CaptureUnload, 0, 0, true)
+	if e.Kind != "skip" || e.Msg != SkipNoFrame || e.KV["bytes"] != "0" {
+		t.Errorf("no frame = %+v", e)
+	}
+	if e = tot.Capture("p1", "n/7", CaptureAscent, 1, 10, false); e.Kind != "skip" || e.Msg != SkipNotKept {
+		t.Errorf("not kept = %+v", e)
+	}
+	s := Stats{Totals: tot}.Record("dump")
+	if s.KV["preview_posts"] != "1" || s.KV["preview_skips"] != "2" {
+		t.Errorf("stats kv %v", s.KV)
+	}
+}

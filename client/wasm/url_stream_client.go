@@ -196,8 +196,9 @@ func (a *App) dropURLView(paneID string, v *urlView) {
 }
 
 // closeURLStream tears the live view down and, when freeze is true, persists
-// the landed address and the capture urlview.Writeback shapes.
-func (a *App) closeURLStream(paneID string, freeze bool) {
+// the landed address and the capture urlview.Writeback shapes; why is the
+// capture's (traceevent.Capture*).
+func (a *App) closeURLStream(paneID string, freeze bool, why string) {
 	pl, ok := a.localIf(paneID)
 	if !ok || pl.urlView == nil {
 		return
@@ -208,22 +209,24 @@ func (a *App) closeURLStream(paneID string, freeze bool) {
 	urlConsole("close pane=%s tile=%s", paneID, v.tileID)
 	// The row's delete, when the close ends an ephemeral visit, follows the
 	// writes the capture posts (see deleteEphemeralTile).
-	a.keepURLState(v, true, freeze)
+	a.keepURLState(v, true, freeze, why)
 }
 
 // snapshotURLView writes the page v shows as its row's, the view kept live:
 // a copy of the row waits for those writes (postCopy).
-func (a *App) snapshotURLView(v *urlView) { a.keepURLState(v, false, true) }
+func (a *App) snapshotURLView(v *urlView) { a.keepURLState(v, false, true, traceevent.CaptureCopy) }
 
 // keepURLState asks main for the page v shows, tearing the view down when
 // remove holds, and writes what it tells on the row's chain, holding the
 // chain until those writes are on it: when keep is true, the landed address
 // as content and the frame, title and trail as captures (urlview.Writeback);
-// the frame is shown either way.
-func (a *App) keepURLState(v *urlView, remove, keep bool) {
+// the frame is shown either way. The capture is recorded under why.
+func (a *App) keepURLState(v *urlView, remove, keep bool, why string) {
 	release := a.persist.contentSaves.Hold(v.tileID)
+	start := nowMs()
 	a.bridgeCapture(v.paneID, remove, func(jpeg []byte, url, title, history string) {
 		defer release()
+		a.emit(a.totals.Capture(v.paneID, v.tileID, why, nowMs()-start, len(jpeg), keep))
 		a.writeURLState(v, keep, jpeg, url, title, history)
 	})
 }
@@ -281,7 +284,7 @@ func (a *App) freezeURLPaneByIntent(paneID string) {
 		return
 	}
 	a.postFrozen(tile, true, func() {
-		a.closeURLStream(paneID, true)
+		a.closeURLStream(paneID, true, traceevent.CaptureFreeze)
 		a.draw(traceevent.WhyLive)
 	})
 }
@@ -342,7 +345,7 @@ func (a *App) syncURLViews() {
 		case pane.SurfaceOrphan:
 			// The pane moved on without this view's teardown; hiding it would
 			// keep a Chromium page alive for a descent that ended.
-			a.closeURLStream(paneID, true)
+			a.closeURLStream(paneID, true, traceevent.CaptureOrphaned)
 			continue
 		}
 		if v.reloadOwed {

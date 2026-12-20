@@ -23,6 +23,29 @@ type Totals struct {
 	// ShellMirror is the page's own encodes; URLMirror is main's, told with
 	// each frame it sends.
 	ShellMirror, URLMirror Mirror
+	// PreviewPosts and PreviewSkips are the captures for a row's preview,
+	// posted to the node and not; see Capture.
+	PreviewPosts, PreviewSkips int
+}
+
+// Capture tallies one capture of a live surface for its row's preview and
+// answers its record: why it was taken, its ms and JPEG bytes, and whether
+// it was posted, which it is when the close keeps it and it has a frame. A
+// posted one lands as the node's SetTile span carrying preview.
+func (t *Totals) Capture(paneID, tileID, why string, ms float64, bytes int, kept bool) Event {
+	kind, msg := "capture", "posted to the node"
+	skipped := map[bool]string{true: SkipNoFrame, false: SkipNotKept}[kept]
+	if kept && bytes > 0 {
+		skipped = ""
+	}
+	if skipped != "" {
+		t.PreviewSkips++
+		kind, msg = "skip", skipped
+	} else {
+		t.PreviewPosts++
+	}
+	return Event{Src: SrcPreview, Kind: kind, Msg: msg, KV: kv("pane", paneID, "tile", tileID, "why", why,
+		"ms", strconv.FormatFloat(ms, 'f', 1, 64), "bytes", strconv.Itoa(bytes))}
 }
 
 // Mirror is a mirror's frames: how many, their ms, the longest and their
@@ -104,7 +127,8 @@ func (s Stats) Record(why string) Event {
 		"dropped", i(s.Calls.Dropped), "paints", i(s.Totals.Paints), "paint_ms", ms(s.Totals.PaintMs),
 		"slowest_ms", ms(s.Totals.SlowestMs), "slowest_why", s.Totals.SlowestWhy,
 		"longtasks", i(s.Totals.LongTasks), "longtask_ms", ms(s.Totals.LongTaskMs),
-		"first_paint_ms", ms(s.Totals.FirstPaintMs)}
+		"first_paint_ms", ms(s.Totals.FirstPaintMs),
+		"preview_posts", i(s.Totals.PreviewPosts), "preview_skips", i(s.Totals.PreviewSkips)}
 	pairs = append(pairs, s.Totals.ShellMirror.pairs("shell_mirror_")...)
 	pairs = append(pairs, s.Totals.URLMirror.pairs("url_mirror_")...)
 	names := make([]string, 0, len(s.Held))

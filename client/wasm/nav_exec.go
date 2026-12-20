@@ -236,12 +236,12 @@ func (a *App) navStartTransition(e nav.Effect) {
 
 func (a *App) navCloseStream(e nav.Effect) {
 	if e.Streams == nav.StreamURL || e.Streams == nav.StreamBoth {
-		a.closeURLStream(e.PaneID, e.Freeze)
+		a.closeURLStream(e.PaneID, e.Freeze, traceevent.CaptureAscent)
 	}
 	if e.Streams == nav.StreamShell || e.Streams == nav.StreamBoth {
 		// closeShellStream captures the JPEG, persists it and closes the
 		// socket.
-		a.closeShellStream(e.PaneID, e.Freeze)
+		a.closeShellStream(e.PaneID, e.Freeze, traceevent.CaptureAscent)
 	}
 }
 

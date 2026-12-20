@@ -499,8 +499,8 @@ func (a *App) localIf(paneID string) (*paneLocal, bool) {
 
 // forgetPane is the single cleanup point on pane drop.
 func (a *App) forgetPane(paneID string) {
-	a.closeURLStream(paneID, true)
-	a.closeShellStream(paneID, true)
+	a.closeURLStream(paneID, true, traceevent.CapturePaneGone)
+	a.closeShellStream(paneID, true, traceevent.CapturePaneGone)
 	delete(a.locals, paneID)
 	// Level-scoped pane ids recur across descents, so every pane-keyed map
 	// clears here.

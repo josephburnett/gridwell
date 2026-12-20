@@ -376,6 +376,29 @@ func ShellRejoin(paneID, tileID string) Event {
 	return Event{Src: SrcShell, Kind: "rejoin", Msg: "rejoins after a drop", KV: kv("pane", paneID, "tile", tileID)}
 }
 
+// SrcPreview is the src of a live surface's captures for its row's preview
+// on the node; see Totals.Capture.
+const SrcPreview = "preview"
+
+// Why a live surface is captured for its row's preview: each way it stops
+// being live, and a copy of a live page, which copies the page as it is.
+const (
+	CaptureAscent    = "ascent"
+	CaptureFreeze    = "freeze"
+	CaptureTakenOver = "taken over"
+	CaptureReplaced  = "replaced"
+	CapturePaneGone  = "pane closed"
+	CaptureOrphaned  = "orphaned"
+	CaptureUnload    = "unload"
+	CaptureCopy      = "copy"
+)
+
+// Why a capture posts no preview.
+const (
+	SkipNoFrame = "the surface gave no frame"
+	SkipNotKept = "the close keeps no capture"
+)
+
 // LocalEcho is a shell's local echo turning showing on or off, flip, or a
 // summary of its guesses (shellconn.LocalEcho), so a dump says whether it
 // helped.

@@ -5,6 +5,7 @@ package main
 import (
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/pane"
+	"github.com/josephburnett/gridwell/client/traceevent"
 )
 
 // surfaceKind is one kind of live surface as the takeover rule sees it: who
@@ -12,22 +13,22 @@ import (
 // pane whole. Every kind moves, so a takeover never rebuilds a surface.
 type surfaceKind struct {
 	holders func() []pane.Holder
-	close   func(paneID string)
+	close   func(paneID, why string)
 	move    func(fromID string, to *pane.Pane)
 }
 
 func (a *App) urlSurface() surfaceKind {
-	return surfaceKind{a.urlSurfaces, func(id string) { a.closeURLStream(id, true) }, a.moveURLView}
+	return surfaceKind{a.urlSurfaces, func(id, why string) { a.closeURLStream(id, true, why) }, a.moveURLView}
 }
 
 func (a *App) shellSurface() surfaceKind {
-	return surfaceKind{a.shellSurfaces, func(id string) { a.closeShellStream(id, true) }, a.moveShellStream}
+	return surfaceKind{a.shellSurfaces, func(id, why string) { a.closeShellStream(id, true, why) }, a.moveShellStream}
 }
 
 // closeAll closes every surface of the kind with its freeze, on beforeunload.
 func (k surfaceKind) closeAll() {
 	for _, h := range k.holders() {
-		k.close(h.PaneID)
+		k.close(h.PaneID, traceevent.CaptureUnload)
 	}
 }
 
@@ -38,12 +39,12 @@ func (a *App) engage(k surfaceKind, p *pane.Pane, key, tileID string) bool {
 	// close is the one path that persists a freeze, for a surface the rule
 	// never allowed and for a different tile in this pane alike.
 	for _, id := range eng.Close {
-		k.close(id)
+		k.close(id, traceevent.CaptureTakenOver)
 	}
 	if eng.Keep {
 		return false
 	}
-	k.close(p.ID)
+	k.close(p.ID, traceevent.CaptureReplaced)
 	if eng.From != "" {
 		k.move(eng.From, p)
 		return false

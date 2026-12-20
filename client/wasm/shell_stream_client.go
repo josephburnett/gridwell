@@ -678,14 +678,18 @@ func (a *App) termTheme() js.Value {
 }
 
 // closeShellStream is the freeze path: capture, post, detach the tmux client.
-func (a *App) closeShellStream(paneID string, freeze bool) {
+// The capture is recorded under why (traceevent.Capture*).
+func (a *App) closeShellStream(paneID string, freeze bool, why string) {
 	conn := a.shellConnFor(paneID)
 	if conn == nil {
 		return
 	}
 	conn.closed = true
 	a.emit(traceevent.ShellClose(paneID, conn.tileID, freeze, conn.work))
-	if jpegBytes := a.snapshotShell(conn); freeze && jpegBytes != nil {
+	start := nowMs()
+	jpegBytes := a.snapshotShell(conn)
+	a.emit(a.totals.Capture(paneID, conn.tileID, why, nowMs()-start, len(jpegBytes), freeze))
+	if freeze && jpegBytes != nil {
 		tileID := conn.tileID
 		// A wildcard: the blob id is unknown until SetShellPreview returns.
 		a.views.urlPreview.PutWildcard(tileID, jpegBytes, func() { a.scheduleDraw(traceevent.WhyMirror) })
@@ -704,7 +708,7 @@ func (a *App) freezeShellPaneByIntent(p *pane.Pane) {
 	}
 	a.postFrozen(t, true, func() {
 		// A freeze still owed is the outbox's business.
-		a.closeShellStream(p.ID, true)
+		a.closeShellStream(p.ID, true, traceevent.CaptureFreeze)
 		a.draw(traceevent.WhyLive)
 	})
 }
