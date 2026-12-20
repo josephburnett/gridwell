@@ -1429,6 +1429,20 @@ list is empty, held there by `TestFarWaitsIsZero`), and a change in the serial r
 paint or in the saves of one text in flight. A behaviour the session does
 not reach is a step added to it.
 
+The Playwright gates run in parallel, every test still with its own app,
+node and home: `GRIDWELL_E2E_WORKERS` workers, by default one per core but
+one (one on macOS), each Electron worker on an Xvfb of its own that it starts
+(`apps/desktop/e2e/display.ts`), so a run needs Xvfb on `PATH` and no outer
+`xvfb-run`. A spec that bounds a time carries `@timing` in its title (or
+`@far`) and runs in the timing project, one at a time, after the parallel one
+(`apps/desktop/e2e/projects.ts`, checked by `projects.test.ts`). Name specs
+to run only them: `make check-e2e PW_FLAGS="shell-drop text-paste"`; the gate
+fails when no test matched. On CI the parallel project runs in shards, the
+timing project, `check-electron` and `check-far` in a job of their own, and
+`gates-ok` is the one check that says every gates job passed. Joe,
+2026-12-20: "you can tell agents to run only the tests they think are
+affected. you must run the whole suite before merging to main however."
+
 If a change touches the native layer or the shim, `make check` passing says
 nothing about it. Run the electron or e2e gate and add a spec. The gates rebuild at
 start, and `check-e2e` and `check-web` then test the artifacts they copied at

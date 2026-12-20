@@ -41,6 +41,13 @@ npm run test:integration  # xvfb: registry hosts a real WebContentsView + captur
 npm run test:bridge       # xvfb: full preload->ipcMain->registry->freeze path
 ```
 
+The end-to-end suites are the repo's `make check-e2e` and `make check-web`.
+They run on several workers, each Electron worker on an Xvfb it starts
+itself (`e2e/display.ts`), so they need `Xvfb` on `PATH` and no `xvfb-run`;
+`GRIDWELL_E2E_WORKERS` sets the count. Specs tagged `@timing` run after the
+rest, one at a time (`e2e/projects.ts`). To run only some specs:
+`make check-e2e PW_FLAGS="shell-drop text-paste"`.
+
 Launching the GUI needs a display (on a display-less box, `xvfb-run -a
 electron .`). If a kernel ever lacks unprivileged user namespaces and Electron
 refuses to start, `--no-sandbox` is the escape hatch — but it disables the
