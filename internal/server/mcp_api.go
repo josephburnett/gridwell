@@ -23,8 +23,8 @@ import (
 func (s *Server) mcpAPI() http.Handler {
 	srv := mcpapi.New(newRouter(s), s.cfg.ID, s.build, s, s)
 	srv.AddReceivingMiddleware(traceTools)
-	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv },
-		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	return mcpapi.Request(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv },
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
 }
 
 // traceTools gives each tool call the start and end records every rpc gets,

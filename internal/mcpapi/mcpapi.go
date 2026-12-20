@@ -120,6 +120,7 @@ func New(rt namespace.Namespace, node, version string, screens Screens, host Hos
 	mcp.AddTool(s, &mcp.Tool{Name: "dump", Description: dumpDoc}, d.dump)
 	mcp.AddTool(s, &mcp.Tool{Name: "select", Description: "Clear, add tiles to and take tiles out of a grid's selection, the tiles the user has in hand; clear with recurse also clears every grid inside its doors, and clear with all (no grid) clears every selection the node and its far nodes hold. It claims nothing: the user's own selects meanwhile stand, and the last select of a tile wins. Every pane showing the grid shows it, inside a workspace tile too."}, d.selectTiles)
 	addSessionTools(s, d)
+	s.AddReceivingMiddleware(untilRequestEnds)
 	return s
 }
 

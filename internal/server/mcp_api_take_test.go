@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -108,5 +109,37 @@ func withHeader(k, v string) connect.UnaryInterceptorFunc {
 			req.Header().Set(k, v)
 			return next(ctx, req)
 		}
+	}
+}
+
+// An agent that hangs up withdraws its ask: the tool call ends with the HTTP
+// request that carried it, as an agent speaking the protocol's plain JSON-RPC
+// over a POST, with no session, ends one by closing it.
+func TestMCPTakeEndsWithItsRequest(t *testing.T) {
+	var srv *Server
+	f := newShellAPIFixture(t, Config{}, func(s *Server) { srv = s })
+	sc := openScreen(t, f.hs, f.root, nil)
+	waitOpen(t, srv, sc.cl.Session())
+	ctx, cancel := context.WithCancel(context.Background())
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"take","arguments":{"session":"` +
+		sc.cl.Session() + `","name":"Claude"}}}`
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, f.hs.URL+mcpapi.Path, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+testPassword)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	done := make(chan struct{})
+	go func() {
+		if res, err := f.hs.Client().Do(req); err == nil {
+			res.Body.Close()
+		}
+		close(done)
+	}()
+	if c := nextControl(t, sc); c.GetState() != "asked" {
+		t.Fatalf("the page was told %v", c)
+	}
+	cancel()
+	<-done
+	if c := nextControl(t, sc); c.GetState() != "free" {
+		t.Fatalf("after the agent hung up the page was told %v, want free", c)
 	}
 }
