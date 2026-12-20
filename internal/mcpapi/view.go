@@ -78,8 +78,12 @@ type TileOut struct {
 	Info *pb.FileInfo `json:"info,omitempty" jsonschema:"what the disk says of a file: its inode's facts and its type sniffed from its first bytes"`
 	// PreviewBytes is the size of the preview picture, asked with preview,
 	// which follows the answer as an image.
-	PreviewBytes int    `json:"preview_bytes,omitempty" jsonschema:"the size of the preview picture, which follows the answer as an image labelled with the id"`
-	Bytes        *Bytes `json:"bytes,omitempty" jsonschema:"the range of the file's bytes asked with bytes"`
+	PreviewBytes int `json:"preview_bytes,omitempty" jsonschema:"the size of the preview picture, which follows the answer as an image labelled with the id"`
+	// PreviewWidth and PreviewHeight are the preview picture's own pixels,
+	// which a point in it is scaled from to the rect look draws it in.
+	PreviewWidth  int    `json:"preview_width,omitempty" jsonschema:"the preview picture's width in its own pixels"`
+	PreviewHeight int    `json:"preview_height,omitempty" jsonschema:"the preview picture's height in its own pixels"`
+	Bytes         *Bytes `json:"bytes,omitempty" jsonschema:"the range of the file's bytes asked with bytes"`
 }
 
 // Bytes is a range of a file's bytes as its source serves them.

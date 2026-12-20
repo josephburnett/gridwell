@@ -5279,15 +5279,13 @@ func (x *Command) GetArgs() string {
 
 // AnswerRequest is a page's answer to the Command id its session was sent:
 // verdict "ok" or the page's refusal, and its sight once settled,
-// client/sight's JSON. picture is a look's picture of the screen, a JPEG
-// whose scale and holes the sight's picture field says.
+// client/sight's JSON.
 type AnswerRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Session       string                 `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	Verdict       string                 `protobuf:"bytes,3,opt,name=verdict,proto3" json:"verdict,omitempty"`
 	Sight         string                 `protobuf:"bytes,4,opt,name=sight,proto3" json:"sight,omitempty"`
-	Picture       []byte                 `protobuf:"bytes,5,opt,name=picture,proto3" json:"picture,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5348,13 +5346,6 @@ func (x *AnswerRequest) GetSight() string {
 		return x.Sight
 	}
 	return ""
-}
-
-func (x *AnswerRequest) GetPicture() []byte {
-	if x != nil {
-		return x.Picture
-	}
-	return nil
 }
 
 type AnswerResponse struct {
@@ -5786,13 +5777,12 @@ const file_gridwell_v1_data_proto_rawDesc = "" +
 	"\aCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
-	"\x04args\x18\x03 \x01(\tR\x04args\"\x83\x01\n" +
+	"\x04args\x18\x03 \x01(\tR\x04args\"o\n" +
 	"\rAnswerRequest\x12\x18\n" +
 	"\asession\x18\x01 \x01(\tR\asession\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x18\n" +
 	"\averdict\x18\x03 \x01(\tR\averdict\x12\x14\n" +
-	"\x05sight\x18\x04 \x01(\tR\x05sight\x12\x18\n" +
-	"\apicture\x18\x05 \x01(\fR\apicture\"\x10\n" +
+	"\x05sight\x18\x04 \x01(\tR\x05sightJ\x04\b\x05\x10\x06\"\x10\n" +
 	"\x0eAnswerResponse2\xd9\x0e\n" +
 	"\bGridwell\x12;\n" +
 	"\x04Info\x12\x18.gridwell.v1.InfoRequest\x1a\x19.gridwell.v1.InfoResponse\x12>\n" +

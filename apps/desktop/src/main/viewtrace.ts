@@ -157,12 +157,6 @@ export function agentInjected(paneId: string, kind: string, events: number): Tra
   return view('agent-input', paneId, kind, { events: String(events) });
 }
 
-// A look's picture of the window: the views drawn in it, the views that gave
-// none, and its size, never its bytes.
-export function pictured(views: number, unpainted: number, jpegBase64: string): TraceEvent {
-  return { src: WINDOW, kind: 'picture', msg: 'root window', kv: { views: String(views), unpainted: String(unpainted), bytes: String(Buffer.byteLength(jpegBase64, 'base64')) } };
-}
-
 // The root renderer died: the canvas is gone, and with it the client's ring.
 // reason and exitCode are Chromium's.
 export function windowGone(reason: string, exitCode: number): TraceEvent {

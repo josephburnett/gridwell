@@ -683,10 +683,7 @@ page sends its pointer steps and keys for a page on screen
 into that view with `sendInputEvent`, marking what input-event hears within
 the call as the agent's, so its press moves pane focus without taking the
 screen back and a right-drag it starts follows its own moves alone
-(`ForwardedDrag.start`). A look's picture is main's too
-(`CH.pictureScreen`): the root page and each view not parked, captured as
-a mirror is, composed with the box's strips by `picture.drawPicture`.
-Nothing here touches shells. Nothing here is visible to `make check`.
+(`ForwardedDrag.start`). Nothing here touches shells. Nothing here is visible to `make check`.
 
 ## The trace
 

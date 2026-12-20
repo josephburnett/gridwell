@@ -19,7 +19,6 @@ import (
 type Answer struct {
 	Verdict string // "ok", or the page's refusal
 	Sight   []byte // client/sight's JSON, the screen once settled
-	Picture []byte // a look's picture, a JPEG, when it asked for one
 }
 
 // ErrScreenGone is a command whose screen's stream closed before it answered.

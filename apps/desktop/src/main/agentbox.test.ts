@@ -51,13 +51,3 @@ test('the strips stand in the colour while held, stay on top of a view added lat
   assert.deepEqual(box.shown(), { strips: 0, topmost: true });
   assert.equal(children.length, 1);
 });
-
-test('a picture draws the strips standing, where they stand, and none once they go', () => {
-  const { win, children } = fakeWindow();
-  const box = new AgentBox(win, strip as any);
-  assert.deepEqual(box.drawn(), { rects: [], color: '' });
-  box.set({ color: '#ff8c1a', width: 4 });
-  assert.deepEqual(box.drawn(), { rects: children.map((s: any) => s.bounds), color: '#ff8c1a' });
-  box.set({ color: '', width: 4 });
-  assert.deepEqual(box.drawn(), { rects: [], color: '' });
-});

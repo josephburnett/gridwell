@@ -76,8 +76,6 @@ const VERBS = {
   // The orange box's edges over live url views while an agent holds the
   // screen; see AgentBoxArgs.
   setAgentBox: CH.setAgentBox,
-  // A look's picture of the window as the user sees it; see PictureArgs.
-  pictureScreen: CH.pictureScreen,
   // An agent's pointer and keys into a live page; see AgentPointerArgs.
   agentPointer: CH.agentPointer,
   agentKeys: CH.agentKeys,

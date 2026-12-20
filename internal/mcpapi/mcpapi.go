@@ -6,12 +6,15 @@
 package mcpapi
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg"
 	"io"
 	"time"
 	"unicode/utf8"
@@ -61,7 +64,7 @@ Screens. ` + screensDoc
 
 // readTilesDoc is read_tiles' description, which docs/mcp.md says word for
 // word.
-const readTilesDoc = `Read tiles by id, one answer per id in order: its whole row (placement, version, a door's framing, a text's scroll and mode, the content zoom, the freeze, whether it is a link, dead, read-only and why) and what its kind holds: a text's body (with body_version, the claim write takes), a url's address, the tmux a shell names, the grid a door holds, or a workspace tile's whole layout tree, in the shape a write of it takes. A link answers its target's content, or dead. info adds a file's information, preview each tile's preview picture as an image after the answer, labelled with its id, and bytes a range of a file's bytes, at most 65536 at a time. An id that cannot be read, or has none of what was asked, is that answer's refusal, not the call's.`
+const readTilesDoc = `Read tiles by id, one answer per id in order: its whole row (placement, version, a door's framing, a text's scroll and mode, the content zoom, the freeze, whether it is a link, dead, read-only and why) and what its kind holds: a text's body (with body_version, the claim write takes), a url's address, the tmux a shell names, the grid a door holds, or a workspace tile's whole layout tree, in the shape a write of it takes. A link answers its target's content, or dead. info adds a file's information, preview each tile's preview picture as an image after the answer, labelled with its id, its size in preview_width and preview_height, and bytes a range of a file's bytes, at most 65536 at a time. An id that cannot be read, or has none of what was asked, is that answer's refusal, not the call's.`
 
 // createDoc is create's description, which docs/mcp.md says word for word.
 const createDoc = `Creates text, url, door and workspace tiles, files and directories, as the + menu makes them, a list of items applied in order, a verdict per item: each a w×h tile in grid, 1×1 unless w and h say, at the cell named in at, or at the first free cell or at or below the cell named in near; the node refuses a tile over another or a size it does not allow, and at with near. A text is born with its body, its name the body's first line; a url needs its address, http or https, a bare host taken as https; a door holds a new grid of its own, its child_grid; a workspace tile is born with the layout named, in the shape write takes, or has no panes until it is first entered. A url, door or workspace tile given a name has it typed; with none a url follows its page title. On a directory's grid each is a Gridwell tile over it, nothing on disk. A file or a directory, 1×1 with its name, is made on a directory's disk as the + menu's file and directory make it, the file empty: refused on a grid that is not a directory's, on a directory that cannot be written and where the name is taken. A shell is refused.`
@@ -283,6 +286,9 @@ func (d *toolset) readExtras(ctx context.Context, id string, in readTilesIn, out
 			return refusal(err)
 		}
 		if out.PreviewBytes = len(p.GetJpeg()); out.PreviewBytes > 0 {
+			if c, _, err := image.DecodeConfig(bytes.NewReader(p.GetJpeg())); err == nil {
+				out.PreviewWidth, out.PreviewHeight = c.Width, c.Height
+			}
 			*images = append(*images, &mcp.TextContent{Text: "preview of " + id}, &mcp.ImageContent{Data: p.GetJpeg(), MIMEType: "image/jpeg"})
 		}
 	}

@@ -33,7 +33,6 @@ export const CH = {
                                      // main's trace records, else why not.
   clientExit: 'gw:clientExit', // ClientExitArgs → void: from web/index.html's loader
   setAgentBox: 'gw:setAgentBox', // AgentBoxArgs → void: the orange box's edges over live views
-  pictureScreen: 'gw:pictureScreen', // PictureArgs → PictureResult: a look's picture of the window
   agentPointer: 'gw:agentPointer', // AgentPointerArgs → string: an agent's pointer step into a page, '' or why not
   agentKeys: 'gw:agentKeys', // AgentKeysArgs → string: an agent's keys into a page, '' or why not
 } as const;

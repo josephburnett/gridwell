@@ -3,15 +3,14 @@ import * as http from 'node:http';
 import { test, expect } from './fixtures';
 import { homePassword } from './fixtures';
 import type { GridwellDriver } from './driver';
-import { Agent, AgentRefusal, Hand, holding, picturePixel } from './agent';
+import { Agent, AgentRefusal, Hand, holding } from './agent';
 import { XPointer } from './xpointer';
+import { tileAt } from './oracle';
 
 // An agent and a live web page in the desktop app (CLAUDE.md, Experience,
-// sessions): look's picture shows the page as the user sees it, over the
-// canvas, and changes nothing on the screen; an agent holding the screen
-// presses, drags, wheels and types into the page as the user's mouse and
-// keys do, main injecting each into the view, and none of it takes the
-// screen back.
+// sessions): an agent holding the screen presses, drags, wheels and types
+// into the page as the user's mouse and keys do, main injecting each into
+// the view, and none of it takes the screen back.
 
 // PAGE is the page a live url tile shows here: a red field with an input.
 const PAGE = `<!doctype html><title>agent page</title>
@@ -63,39 +62,30 @@ async function livePage(electronApp: ElectronApplication, gw: GridwellDriver, wi
 const viewBounds = (electronApp: ElectronApplication, id: string) =>
   electronApp.evaluate((_e, id) => (globalThis as any).__gwRegistry.viewBoundsFor(id), id);
 
-test("look's picture shows the live page over the canvas, at its scale, and changes nothing", async ({ electronApp, gw, window, home }) => {
+// An agent sees a live page through its tile's preview (Joe, 2026-12-20, of
+// look's picture: "remove."): look gives the live rect, read_tiles the
+// preview with its size, and a page left and opened again in the same pane
+// has a preview of the rect's shape at the screen's pixel ratio, so a point
+// in it maps to the screen point press takes.
+test("a live page's preview maps to the live rect look gives", async ({ electronApp, gw, window, home }) => {
   const page = await servePage();
   try {
+    await gw.enterSource('home');
+    const f = await gw.focused();
     const paneId = await livePage(electronApp, gw, window, page.url);
+    const tile = tileAt(await gw.getGrid(f.gridID), 'url', Math.round(f.cx), Math.round(f.cy))!.id;
+    await gw.ascendViaCrumb();
+    await gw.descendCell(Math.round(f.cx), Math.round(f.cy));
     const agent = new Agent(new URL(window.url()).origin, homePassword(home));
-    const session = await agent.session();
-    const before = { bounds: await viewBounds(electronApp, paneId), focused: (await gw.focused()).id };
-
-    const { sight, jpegBase64 } = await agent.picture(session);
-    const pic = sight.picture;
-    expect(Math.max(pic.width, pic.height)).toBeLessThanOrEqual(1568);
-    expect(pic.width).toBe(Math.round(sight.width * pic.scale));
-    expect(pic.holes ?? [], 'the desktop pictures the page whole').toEqual([]);
-    const live = sight.panes.find((p: any) => p.id === paneId).live;
-    expect(live.kind).toBe('page');
-    expect(live.parked ?? false).toBe(false);
-
-    // The page's red at the middle of its view, at the picture's scale; the
-    // canvas's bar beneath it is not red.
-    const mid = await picturePixel(window, jpegBase64, (live.rect.x + live.rect.w / 2) * pic.scale, (live.rect.y + live.rect.h / 2) * pic.scale);
-    expect(mid.w).toBe(pic.width);
-    expect(mid.h).toBe(pic.height);
-    const near = (got: number[], want: number[]) => got.every((v, i) => Math.abs(v - want[i]) < 40);
-    expect(near(mid.rgb, [0xc0, 0x39, 0x2b]), `the page's middle reads ${mid.rgb}`).toBe(true);
-    const bar = sight.bar.rect;
-    const under = await picturePixel(window, jpegBase64, (bar.x + 4) * pic.scale, (bar.y + bar.h / 2) * pic.scale);
-    expect(near(under.rgb, [0xc0, 0x39, 0x2b]), 'the bar is drawn as the page').toBe(false);
-
-    // Nothing moved: the view on screen where it was, the focus where it was,
-    // and no box.
-    expect(await viewBounds(electronApp, paneId)).toEqual(before.bounds);
-    expect((await gw.focused()).id).toBe(before.focused);
-    expect(await window.evaluate(() => !!document.getElementById('gw-control-box'))).toBe(false);
+    const sight = await agent.call('look', { session: await agent.session() });
+    const live = sight.panes.find((p: any) => p.id === paneId)?.live;
+    expect(live?.kind).toBe('page');
+    const b = await viewBounds(electronApp, paneId);
+    expect([live.rect.w, live.rect.h]).toEqual([b.width, b.height]);
+    const [read] = (await agent.call('read_tiles', { ids: [tile], preview: true })).tiles;
+    const dpr = await window.evaluate(() => (globalThis as any).devicePixelRatio as number);
+    expect(Math.abs(read.preview_width - live.rect.w * dpr), `preview ${read.preview_width}×${read.preview_height}, rect ${live.rect.w}×${live.rect.h}`).toBeLessThanOrEqual(2);
+    expect(Math.abs(read.preview_height - live.rect.h * dpr)).toBeLessThanOrEqual(2);
   } finally {
     page.close();
   }

@@ -122,8 +122,8 @@ func TestMCPReadTilesAnswersInfoPreviewAndBytes(t *testing.T) {
 
 	res = callRaw(t, s, "read_tiles", map[string]any{"ids": []string{picID, home.ID}, "preview": true})
 	decode(t, res, &out)
-	if r := out.Tiles[0]; r.Verdict != "ok" || r.PreviewBytes == 0 || !r.Tile.Preview {
-		t.Fatalf("the picture's preview = %+v, want one", r)
+	if r := out.Tiles[0]; r.Verdict != "ok" || r.PreviewBytes == 0 || !r.Tile.Preview || r.PreviewWidth != 4 || r.PreviewHeight != 4 {
+		t.Fatalf("the picture's preview = %+v, want one 4×4", r)
 	}
 	var images int
 	for i, c := range res.Content {

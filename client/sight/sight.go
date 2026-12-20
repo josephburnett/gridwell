@@ -41,7 +41,6 @@ type Sight struct {
 	// Unsettled is what was still in flight when an agent's command was
 	// answered without the page settling (Busy.Words).
 	Unsettled []string `json:"unsettled,omitempty" jsonschema:"what the page still had in flight when it answered"`
-	Picture   *Picture `json:"picture,omitempty" jsonschema:"how the picture a look asked for maps to the screen, and what it does not show"`
 }
 
 // Pane is one pane as drawn.

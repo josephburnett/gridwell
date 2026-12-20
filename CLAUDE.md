@@ -988,15 +988,13 @@ These were decided deliberately. Do not reverse one without a new decision.
   things I can see."; "no looking does not require taken state. can be done
   anytime without permission."). `look` answers any open screen's sight, no
   permission asked and nothing shown on it: the page's own records of its
-  last paint (`client/sight`), never the e2e hook. With `picture` it
-  answers beside the sight a picture of the screen as the user sees it,
-  scaled down to a bound with the scale that maps it back to a point a
-  press takes (`sight.Fit`): in the desktop app main's capture of the page
-  with each live view not parked over it and the box's strips
-  (`picture.drawPicture`), captured as a mirror is, so nothing moves or
-  takes focus; in a browser the canvas, what the page's HTML draws over it
-  named as a hole with the reason; and a live terminal always masked, a
-  hole, since shells are out of both sets (`sight.Holes`). It rides a command on the
+  last paint (`client/sight`), never the e2e hook, and no picture of the
+  screen (Joe, 2026-12-20: "you dont need to even TAKE screenshots. ...
+  previews are screenshots. I know you wont have one of all the tiles
+  together, but you can read the correct state of the workspace and have
+  the whole picture."; "remove."): what a tile looks like is its preview,
+  which `read_tiles` answers with its size, and a point in a live page's
+  preview maps to the live rect `look` gives its pane. It rides a command on the
   session's newest stream, answered by the web API's `Answer`, which no
   namespace carries, so the connection API cannot reach it; the waits are
   the node's in memory beside the view (`subscription.Book.Command`), and a

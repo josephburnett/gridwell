@@ -1,9 +1,7 @@
 package server
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"net/http/httptest"
 	"reflect"
@@ -12,7 +10,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
@@ -68,7 +65,7 @@ func answerSight(grid string) func(*rpc.Client, *gridwellv1.Command) {
 		b, _ := json.Marshal(sight.Sight{Width: 800, Height: 600, Panes: []sight.Pane{{ID: "p1", Grid: grid, Focused: true,
 			Tiles: []sight.Tile{{ID: "n/5", Kind: "text", Rect: sight.Rect{X: 10, Y: 10, W: 40, H: 40}}}}},
 			Keyboard: sight.Keyboard{Owner: "canvas", Pane: "p1"}, Control: sight.Control{State: "free"}})
-		_ = cl.Answer(context.Background(), c.GetId(), "ok", b, nil)
+		_ = cl.Answer(context.Background(), c.GetId(), "ok", b)
 	}
 }
 
@@ -91,48 +88,6 @@ func TestMCPLookAnswersWhatThePageAnswers(t *testing.T) {
 	}
 }
 
-// look with picture asks the page for one and answers it as image content
-// after the sight, whose picture field says how it maps to the screen; the
-// trace a dump reads carries none of its bytes.
-func TestMCPLookAnswersThePicture(t *testing.T) {
-	var srv *Server
-	f := newShellAPIFixture(t, Config{}, func(s *Server) { srv = s })
-	s := agentAt(t, f.hs, nil)
-	jpeg := append([]byte{0xff, 0xd8, 0xff}, []byte("a picture of the screen, not for any dump")...)
-	sc := openScreen(t, f.hs, f.root, func(cl *rpc.Client, c *gridwellv1.Command) {
-		var args sight.LookArgs
-		_ = json.Unmarshal([]byte(c.GetArgs()), &args)
-		seen := sight.Sight{Width: 800, Height: 600, Keyboard: sight.Keyboard{Owner: "canvas"}, Control: sight.Control{State: "free"}}
-		var pic []byte
-		if args.Picture {
-			seen.Picture, pic = &sight.Picture{Width: 800, Height: 600, Scale: 1}, jpeg
-		}
-		b, _ := json.Marshal(seen)
-		_ = cl.Answer(context.Background(), c.GetId(), "ok", b, pic)
-	})
-	waitOpen(t, srv, sc.cl.Session())
-
-	res := callRaw(t, s, "look", map[string]any{"session": sc.cl.Session(), "picture": true})
-	if res.IsError || len(res.Content) != 2 {
-		t.Fatalf("look with picture = %+v", res.Content)
-	}
-	img, ok := res.Content[1].(*mcp.ImageContent)
-	if !ok || img.MIMEType != "image/jpeg" || !bytes.Equal(img.Data, jpeg) {
-		t.Fatalf("the second content = %#v, want the page's JPEG", res.Content[1])
-	}
-	var out sight.Sight
-	if err := json.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &out); err != nil || out.Picture == nil || out.Picture.Scale != 1 {
-		t.Fatalf("the sight beside the picture = %+v (%v)", out, err)
-	}
-	if res := callRaw(t, s, "look", map[string]any{"session": sc.cl.Session()}); len(res.Content) != 1 {
-		t.Errorf("look without picture answered %d contents, want the sight alone", len(res.Content))
-	}
-	dump := toolText(callRaw(t, s, "dump", map[string]any{"limit": 2000}))
-	if strings.Contains(dump, "not for any dump") || strings.Contains(dump, base64.StdEncoding.EncodeToString(jpeg[:12])) {
-		t.Error("the dump carries the picture's bytes")
-	}
-}
-
 // A refusal, a session not showing, an away one, and a stream closing while
 // the command waits are each the tool's error with its reason.
 func TestMCPLookFailures(t *testing.T) {
@@ -140,7 +95,7 @@ func TestMCPLookFailures(t *testing.T) {
 	f := newShellAPIFixture(t, Config{}, func(s *Server) { srv = s })
 	s := agentAt(t, f.hs, nil)
 	refuse := openScreen(t, f.hs, f.root, func(cl *rpc.Client, c *gridwellv1.Command) {
-		_ = cl.Answer(context.Background(), c.GetId(), "refused: not on screen", nil, nil)
+		_ = cl.Answer(context.Background(), c.GetId(), "refused: not on screen", nil)
 	})
 	silent := openScreen(t, f.hs, f.root, nil)
 	waitOpen(t, srv, refuse.cl.Session())

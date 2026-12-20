@@ -84,37 +84,22 @@ func (a *App) onCommand(c *gridwellv1.Command) {
 		a.queueAct(c)
 		return
 	}
-	var args sight.LookArgs
-	_ = json.Unmarshal([]byte(c.GetArgs()), &args)
 	go func() {
 		a.draw(traceevent.WhyCommand)
-		if !args.Picture {
-			a.answer(c, "ok", nil)
-			return
-		}
-		last := a.sight.Last()
-		a.picture(last, func(jpeg []byte, pic *sight.Picture) {
-			last.Picture = pic
-			go a.send(c, "ok", last, jpeg)
-		})
+		a.answer(c, "ok", nil)
 	}()
 }
 
 // answer sends the sight of the last paint under the command's id, with
 // what was still in flight when it was not settled.
 func (a *App) answer(c *gridwellv1.Command, verdict string, unsettled []string) {
+	a.emit(traceevent.Command(c.GetId(), c.GetKind(), verdict))
 	last := a.sight.Last()
 	last.Unsettled = unsettled
-	a.send(c, verdict, last, nil)
-}
-
-// send is the answer to c: its verdict, the sight, and a look's picture.
-func (a *App) send(c *gridwellv1.Command, verdict string, seen sight.Sight, picture []byte) {
-	a.emit(traceevent.Command(c.GetId(), c.GetKind(), verdict))
-	raw, _ := json.Marshal(seen)
+	seen, _ := json.Marshal(last)
 	ctx, cancel := inflight.Bounded()
 	defer cancel()
-	if err := a.cl.Answer(ctx, c.GetId(), verdict, raw, picture); err != nil {
+	if err := a.cl.Answer(ctx, c.GetId(), verdict, seen); err != nil {
 		// The agent's call ended first, or the node restarted: nobody waits.
 		a.emit(traceevent.Command(c.GetId(), c.GetKind(), "unheard: "+rpcErrText(err)))
 	}
