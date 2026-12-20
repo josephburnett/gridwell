@@ -5,7 +5,7 @@ import type { BaseWindow, WebContents, WebContentsView } from 'electron';
 import { WebviewRegistry } from './webviews';
 import { viewCreated } from './viewtrace';
 import { FOCUS_SETTLE_MS } from './focusguard';
-import type { ErrorEvent, FrameEvent, NavEvent, OpenBelowEvent, ViewGoneEvent, PointerReport, ViewPress } from './ipc';
+import type { ChangedEvent, ErrorEvent, FrameEvent, NavEvent, OpenBelowEvent, ViewGoneEvent, PointerReport, ViewPress } from './ipc';
 import type { TraceEvent } from './trace';
 
 // The registry against a fake view, for the paths the capture harness cannot
@@ -63,6 +63,20 @@ class FakeWC extends EventEmitter {
   close(): void {
     this.closed++;
   }
+  // The frame subscription's callback while one is armed; present() is the
+  // page presenting a frame.
+  subscriber: (() => void) | null = null;
+  subscriptions = 0;
+  beginFrameSubscription(_onlyDirty: boolean, cb: () => void): void {
+    this.subscriptions++;
+    this.subscriber = cb;
+  }
+  endFrameSubscription(): void {
+    this.subscriber = null;
+  }
+  present(): void {
+    this.subscriber?.();
+  }
   // What sendInputEvent was given; a fake page's input-event fires within the
   // call, as Chromium's does.
   sent: { type: string }[] = [];
@@ -114,6 +128,8 @@ interface Rig {
   presses: ViewPress[];
   frames: FrameEvent[];
   pointers: PointerReport[];
+  changed: ChangedEvent[];
+  quit: { now: boolean };
   win: { destroyed: boolean; contentView: { removeChildView: (v: FakeView) => void } };
 }
 
@@ -133,6 +149,8 @@ function rig(): Rig {
   const presses: ViewPress[] = [];
   const frames: FrameEvent[] = [];
   const pointers: PointerReport[] = [];
+  const changed: ChangedEvent[] = [];
+  const quit = { now: false };
   const contentView = {
     addChildView: (v: FakeView) => children.add(v),
     removeChildView: (v: FakeView) => children.delete(v),
@@ -171,6 +189,8 @@ function rig(): Rig {
       onPress: (ev) => presses.push(ev),
       onFrame: (ev) => frames.push(ev),
       onPointer: (ev) => pointers.push(ev),
+      onChanged: (ev) => changed.push(ev),
+      quitting: () => quit.now,
     },
     () => {
       const v = new FakeView();
@@ -183,7 +203,7 @@ function rig(): Rig {
     winFocused.now = true;
     for (const fn of winFocus) fn();
   };
-  return { reg, views, errors, gone, navs, root, winFocused, focusWindow, escapes, children, records, below, presses, frames, pointers, win: win as unknown as Rig['win'] };
+  return { reg, views, errors, gone, navs, root, winFocused, focusWindow, escapes, children, records, below, presses, frames, pointers, changed, quit, win: win as unknown as Rig['win'] };
 }
 
 const BOUNDS = { x: 10, y: 20, width: 400, height: 300 };
@@ -932,4 +952,68 @@ test("an agent's keys go to the page holding the keyboard, and the trace names n
   assert.deepEqual(r.presses, [], 'a key is not a press');
   assert.deepEqual(kinds(r, 'agent-input').map((ev) => [ev.msg, ev.kv?.events]), [['keys', '27']]);
   assert.ok(!JSON.stringify(r.records).includes('swordfish'), 'a record spells what the agent typed');
+});
+
+// A view another screen needs is watched by its frame subscription: the frame
+// its start presents is no change, the next is told once, and nothing more
+// until fresh() takes it and watches again; an idle page tells nothing, and a
+// view no longer needed is not watched.
+test('a needed view tells its first change once, and fresh() watches it again', async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/7', 'https://a.example/', BOUNDS);
+  const wc = r.views[0].webContents!;
+  wc.present();
+  assert.equal(wc.subscriber, null, 'watched before it was needed');
+  r.reg.setNeeded(['p1']);
+  wc.present(); // the subscription's own first frame
+  assert.deepEqual(r.changed, []);
+  wc.present();
+  wc.present();
+  assert.deepEqual(r.changed, [{ paneId: 'p1', tileId: 'u1/7' }]);
+  assert.equal(wc.subscriber, null, 'still copying frames after the change');
+  r.reg.setNeeded(['p1']);
+  assert.equal(wc.subscriber, null, 'a change not yet taken was watched again');
+
+  wc.frame = Buffer.from('page');
+  const got = await r.reg.fresh('p1');
+  assert.equal(got.jpegBase64, Buffer.from('page').toString('base64'));
+  assert.equal(wc.subscriptions, 2);
+  wc.present();
+  assert.equal(r.changed.length, 1, 'the refresh frame after fresh() read as a change');
+
+  r.reg.setNeeded([]);
+  assert.equal(wc.subscriber, null, 'watched once no longer needed');
+});
+
+// fresh() reuses the mirror's frame taken since the change, and captures
+// otherwise.
+test("fresh() takes the mirror's frame when it is newer than the change", async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/7', 'https://a.example/', BOUNDS);
+  const wc = r.views[0].webContents!;
+  r.reg.setNeeded(['p1']);
+  wc.present();
+  wc.present();
+  wc.frame = Buffer.from('mirror');
+  await r.reg.mirror('p1');
+  wc.frame = Buffer.from('capture');
+  assert.equal((await r.reg.fresh('p1')).jpegBase64, Buffer.from('mirror').toString('base64'));
+  wc.present();
+  wc.present(); // a change after the mirror's frame
+  assert.equal((await r.reg.fresh('p1')).jpegBase64, Buffer.from('capture').toString('base64'));
+});
+
+// A quit takes no capture for another screen, as a remove takes none.
+test('fresh() during a quit captures nothing', async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/7', 'https://a.example/', BOUNDS);
+  const wc = r.views[0].webContents!;
+  let captures = 0;
+  wc.capturePage = () => {
+    captures++;
+    return Promise.resolve({ isEmpty: () => false, toJPEG: () => Buffer.from('page') });
+  };
+  r.quit.now = true;
+  assert.equal((await r.reg.fresh('p1')).jpegBase64, '');
+  assert.equal(captures, 0);
 });

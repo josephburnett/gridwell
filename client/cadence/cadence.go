@@ -52,6 +52,18 @@ const (
 	// still mirrored once per window.
 	ShellMirrorMode = debounce.Throttle
 
+	// PreviewNeededMs is the least time between two of a live tile's preview
+	// writes while another screen needs it (pane.Fresh). A write is a JPEG of
+	// up to a few hundred KB and a blob row, so it bounds a page that never
+	// stops changing to twelve a minute, while a change still reaches the
+	// other screen within seconds ("at most every few seconds", Joe,
+	// 2026-12-20).
+	PreviewNeededMs = 5000
+
+	// PreviewNeededMode is Throttle: a page that keeps changing is still
+	// written once per window.
+	PreviewNeededMode = debounce.Throttle
+
 	// HealthSettleMs is how long a source's health must hold before the
 	// client cancels and re-reads that source's grids (events.Resyncs).
 	HealthSettleMs = 1000

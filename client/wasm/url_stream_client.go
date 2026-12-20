@@ -45,6 +45,9 @@ type urlView struct {
 	// reloadOwed is a page its source changed (urlview.PageMoved), loaded
 	// again once the view is on screen.
 	reloadOwed bool
+	// fresh is when its preview is written while another screen needs it,
+	// shared by the copy a move makes, so a capture in flight ends on it.
+	fresh *pane.Fresh
 }
 
 var (
@@ -99,7 +102,7 @@ func (a *App) placeURLView(paneID string, t *gridwellv1.Tile) {
 	if p == nil || !a.engage(a.urlSurface(), p, t.Id, t.Id) {
 		return
 	}
-	v := &urlView{tileID: t.Id, owns: a.ownsURLRow(t), page: rpc.PageContent(t), gen: a.urlGens.Next()}
+	v := &urlView{tileID: t.Id, owns: a.ownsURLRow(t), page: rpc.PageContent(t), gen: a.urlGens.Next(), fresh: &pane.Fresh{}}
 	v.placeIn(p)
 	a.local(p.ID).urlView = v
 	if !v.page {

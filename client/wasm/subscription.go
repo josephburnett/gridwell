@@ -18,7 +18,11 @@ func (a *App) syncView(rects map[string]pane.Rect) {
 	if a.menu.IsOpen() && a.menu.StripOpen() {
 		strip = a.templates
 	}
-	if a.subscription.Show(pane.View(a.tree, &a.ws, rects, a.caps.Label(), a.gridIDForPathFrom, a.cachedTiles, strip)) {
+	v := pane.View(a.tree, &a.ws, rects, a.caps.Label(), a.gridIDForPathFrom, a.cachedTiles, strip)
+	pane.MarkLive(v, append(a.urlSurfaces(), a.shellSurfaces()...), func(tile string) string {
+		return a.cachedTileByID(tile).GetGridId()
+	})
+	if a.subscription.Show(v) {
 		a.kickSubscription()
 	}
 }

@@ -42,7 +42,7 @@ test('the wasm calls exactly the bridge verbs the preload exposes', () => {
   const preload = matches(table![1], /^\s*(\w+):/gm);
   const wasm = matches(wasmSource(), /bridgeVerb\("(\w+)"/g);
 
-  assert.equal(preload.length, 19, `expected 19 verbs in ${PRELOAD}, got ${JSON.stringify(preload)}`);
+  assert.equal(preload.length, 21, `expected 21 verbs in ${PRELOAD}, got ${JSON.stringify(preload)}`);
   assert.deepEqual(
     wasm,
     preload,
@@ -64,7 +64,7 @@ test('the wasm subscribes exactly the listeners the preload table declares', () 
   const preload = matches(table![1], /^\s*(\w+):/gm);
   const wasm = matches(wasmSource(), /\{"(\w+)", func\(ev js\.Value\)/g);
 
-  assert.equal(preload.length, 13, `expected 13 listeners in ${PRELOAD}, got ${JSON.stringify(preload)}`);
+  assert.equal(preload.length, 14, `expected 14 listeners in ${PRELOAD}, got ${JSON.stringify(preload)}`);
   assert.deepEqual(
     wasm,
     preload,

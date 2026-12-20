@@ -3,7 +3,7 @@ import type { KeyboardInputEvent, MenuItemConstructorOptions, MouseInputEvent, M
 import { keyEvents, keyRefusal, pointerEvent, pointerRefusal, type AgentKeysArgs, type AgentPointerArgs, type AgentView } from './agentinput';
 import * as path from 'node:path';
 import type { WebContentsViewConstructorOptions } from 'electron';
-import type { Bounds, FreezeResult, FrameEvent, NavEvent, ErrorEvent, NoticeSeverity, OpenBelowEvent, FreezeURLEvent, PointerReport, ViewPress, ZoomKeyEvent, EscapeKeyEvent, ViewGoneEvent } from './ipc';
+import type { Bounds, ChangedEvent, FreezeResult, FrameEvent, NavEvent, ErrorEvent, NoticeSeverity, OpenBelowEvent, FreezeURLEvent, PointerReport, ViewPress, ZoomKeyEvent, EscapeKeyEvent, ViewGoneEvent } from './ipc';
 import {
   SESSION_PARTITION,
   roundBounds,
@@ -29,7 +29,7 @@ import {
 } from './viewutil';
 import { urlContextMenuTemplate } from './contextmenu';
 import type { ViewFacts } from './mainstats';
-import { capturable, captureAttempt, captureJpegBase64, describeAttempt, noFrames, tallyFrame, type MirrorTally } from './capture';
+import { capturable, captureAttempt, captureJpegBase64, describeAttempt, MIRROR_INTERVAL_MS, noFrames, tallyFrame, type MirrorTally } from './capture';
 import { decideStreak, streakNotice, FRESH, StreakState } from './capturestreak';
 import { decideApply, decideFocus, isPressInput, GuardPhase } from './focusguard';
 import { trace, type TraceEvent } from './trace';
@@ -98,6 +98,13 @@ interface Entry extends Guarded {
   // step, where a cancel lets go.
   agentHeld: number;
   agentAt?: AgentPointerArgs;
+  // The change watch while another screen needs the tile's preview
+  // (setNeeded): whether the frame subscription is armed, and whether the
+  // page presented a change since fresh() last took it, and at which seq.
+  watch: { armed: boolean; changed: boolean; changedSeq: number };
+  // The mirror's last frame, when and at which seq it was taken, which
+  // fresh() reuses.
+  lastMirror?: { jpegBase64: string; at: number; seq: number };
 }
 
 // How a view ended outside remove(). close is whether its webContents is still
@@ -113,6 +120,8 @@ interface RegistryCallbacks {
   onNav?: (ev: NavEvent) => void;
   // A mirror frame for the tile's preview cache; see mirror().
   onFrame?: (ev: FrameEvent) => void;
+  // A needed view presented a change; see setNeeded.
+  onChanged?: (ev: ChangedEvent) => void;
   // index.ts wires this to sendError; the registry knows nothing of IPC.
   onError?: (ev: ErrorEvent) => void;
   onOpenBelow?: (ev: OpenBelowEvent) => void;
@@ -128,7 +137,8 @@ interface RegistryCallbacks {
   onPointer?: (ev: PointerReport) => void;
   // A view was added over the others; the agent box's strips go back on top.
   onViewAdded?: () => void;
-  // True once the app quits: remove() then captures nothing, as no answer arrives.
+  // True once the app quits: remove() and fresh() then capture nothing, as no
+  // answer arrives.
   quitting?: () => boolean;
 }
 
@@ -152,6 +162,11 @@ export class WebviewRegistry {
   private readonly root: WebContents;
   private readonly cb: RegistryCallbacks;
   private readonly entries = new Map<string, Entry>();
+  // The panes the renderer last named in setNeeded.
+  private needed = new Set<string>();
+  // Orders a view's changes and mirror frames, which one millisecond can hold
+  // both of.
+  private seq = 0;
   // The keyboard's owner the renderer last named: a view's pane, '' for the
   // root. A pane holding no view here is the root's.
   private keyboard = '';
@@ -314,7 +329,7 @@ export class WebviewRegistry {
     });
     // hidden starts from the renderer's verdict for this draw, which keeps a
     // view placed under an open menu off the canvas overlay.
-    const e: Entry = { view, paneId, tileId, url, gen, bounds: rounded, hidden, navigating: false, userZoom: contentZoom, presses: 0, focusSettle: null, captureStreak: FRESH, mirrored: noFrames(), agentHeld: 0 };
+    const e: Entry = { view, paneId, tileId, url, gen, bounds: rounded, hidden, navigating: false, userZoom: contentZoom, presses: 0, focusSettle: null, captureStreak: FRESH, mirrored: noFrames(), agentHeld: 0, watch: { armed: false, changed: false, changedSeq: 0 } };
     // Nothing Chromium would open as a window or tab spawns a BrowserWindow.
     view.webContents.setWindowOpenHandler(({ url: target }) => {
       const below = webUrl(target);
@@ -357,6 +372,7 @@ export class WebviewRegistry {
     view.setBounds(hidden ? parkedBounds(rounded.width, rounded.height) : rounded);
     this.wireNav(e);
     this.applyMinWidthZoom(e);
+    if (this.needed.has(paneId)) this.watch(e);
     // addChildView and loadURL hand the new widget OS focus, whoever owns it;
     // a grab after this is the guard's.
     this.applyKeyboard('place');
@@ -501,6 +517,7 @@ export class WebviewRegistry {
     const e = this.entries.get(paneId);
     if (!e) return noFreeze();
     this.take(e);
+    this.unwatch(e);
 
     // Chromium flushes localStorage lazily, so an abrupt close() can drop a
     // site's unsubmitted comment draft.
@@ -533,9 +550,72 @@ export class WebviewRegistry {
     return e ? this.stateOf(e, `pane ${paneId}: view crashed while it was copied — the copy keeps the tile's old preview`) : noFreeze();
   }
 
+  // fresh is what snapshot() answers, for a capture another screen needs
+  // (pane.Fresh): the mirror's last frame when it was taken since the change
+  // and within two of its rounds, else a capture; the page is watched for the
+  // next change from before it is taken.
+  async fresh(paneId: string): Promise<FreezeResult> {
+    const e = this.entries.get(paneId);
+    // A quit takes no capture, as remove() takes none.
+    if (!e || this.cb.quitting?.()) return noFreeze();
+    const since = e.watch.changedSeq;
+    e.watch.changed = false;
+    if (this.needed.has(paneId)) this.watch(e);
+    const m = e.lastMirror;
+    const reuse = m && m.seq > since && Date.now() - m.at < 2 * MIRROR_INTERVAL_MS ? m.jpegBase64 : undefined;
+    return this.stateOf(e, `pane ${paneId}: view crashed while its preview was taken — the tile keeps its old preview`, reuse);
+  }
+
+  // setNeeded names the panes whose tile another screen needs the preview of;
+  // each such view is watched for a change, which onChanged tells once until
+  // fresh() takes it, and every other is not.
+  setNeeded(paneIds: readonly string[]): void {
+    this.needed = new Set(paneIds);
+    for (const e of this.entries.values()) {
+      if (this.needed.has(e.paneId)) this.watch(e);
+      else this.unwatch(e);
+    }
+  }
+
+  // watch arms e's frame subscription, which Chromium calls on every frame
+  // the page presents and on none while it is idle: the one change signal a
+  // page gives, since capturePage presents nothing. Its start presents one
+  // frame of what is already there, which is no change. The first change
+  // ends it, so a page that animates costs one frame, not one per paint.
+  private watch(e: Entry): void {
+    if (e.watch.armed || e.watch.changed) return;
+    let started = false;
+    try {
+      e.view.webContents.beginFrameSubscription(false, () => {
+        if (!started) {
+          started = true;
+          return;
+        }
+        if (!e.watch.armed) return;
+        this.unwatch(e);
+        e.watch.changed = true;
+        e.watch.changedSeq = ++this.seq;
+        this.cb.onChanged?.({ paneId: e.paneId, tileId: e.tileId });
+      });
+      e.watch.armed = true;
+    } catch {
+      // A view whose webContents is gone has said so through retire.
+    }
+  }
+
+  private unwatch(e: Entry): void {
+    if (!e.watch.armed) return;
+    e.watch.armed = false;
+    try {
+      e.view.webContents?.endFrameSubscription();
+    } catch {
+      // As watch.
+    }
+  }
+
   // The view's page, or empty with crashed surfaced, so the user knows why the
-  // tile went stale, when the view is gone.
-  private async stateOf(e: Entry, crashed: string): Promise<FreezeResult> {
+  // tile went stale, when the view is gone. frame is a JPEG already in hand.
+  private async stateOf(e: Entry, crashed: string, frame?: string): Promise<FreezeResult> {
     try {
       const wc = e.view.webContents;
       const nav = wc.navigationHistory;
@@ -543,7 +623,7 @@ export class WebviewRegistry {
         url: wc.getURL(),
         title: wc.getTitle(),
         history: serializeHistory(nav.getAllEntries(), nav.getActiveIndex()),
-        jpegBase64: await captureJpegBase64(e.view),
+        jpegBase64: frame ?? (await captureJpegBase64(e.view)),
       };
     } catch {
       this.reportErr(crashed);
@@ -648,6 +728,7 @@ export class WebviewRegistry {
     if (!e) return;
     const { jpegBase64, ms } = await this.frameOf(e);
     if (!jpegBase64) return;
+    e.lastMirror = { jpegBase64, at: Date.now(), seq: ++this.seq };
     tallyFrame(e.mirrored, ms, jpegBase64);
     this.cb.onFrame?.({ paneId: e.paneId, tileId: e.tileId, jpegBase64, ms });
   }

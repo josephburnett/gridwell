@@ -144,6 +144,7 @@ func (a *App) installTestHook() {
 				"framingSaveMs":   cadence.FramingSaveMs,
 				"workspaceSaveMs": cadence.WorkspaceSaveMs,
 				"shellMirrorMs":   cadence.ShellMirrorMs,
+				"previewNeededMs": cadence.PreviewNeededMs,
 				"healthSettleMs":  cadence.HealthSettleMs,
 				"traceFadeMs":     cadence.TraceFadeMs,
 				"snapBackMs":      snapBackMs,
@@ -156,6 +157,16 @@ func (a *App) installTestHook() {
 		"shellSyncEncodes": js.FuncOf(func(js.Value, []js.Value) any { return a.e2e.shellSyncEncodes }),
 		"workspace":        js.FuncOf(a.thWorkspace),
 		"bar":              js.FuncOf(a.thBar),
+		// The preview blob this screen draws a tile by, and whether its bytes
+		// are in hand: what another screen's write of it changes.
+		"previewOf": js.FuncOf(func(_ js.Value, args []js.Value) any {
+			row := a.cachedTileByID(args[0].String())
+			if row == nil {
+				return nil
+			}
+			_, held := a.views.urlPreview.Get(rpc.ContentID(row), row.PreviewBlobId)
+			return map[string]any{"blob": row.PreviewBlobId, "held": held}
+		}),
 		// What the bar circle is offering the focused pane, by name, so a spec
 		// clicks it knowing which of the slot's verdicts it is about to run.
 		"barSlot": js.FuncOf(func(js.Value, []js.Value) any {

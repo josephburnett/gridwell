@@ -383,7 +383,9 @@ func ShellRejoin(paneID, tileID string) Event {
 const SrcPreview = "preview"
 
 // Why a live surface is captured for its row's preview: each way it stops
-// being live, and a copy of a live page, which copies the page as it is.
+// being live, a copy of a live page, which copies the page as it is, and,
+// while it stays live, another screen needing it (pane.Fresh) or an agent's
+// read of it.
 const (
 	CaptureAscent    = "ascent"
 	CaptureFreeze    = "freeze"
@@ -393,6 +395,8 @@ const (
 	CaptureOrphaned  = "orphaned"
 	CaptureUnload    = "unload"
 	CaptureCopy      = "copy"
+	CaptureNeeded    = "needed"
+	CaptureAsked     = "asked"
 )
 
 // Why a capture posts no preview.

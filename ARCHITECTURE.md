@@ -643,6 +643,21 @@ repaints. A lone live surface costs nothing. Its own pane reads the preview only
 while the surface is parked, so a park asks for one capture as it goes and
 does not wait for it, since the gesture that parked it draws where it sat.
 
+**Needed previews.** A mirror fills one screen's cache; another screen reads
+the node's row. The node derives which live tiles another open session draws
+the preview of (`subscription.needOf`, from each view's `live_tile_id` and
+`previewed_grid_ids` and its link targets) and tells the holding session the
+set on its stream (`Needed`). The holder writes each needed one's capture to
+its row when it changes, at most every `cadence.PreviewNeededMs`
+(`pane.Fresh`), by the write a freeze makes, so the other screens hear it as
+any `TileChanged`. A terminal's change is its output, drawn once rendered; a
+page's is a frame it presents, which main hears by a frame subscription
+armed while the pane is needed and ended at the first change, the frame its
+start presents skipped (`WebviewRegistry.setNeeded`, `fresh`, which reuses a
+mirror frame taken since the change). An agent's `read_tiles` with preview
+sends the holding screen one `Command` (`sight.Capture`) and waits at most
+`freshWait`.
+
 ## The desktop
 
 `apps/desktop/src/main` does one thing: it places native `WebContentsView`s
@@ -853,6 +868,7 @@ copy:
 | does going live keep, move or place the tile's surface | `pane.TakeOver`; leaving a level, `pane.Heir` |
 | does a gesture park this pane's live surface | `pane.ParkSurface`; `pane.CanvasOwnsPointer` for its pointer |
 | does a live surface refresh its preview in the cache | `pane.Mirrored`; a park takes one capture |
+| does another screen need a live tile's preview, and when it is written | `subscription.needOf`, told as `Needed`; `pane.Fresh` |
 | is the menu open, on which pane | `client/menu` |
 | the viewport transform | `zoomtrans.LiveFromIntrinsic` / `IntrinsicFromLive` |
 | is this pane animating, and where a displaced one lands | `transition.Set` |

@@ -26,6 +26,7 @@ func TestEveryCadenceIsAWait(t *testing.T) {
 		{"FramingSaveMs", FramingSaveMs},
 		{"WorkspaceSaveMs", WorkspaceSaveMs},
 		{"ShellMirrorMs", ShellMirrorMs},
+		{"PreviewNeededMs", PreviewNeededMs},
 		{"HealthSettleMs", HealthSettleMs},
 		{"TraceFadeMs", TraceFadeMs},
 		{"TraceFlushMs", TraceFlushMs},

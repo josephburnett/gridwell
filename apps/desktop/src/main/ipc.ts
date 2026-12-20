@@ -17,6 +17,7 @@ export const CH = {
   setZoom: 'gw:setZoom', // SetZoomArgs → void (user content zoom)
   remove: 'gw:remove',     // PaneRef → FreezeResult
   snapshot: 'gw:snapshot', // PaneRef → FreezeResult, the view kept live
+  fresh: 'gw:fresh', // PaneRef → FreezeResult, a capture another screen needs, the view kept live
   goBack: 'gw:goBack',     // PaneRef → void
   reload: 'gw:reload',     // ReloadArgs → void
   showMenu: 'gw:showMenu', // PaneRef → void. The bar circle's right-click
@@ -25,6 +26,7 @@ export const CH = {
                                // null if dismissed). The renderer declares the
                                // rows; main knows nothing of what they mean.
   setMirrored: 'gw:setMirrored', // MirroredArgs → void
+  setNeeded: 'gw:setNeeded', // NeededArgs → void
   move: 'gw:move', // MoveArgs → void; rejects when fromPaneId holds no view
   setKeyboard: 'gw:setKeyboard', // KeyboardArgs → void: the keyboard's owner
   rightForwardEnded: 'gw:rightForwardEnded', // ForwardArgs → void: the gesture that forward armed is over
@@ -49,6 +51,7 @@ export const VIEW = {
 // Main → renderer (send, fire-and-forget).
 export const EV = {
   frame: 'gw:frame', // FrameEvent
+  changed: 'gw:changed', // ChangedEvent — a needed view presented a change
   nav: 'gw:nav',     // NavEvent
   press: 'gw:press', // ViewPress — a press over a live url view, from any of its frames
   rightForward: 'gw:right-forward',   // ForwardStart — the last right press became a drag
@@ -232,6 +235,12 @@ export interface FrameEvent {
   ms: number;
 }
 
+// A view setNeeded names presented a frame since fresh() last took it.
+export interface ChangedEvent {
+  paneId: string;
+  tileId: string;
+}
+
 export interface NavEvent {
   paneId: string;
   tileId: string;
@@ -287,4 +296,11 @@ export interface ErrorEvent {
   source: string;
   message: string;
   severity: NoticeSeverity;
+}
+
+// The live panes whose tile another screen needs the preview of, the panes
+// of the tiles the node's Needed names, which replaces the last set: each is
+// watched for a change (WebviewRegistry.setNeeded).
+export interface NeededArgs {
+  paneIds: string[];
 }

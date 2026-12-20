@@ -191,6 +191,9 @@ type App struct {
 
 	// mirrors is what each mirror was last told; see syncMirrors.
 	mirrors mirrorState
+	// fresh is what another screen needs of this one's live tiles; see
+	// syncFresh.
+	fresh freshState
 
 	// subscription is what the node was told this client shows; see syncView.
 	subscription     subscription.Tracker
@@ -1118,6 +1121,10 @@ func (a *App) startSSE() {
 			}
 			if c := ev.GetControl(); c != nil {
 				a.onControl(c)
+				return
+			}
+			if n := ev.GetNeeded(); n != nil {
+				a.onNeeded(n)
 				return
 			}
 			if a.c.Apply(ev) {

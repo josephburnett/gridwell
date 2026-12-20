@@ -958,6 +958,27 @@ These were decided deliberately. Do not reverse one without a new decision.
   is gone, nor one another screen took over (Joe, 2026-11-13: "A live
   shell should rejoin of course. A frozen one should not.";
   `shellconn.DecideEnd`).
+- A live tile's preview is written while someone needs it (Joe,
+  2026-12-20, chose "Only while someone needs it": "When another screen
+  shows the tile, or an agent reads it, the screen holding it live saves a
+  fresh preview on change, at most every few seconds."). The node derives
+  the need from the views it holds (`subscription.needOf`): a tile a
+  session holds live (`ViewPane.live_tile_id`) is needed while another
+  open session draws its preview, on a grid it previews
+  (`SetView.previewed_grid_ids`: a pane's grid or a door's child, never a
+  crumb's) or as a link's target, a far node's share included, and the
+  node tells the holder each change of the set on its stream (`Needed`).
+  A page's live surface is per screen, so two screens can hold one url
+  tile live; of the holders it is needed of, the one whose view changed
+  last writes.
+  While needed, the holder writes a capture on a change, at most every
+  `cadence.PreviewNeededMs` (`pane.Fresh`): a page's change is a frame it
+  presents (main's frame subscription), a terminal's is its output; an
+  idle one writes nothing. It is the capture write, no claim and no bump,
+  and a frozen tile is not live. `read_tiles` with preview asks the
+  holding screen for one capture (`sight.Capture`), bounded, and says
+  which picture it answered (`preview_from`). A pane on the holder's own
+  screen is the mirror's (`pane.Mirrored`).
 - A file whose name renders as nothing shows its file information
   (Joe, 2026-11-08). Its preview in a directory is its size, as `ls -h`
   spells it, off the stamp, and the type its extension says

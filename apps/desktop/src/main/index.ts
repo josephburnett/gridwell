@@ -104,6 +104,7 @@ async function boot(): Promise<void> {
     onViewAdded: () => box.raise(),
     onNav: forwarder(rootWC, EV.nav),
     onFrame: forwarder(rootWC, EV.frame),
+    onChanged: forwarder(rootWC, EV.changed),
     onError: (ev) => sendError(rootWC, ev.source, ev.message, ev.severity),
     onOpenBelow: forwarder(rootWC, EV.openBelow),
     onFreezeURL: forwarder(rootWC, EV.freezeUrl),

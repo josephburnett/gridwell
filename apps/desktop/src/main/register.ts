@@ -15,6 +15,7 @@ import {
   NoticeSeverity,
   ChoiceMenuArgs,
   MirroredArgs,
+  NeededArgs,
   MoveArgs,
   KeyboardArgs,
   ClientExitArgs,
@@ -162,6 +163,14 @@ export function registerWebviewIpc(
 
   handle(CH.snapshot, async (a: PaneRef): Promise<FreezeResult> => {
     return registry.snapshot(a.paneId);
+  });
+
+  handle(CH.fresh, async (a: PaneRef): Promise<FreezeResult> => {
+    return registry.fresh(a.paneId);
+  });
+
+  handle(CH.setNeeded, (a: NeededArgs): void => {
+    registry.setNeeded(a.paneIds);
   });
 
   handle(CH.goBack, (a: PaneRef): void => {

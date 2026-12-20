@@ -69,6 +69,9 @@ type shellStreamConn struct {
 	// this terminal; see syncMirrors.
 	mirror   *debounce.Debounce
 	onRender js.Func
+	// fresh is when its preview is written while another screen needs it;
+	// output is its change, written once rendered.
+	fresh pane.Fresh
 	// encoded is the JPEG of the frame on the canvas, nil until it is encoded
 	// and again at every render, so a frame is encoded at most once.
 	encoded []byte
@@ -428,6 +431,8 @@ func (a *App) openShellStream(p *pane.Pane, tileID, key string) {
 	conn.onRender = js.FuncOf(func(js.Value, []js.Value) any {
 		conn.encoded = nil
 		conn.frame++
+		// A render after output is when the canvas shows it.
+		a.freshenShell(conn)
 		if slices.Contains(a.mirrors.shell, conn.paneID) {
 			conn.mirror.Arm(cadence.ShellMirrorMs)
 		}
@@ -538,6 +543,7 @@ func (a *App) onShellData(key string, data []byte) {
 		return
 	}
 	conn.work.Written += len(data)
+	conn.fresh.Change()
 	u8 := js.Global().Get("Uint8Array").New(len(data))
 	js.CopyBytesToJS(u8, data)
 	conn.term.Call("write", u8)
@@ -693,7 +699,7 @@ func (a *App) closeShellStream(paneID string, freeze bool, why string) {
 		tileID := conn.tileID
 		// A wildcard: the blob id is unknown until SetShellPreview returns.
 		a.views.urlPreview.PutWildcard(tileID, jpegBytes, func() { a.scheduleDraw(traceevent.WhyMirror) })
-		a.postSetShellPreview(tileID, conn.anchor, slices.Clone(conn.path), jpegBytes)
+		a.postShellPreview(tileID, conn.anchor, slices.Clone(conn.path), jpegBytes, nil, nil)
 	}
 	a.shells.Close(conn.key)
 	a.releaseShellStream(paneID, conn)
@@ -858,8 +864,9 @@ func snapshotShellCanvas(container js.Value) []byte {
 	return out
 }
 
-// postSetShellPreview sends the captured JPEG to the tile's leaf grid.
-func (a *App) postSetShellPreview(tileID, anchor string, path []string, jpeg []byte) {
+// postShellPreview sends the captured JPEG to the tile's leaf grid; then and
+// done are write's.
+func (a *App) postShellPreview(tileID, anchor string, path []string, jpeg []byte, then, done func()) {
 	// A capture is no claim and bumps no version, so a racing close cannot
 	// refuse it. It rides the row's chain, so an ephemeral visit's delete
 	// follows it.
@@ -875,6 +882,8 @@ func (a *App) postSetShellPreview(tileID, anchor string, path []string, jpeg []b
 			}
 			return err
 		},
+		then: then,
+		done: done,
 	})
 }
 

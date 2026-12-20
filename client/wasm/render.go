@@ -444,6 +444,7 @@ func (a *App) paintFrame() {
 	a.recordState()
 	a.tellGesture()
 	a.syncMirrors(rects)
+	a.syncFresh()
 	a.syncView(rects)
 	a.drawBottomBar()
 	a.drawNotices()

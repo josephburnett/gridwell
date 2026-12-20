@@ -11,6 +11,7 @@ import { CH, EV } from '../main/ipc';
 // webview-vocabulary.test.ts pins against the wasm's string literals.
 const LISTENERS = {
   onFrame: EV.frame,
+  onChanged: EV.changed,
   onNav: EV.nav,
   onPress: EV.press,
   onRightForward: EV.rightForward,
@@ -61,6 +62,8 @@ const VERBS = {
   removeWebview: CH.remove,
   // What removeWebview answers, the view kept live; a copy's source state.
   snapshotWebview: CH.snapshot,
+  // What snapshotWebview answers, for a capture another screen needs.
+  freshWebview: CH.fresh,
   goBack: CH.goBack,
   reload: CH.reload,
   // The bar circle's right-click over a live url, with no in-page context.
@@ -70,6 +73,8 @@ const VERBS = {
   showChoiceMenu: CH.choiceMenu,
   // Which live panes main's mirror pump captures; see MirroredArgs.
   setMirrored: CH.setMirrored,
+  // Which live panes main watches for a change; see NeededArgs.
+  setNeeded: CH.setNeeded,
   // Main's own trace half, handed to the node before a dump; see
   // TraceClient.handOver. Its args are bridgeVerb's and carry nothing.
   handOverTrace: CH.handOverTrace,

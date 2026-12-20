@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 // preview-ages: reads a trace dump (Dump logs, or the MCP dump tool's
 // records as JSON lines) and prints, per tile that was live in it, its live
-// spans, its captures by why, the node's preview writes, and the age of the
-// preview the node held while the tile was live: how long since the node
-// last wrote one, sampled each second of each span.
+// spans, its captures by why, the node's preview writes, when another
+// screen needed its preview, and the age of the preview the node held while
+// the tile was live: how long since the node last wrote one, sampled each
+// second of each span.
 //
 //   node scripts/preview-ages.mjs <dump.jsonl> [--json]
 //
 // A span opens at a url or shell open record and ends at its close or exit,
 // or at the dump's last record. A capture is a preview capture or skip
 // record (client/traceevent.Totals.Capture); a write is the node's SetTile
-// ok record carrying preview (server.rpcSpan). An age with no write before
+// ok record carrying preview (server.rpcSpan); a need is the node's
+// preview need start or stop record (subscription.Book). An age with no write before
 // it is open: at least the time since the dump's first record.
 // Exit 0 with the report; exit 2 when the dump cannot be read.
 import * as fs from 'node:fs';
@@ -24,7 +26,7 @@ export function previewAges(lines) {
   const last = recs.length ? recs[recs.length - 1].t : 0;
   const tiles = new Map();
   const tile = (id, kind) => {
-    if (!tiles.has(id)) tiles.set(id, { tile: id, kind: kind ?? '', spans: [], captures: [], writes: [] });
+    if (!tiles.has(id)) tiles.set(id, { tile: id, kind: kind ?? '', spans: [], captures: [], writes: [], needs: [] });
     const t = tiles.get(id);
     if (kind && !t.kind) t.kind = kind;
     return t;
@@ -49,6 +51,8 @@ export function previewAges(lines) {
           open.delete(key);
         }
       }
+    } else if (r.src === 'preview' && r.kind === 'need' && kv.tile) {
+      tile(kv.tile).needs.push({ t: r.t, state: r.msg, session: kv.session ?? '' });
     } else if (r.src === 'preview' && kv.tile) {
       tile(kv.tile).captures.push({ t: r.t, why: kv.why ?? '', posted: r.kind === 'capture', skipped: r.kind === 'skip' ? r.msg : '', ms: Number(kv.ms ?? 0), bytes: Number(kv.bytes ?? 0) });
     } else if (r.origin === 'node' && r.kind === 'rpc' && kv.preview && kv.id && r.msg === 'SetTile ok') {
@@ -85,6 +89,7 @@ export function previewAges(lines) {
       liveMs: t.spans.reduce((n, s) => n + (s.to - s.from), 0),
       captures: byWhy,
       writes: t.writes.length,
+      needs: t.needs.filter((n) => n.state === 'start').length,
       maxAgeMs: ages.length ? ages[ages.length - 1] : 0,
       medianAgeMs: ages.length ? ages[Math.floor(ages.length / 2)] : 0,
       // openAge is an age with no write before it in the dump: a lower bound.
@@ -124,7 +129,7 @@ function main(argv) {
     const caps = Object.entries(r.captures).map(([k, n]) => `${k} ×${n}`).join(', ') || 'none';
     const bound = r.openAge ? '≥' : '';
     console.log(`${r.tile} (${r.kind})  live ${s(r.liveMs)} in ${r.spans} span(s)`);
-    console.log(`  captures: ${caps}; node writes: ${r.writes}`);
+    console.log(`  captures: ${caps}; node writes: ${r.writes}; needed by another screen ${r.needs} time(s)`);
     console.log(`  preview age while live: max ${bound}${s(r.maxAgeMs)}, median ${bound}${s(r.medianAgeMs)}`);
   }
 }

@@ -80,6 +80,10 @@ func (a *App) recordState() {
 // onCommand runs one command off the event stream and answers it: a look at
 // once, an agent's input in turn (agent.go).
 func (a *App) onCommand(c *gridwellv1.Command) {
+	if c.GetKind() == sight.Capture {
+		a.onCaptureCommand(c)
+		return
+	}
 	if c.GetKind() != sight.Look {
 		a.queueAct(c)
 		return

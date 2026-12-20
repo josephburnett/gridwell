@@ -285,6 +285,12 @@ func (a *App) installWebviewListeners() {
 				a.views.urlPreview.PutWildcard(jsString(ev.Get("tileId")), jpeg, func() { a.scheduleDraw(traceevent.WhyMirror) })
 			}
 		}},
+		{"onChanged", func(ev js.Value) {
+			if v := a.urlViewFor(jsString(ev.Get("paneId"))); v != nil {
+				v.fresh.Change()
+				a.freshenURL(v)
+			}
+		}},
 		{"onNav", func(ev js.Value) {
 			tileID := jsString(ev.Get("tileId"))
 			url := jsString(ev.Get("url"))

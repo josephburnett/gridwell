@@ -128,8 +128,11 @@ picture: what a tile looks like is its preview, which `read_tiles` with
 `preview_height`. Point px, py of a live page's preview is the screen point
 x + px * w / `preview_width`, y + py * h / `preview_height` of the live rect
 look gives its pane, while the two have one shape. A tile live on a screen
-keeps the preview it was last left with until it is left again, so the
-page can have changed since. Looking needs no
+writes its preview when it changes, at most every 5 s, while another screen
+shows it, and nothing otherwise; `read_tiles` with `preview` asks the screen
+holding it live for one capture of what it shows now, waiting at most 3 s,
+and its `preview_from` says whether the picture is that capture or the stored
+preview and why. Looking needs no
 permission and shows nothing on the screen. Name a screen `sessions` lists;
 one that is away cannot answer. Rects are the page's CSS pixels from its top
 left. `take` asks the user for a screen, to act on it as they would: a popup
