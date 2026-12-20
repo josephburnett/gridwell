@@ -95,7 +95,13 @@ func (a *App) agentKeyCmd(r *actRun, raw string) error {
 			return err
 		}
 		k, _ := sight.ParseKey(chord)
-		a.emit(traceevent.AgentInput(r.id, sight.Key, 0, 0, 0, 0, chord+" to the "+o.Kind.String()))
+		// A dump names a named key, never a character typed, as typing's
+		// record counts its characters.
+		named := chord
+		if k.Printable() != "" {
+			named = "a character"
+		}
+		a.emit(traceevent.AgentInput(r.id, sight.Key, 0, 0, 0, 0, named+" to the "+o.Kind.String()))
 		a.agentKey(o, el, k)
 	}
 	return nil
