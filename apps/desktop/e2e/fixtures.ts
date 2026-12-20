@@ -76,28 +76,57 @@ async function spawnFarNode(label: string, roots: FilesRoot[]): Promise<FarNode>
 }
 
 // A byte relay in front of a far node's connection socket that holds every
-// chunk ms before passing it on, each way, as a slow tunnel does. The node
-// dials it as it dials any socket and the far node serves its own connection
-// API behind it, so no API is served or dialed a way the node never does; it
+// chunk ms before passing it on, each way, as a slow tunnel does, and that a
+// spec can cut and mend, as a tunnel drops and comes back. The node dials it
+// as it dials any socket and the far node serves its own connection API
+// behind it, so no API is served or dialed a way the node never does; it
 // only stands where ssh's forward stands.
-function delayRelay(listen: string, target: string, ms: number): Promise<net.Server> {
-  const relay = net.createServer((near) => {
+interface Relay {
+  server: net.Server;
+  // cut closes every hop through it and refuses each new one until mend.
+  cut(): void;
+  mend(): void;
+}
+
+function relay(listen: string, target: string, ms: number): Promise<Relay> {
+  const ends = new Set<() => void>();
+  let cut = false;
+  const server = net.createServer((near) => {
+    if (cut) {
+      near.destroy();
+      return;
+    }
     const far = net.connect(target);
     const end = () => {
+      ends.delete(end);
       near.destroy();
       far.destroy();
     };
+    ends.add(end);
     for (const [from, to] of [[near, far], [far, near]] as const) {
       from.on('data', (b) => setTimeout(() => to.destroyed || to.write(b), ms));
       from.on('close', () => setTimeout(end, ms));
       from.on('error', end);
     }
   });
+  const r: Relay = {
+    server,
+    cut: () => {
+      cut = true;
+      for (const end of [...ends]) end();
+    },
+    mend: () => {
+      cut = false;
+    },
+  };
   return new Promise((resolve, reject) => {
-    relay.once('error', reject);
-    relay.listen(listen, () => resolve(relay));
+    server.once('error', reject);
+    server.listen(listen, () => resolve(r));
   });
 }
+
+// The relays of the test running, by far node label; see farLinks.
+const relays = new Map<string, Relay>();
 
 async function stopFarNode(n: FarNode): Promise<void> {
   if (n.child.exitCode === null) {
@@ -178,8 +207,12 @@ type Fixtures = {
   // declares, so its files are a source this node reaches.
   farFilesRoots: FilesRoot[];
   // Set with test.use({ farDelayMs: n }) to put n ms each way on every far
-  // node's hop (delayRelay); 0 dials each far node's socket directly.
+  // node's hop (relay); 0 dials each far node's socket directly.
   farDelayMs: number;
+  // Set with test.use({ farCut: true }) to put a relay in front of every far
+  // node's socket that farLinks cuts and mends.
+  farCut: boolean;
+  farLinks: { cut(label: string): void; mend(label: string): void };
   extraYaml: string;
   // Set with test.use({ forceDeviceScaleFactor: 2 }) for a window at a Retina
   // display's pixel density; 0 keeps the display's own.
@@ -228,6 +261,16 @@ export const test = base.extend<Fixtures>({
   extraNodes: [[], { option: true }],
   farFilesRoots: [[], { option: true }],
   farDelayMs: [0, { option: true }],
+  farCut: [false, { option: true }],
+  farLinks: async ({ home }, use) => {
+    void home;
+    const of = (label: string) => {
+      const r = relays.get(label);
+      if (!r) throw new Error(`no relay in front of ${label}: test.use({ farCut: true })`);
+      return r;
+    };
+    await use({ cut: (label) => of(label).cut(), mend: (label) => of(label).mend() });
+  },
   extraYaml: ['', { option: true }],
   forceDeviceScaleFactor: [0, { option: true }],
   fontconfig: ['', { option: true }],
@@ -275,28 +318,28 @@ export const test = base.extend<Fixtures>({
     { auto: true, timeout: 40_000 },
   ],
 
-  home: async ({ filesRoots, extraNodes, farFilesRoots, farDelayMs, extraYaml }, use) => {
+  home: async ({ filesRoots, extraNodes, farFilesRoots, farDelayMs, farCut, extraYaml }, use) => {
     // Far nodes come up before the local node, so its boot-time connect learns
     // each landing synchronously. They go down after the app closes, because
     // this fixture's teardown runs after electronApp's.
     const far: FarNode[] = [];
     for (const label of extraNodes) far.push(await spawnFarNode(label, farFilesRoots));
-    const relays: net.Server[] = [];
     let yaml = extraYaml;
     if (far.length) {
       yaml += 'connections:\n';
       for (const n of far) {
         let addr = path.join(n.home, 'federation.sock');
-        if (farDelayMs > 0) {
-          const relayed = path.join(n.home, 'delayed.sock');
-          relays.push(await delayRelay(relayed, addr, farDelayMs));
+        if (farDelayMs > 0 || farCut) {
+          const relayed = path.join(n.home, 'relayed.sock');
+          relays.set(n.label, await relay(relayed, addr, farDelayMs));
           addr = relayed;
         }
         yaml += `    - name: ${n.label}\n      label: ${n.label}\n      addr: ${addr}\n`;
       }
     }
     await use(seedHome(filesRoots, yaml));
-    for (const r of relays) r.close();
+    for (const r of relays.values()) r.server.close();
+    relays.clear();
     for (const n of far) await stopFarNode(n);
   },
 

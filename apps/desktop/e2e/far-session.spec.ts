@@ -9,7 +9,7 @@ import { clientStats, droppedPanes, errorNotices, eventToPaint, LONG_TASK_FAIL_M
 
 // A session of ordinary use on a far node's grids, reached through a door on
 // this node's home, run once over a direct hop and once over one that holds
-// every chunk far-session.json's delayMs each way (fixtures' delayRelay).
+// every chunk far-session.json's delayMs each way (fixtures' relay).
 // Every gesture is timed from the input that ends it to the first animation
 // frame whose state shows its result. A cell drawn on the gesture stays under
 // boundMs whatever the hop; a cell that waits on the far node's answer is

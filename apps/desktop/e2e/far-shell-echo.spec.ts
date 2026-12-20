@@ -7,7 +7,7 @@ import type { GridwellDriver } from './driver';
 import { echoOf } from './localecho';
 
 // Typing into a far node's shell, over a direct hop and over one delayed
-// each way (fixtures' delayRelay). Every key is timed from its keydown to the
+// each way (fixtures' relay). Every key is timed from its keydown to the
 // first animation frame on which its character, or for a space the cursor
 // past it, is on screen, from the local echo's guess (shellconn.LocalEcho)
 // or from the terminal. Over a delayed hop a key paints within BOUND_MS of
