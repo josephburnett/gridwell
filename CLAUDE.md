@@ -820,8 +820,8 @@ These were decided deliberately. Do not reverse one without a new decision.
   can ask the node (Joe, 2026-12-19: "this set should essentially be full
   api access that any client gets"), less what is a screen's own (its
   pane tree, captures, visits, cookies, the content token), which `look`,
-  `take`, `release`, `press` and `wheel`, the sessions' tools, reach on the screen. It has twenty tools (2026-10-18,
-  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `press`, `wheel`, `sources`, `read_grid`, `read_tiles`, `find`,
+  `take`, `release`, `press`, `wheel`, `type` and `key`, the sessions' tools, reach on the screen. It has twenty-two tools (2026-10-18,
+  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `press`, `wheel`, `type`, `key`, `sources`, `read_grid`, `read_tiles`, `find`,
   `write`, `create`, `set`, `rename`, `move`, `copy`, `delete`, `select`,
   `disable` and `dump`,
   and every write
@@ -1002,8 +1002,9 @@ These were decided deliberately. Do not reverse one without a new decision.
   own, a press main hears on a live view included, which then acts as it
   always does (`sight.Hold.TakesBack`). An agent holding a screen acts
   with the user's own input (Joe, 2026-12-19: "same input is good."):
-  `press` and `wheel` carry the lease and a target, and the page plays
-  each as the mouse's events into its own handlers, one command at a time
+  `press` and `wheel` carry the lease and a target, `type` and `key` the
+  lease, and the page plays each as the mouse's or the keyboard's events
+  into its own handlers, one command at a time
   in order, answering with the sight once nothing is in flight
   (`sight.Busy`, which the e2e idle hook reads too). Its press is the
   agent's, a third device beside the mouse and a finger, fixed at the
@@ -1012,7 +1013,13 @@ These were decided deliberately. Do not reverse one without a new decision.
   shells. for both sets."): its right-drop onto a shell is refused
   (`dragdrop.AgentNoShell`), told as every refused drop is, and its press
   on a live terminal reaches the pane, never the terminal. A drop the
-  user would be told is refused is the command's refusal. Only the user's
+  user would be told is refused is the command's refusal. Its keys go to
+  the keyboard's owner through that owner's own path, an input's text, the
+  raw editor's edit, which its save claims, or the canvas's handlers, and
+  are refused while a live terminal holds the keyboard, as shells are,
+  and while a live page does, which is not built yet
+  (`sight.KeysRefusal`); its own Esc acts as Esc does and ends no take.
+  Only the user's
   own press answers a take-over or takes one back: an agent's on Approve,
   Deny, the box's label or Take back does neither. The user's press or
   key during a command takes the screen back first, and the command

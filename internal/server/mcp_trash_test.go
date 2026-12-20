@@ -216,6 +216,12 @@ func TestNoMCPToolDestroysATileUnasked(t *testing.T) {
 		"wheel": func(*trashed) map[string]any {
 			return map[string]any{"session": "nowhere", "lease": "none", "at": map[string]any{"pane": "p1"}, "dy": 1}
 		},
+		"type": func(*trashed) map[string]any {
+			return map[string]any{"session": "nowhere", "lease": "none", "text": "x"}
+		},
+		"key": func(*trashed) map[string]any {
+			return map[string]any{"session": "nowhere", "lease": "none", "keys": []string{"Enter"}}
+		},
 		"move": func(tr *trashed) map[string]any {
 			return map[string]any{"items": []any{map[string]any{"id": tr.id, "x": 40, "y": 40}}}
 		},

@@ -29,7 +29,7 @@ func TestDocsSayTheInstructionsSections(t *testing.T) {
 			t.Errorf("the instructions do not carry the %s section", heading)
 		}
 	}
-	for tool, desc := range map[string]string{"create": createDoc, "read_tiles": readTilesDoc, "write": writeDoc, "set": setDoc, "sources": sourcesDoc, "disable": disableDoc, "dump": dumpDoc, "look": lookDoc, "take": takeDoc, "release": releaseDoc, "press": pressDoc, "wheel": wheelDoc} {
+	for tool, desc := range map[string]string{"create": createDoc, "read_tiles": readTilesDoc, "write": writeDoc, "set": setDoc, "sources": sourcesDoc, "disable": disableDoc, "dump": dumpDoc, "look": lookDoc, "take": takeDoc, "release": releaseDoc, "press": pressDoc, "wheel": wheelDoc, "type": typeDoc, "key": keyDoc} {
 		if !strings.Contains(words(string(doc)), words(desc)) {
 			t.Errorf("docs/mcp.md's %s row does not say %s's description:\n%s", tool, tool, desc)
 		}

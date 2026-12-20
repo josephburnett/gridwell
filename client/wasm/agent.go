@@ -117,6 +117,10 @@ func (a *App) act(c *gridwellv1.Command) (string, []string) {
 		err = a.agentPressCmd(r, c.GetArgs())
 	case sight.Wheel:
 		err = a.agentWheelCmd(r, c.GetArgs())
+	case sight.Type:
+		err = a.agentTypeCmd(r, c.GetArgs())
+	case sight.Key:
+		err = a.agentKeyCmd(r, c.GetArgs())
 	default:
 		err = fmt.Errorf("refused: this page does not know the command %s", c.GetKind())
 	}

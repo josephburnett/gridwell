@@ -107,3 +107,34 @@ func TestMCPPressTakenBackOrRefused(t *testing.T) {
 		t.Errorf("a refused drop = %s", toolText(res))
 	}
 }
+
+// type and key reach the page under the lease; a key no keyboard has, or no
+// text, is refused before anything is sent.
+func TestMCPTypeAndKeyReachThePage(t *testing.T) {
+	var srv *Server
+	f := newShellAPIFixture(t, Config{}, func(s *Server) { srv = s })
+	s := agentAt(t, f.hs, nil)
+	sc := openScreen(t, f.hs, f.root, answerSight(f.root))
+	waitOpen(t, srv, sc.cl.Session())
+	lease := heldScreen(t, s, sc)
+	with := func(k string, v any) map[string]any {
+		return map[string]any{"session": sc.cl.Session(), "lease": lease, k: v}
+	}
+	for _, bad := range []struct {
+		tool string
+		args map[string]any
+	}{{"key", with("keys", []string{"Hyper+q"})}, {"key", with("keys", []string{})}, {"type", with("text", "")}} {
+		if res := callRaw(t, s, bad.tool, bad.args); !res.IsError || !strings.HasPrefix(toolText(res), "refused: ") {
+			t.Errorf("%s %v = %s", bad.tool, bad.args, toolText(res))
+		}
+	}
+	var out sight.Sight
+	call(t, s, "type", with("text", "hello"), &out)
+	if c := <-sc.got; c.GetKind() != sight.Type || !strings.Contains(c.GetArgs(), "hello") {
+		t.Errorf("type sent %v", c)
+	}
+	call(t, s, "key", with("keys", []string{"ctrl+=", "Enter"}), &out)
+	if c := <-sc.got; c.GetKind() != sight.Key || !strings.Contains(c.GetArgs(), "ctrl+=") {
+		t.Errorf("key sent %v", c)
+	}
+}

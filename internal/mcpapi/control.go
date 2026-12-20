@@ -28,9 +28,10 @@ permission and shows nothing on the screen. Name a screen sessions lists;
 one that is away cannot answer. Rects are the page's CSS pixels from its top
 left. take asks the user for a screen, to act on it as they would: a popup
 on it names you, and only their press on Approve hands it over, under a
-lease; an orange box goes round the whole screen while you hold it. press
-and wheel then act on it as the user's mouse does, aimed at targets look
-drew, and each answers the sight once the screen has settled. One
+lease; an orange box goes round the whole screen while you hold it. press,
+wheel, type and key then act on it as the user's mouse and keys do, aimed
+at targets look drew, and each answers the sight once the screen has
+settled. One
 agent holds a screen at a time, and no timer ends a hold: release does, the
 screen closing does, and the user takes it back with Esc, Take back on the
 circle's menu, a press on the box's label, or any press or key of their
@@ -47,6 +48,7 @@ func addSessionTools(s *mcp.Server, d *toolset) {
 	mcp.AddTool(s, &mcp.Tool{Name: "take", Description: takeDoc}, d.take)
 	mcp.AddTool(s, &mcp.Tool{Name: "release", Description: releaseDoc}, d.release)
 	addActTools(s, d)
+	addKeyTools(s, d)
 }
 
 type takeIn struct {
