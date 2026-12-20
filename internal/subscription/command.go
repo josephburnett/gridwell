@@ -45,13 +45,21 @@ type pending struct {
 func (b *Book) OpenStream(id string) (commands <-chan *pb.Event, end func()) {
 	st := &stream{commands: make(chan *pb.Event, inbox), gone: make(chan struct{})}
 	b.mu.Lock()
-	b.at(id).open = append(b.at(id).open, st)
+	s := b.at(id)
+	s.open = append(s.open, st)
+	if s.ctl != nil {
+		// A stream that reopens under a held screen is told what holds it.
+		s.tellLocked()
+	}
 	b.mu.Unlock()
 	counted := b.Open(id)
 	return st.commands, func() {
 		b.mu.Lock()
 		if s, ok := b.sessions[id]; ok {
 			s.open = slices.DeleteFunc(s.open, func(x *stream) bool { return x == st })
+			if len(s.open) == 0 {
+				b.freeLocked(id, s, ErrScreenGone.Error())
+			}
 		}
 		b.mu.Unlock()
 		counted()

@@ -35,7 +35,7 @@ func TestFor(t *testing.T) {
 // and the dump stays the bottom row with the clear just above it.
 func TestPlusItems(t *testing.T) {
 	for _, cur := range theme.All() {
-		items := PlusItems(cur)
+		items := PlusItems(cur, false)
 		if len(items) != len(theme.All())+2 {
 			t.Fatalf("PlusItems(%v) has %d rows, want the themes, the clear and the dump", cur, len(items))
 		}
@@ -74,7 +74,7 @@ func TestPlusItems(t *testing.T) {
 // Every row a renderer can hand back stands for something, so a row cannot be
 // offered that the shim then does nothing with.
 func TestChooseReadsEveryRowBack(t *testing.T) {
-	for _, it := range PlusItems(theme.Default()) {
+	for _, it := range PlusItems(theme.Default(), false) {
 		v := Choose(it.ID)
 		switch {
 		case it.ID == DumpID:
@@ -100,5 +100,17 @@ func TestChooseOnAnIDFromNoRow(t *testing.T) {
 		if v := Choose(id); v.Action != ActionNone {
 			t.Errorf("Choose(%q) = %+v, want nothing", id, v)
 		}
+	}
+}
+
+// While an agent holds the screen, Take back is the first row, and picking
+// it is the take back.
+func TestTakeBackRowWhileHeld(t *testing.T) {
+	items := PlusItems(theme.Default(), true)
+	if items[0].ID != TakeBackID || items[0].State != StateNone || len(items) != len(PlusItems(theme.Default(), false))+1 {
+		t.Fatalf("held = %+v", items)
+	}
+	if Choose(TakeBackID).Action != ActionTakeBack {
+		t.Error("the row is not the take back")
 	}
 }

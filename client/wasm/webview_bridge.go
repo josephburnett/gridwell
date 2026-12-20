@@ -309,6 +309,11 @@ func (a *App) installWebviewListeners() {
 		// The native view owns every press over it, so main names its pane
 		// and its point in canvas coords.
 		{"onPress", func(ev js.Value) {
+			// Main hears only a real press on a view, which takes the screen
+			// back as one on the page does.
+			if a.hold.TakesBack(true) {
+				a.takeBack("view press")
+			}
 			a.onViewPress(viewPress{paneID: jsString(ev.Get("paneId")), pointerReport: jsPointer(ev)}, ev.Get("button").Int())
 		}},
 		// The view says its last right press became a drag.
@@ -346,6 +351,9 @@ func (a *App) installWebviewListeners() {
 		}},
 		// Esc while a parked view holds OS keyboard focus; see cancelGesture.
 		{"onEscapeKey", func(ev js.Value) {
+			if a.hold.TakesBack(true) {
+				a.takeBack("view key")
+			}
 			a.cancelGesture(true, false)
 		}},
 		// A view that ended in main with no remove: a page that closed

@@ -27,6 +27,10 @@ type Screens interface {
 	// Command sends one command to a session's screen and waits for its
 	// page's answer (subscription.Book.Command).
 	Command(ctx context.Context, session, kind string, args []byte) (subscription.Answer, error)
+	// Take asks the user for a screen and waits for the answer on it
+	// (subscription.Book.Take); Release gives it back.
+	Take(ctx context.Context, session, name, shell string) (lease string, err error)
+	Release(session, lease string) error
 }
 
 // SessionsOut answers sessions.

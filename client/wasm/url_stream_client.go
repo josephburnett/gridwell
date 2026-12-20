@@ -386,7 +386,8 @@ func (a *App) canvasGesture() pane.CanvasGesture {
 		Ghost:      a.ghost != nil,
 		PaneResize: a.leftResize != nil,
 		MenuOpen:   a.menu.IsOpen(),
-		ModalOpen:  a.overlays.urlModalOpen,
+		// The take-over popup is a modal too, so no live view covers it.
+		ModalOpen: a.overlays.urlModalOpen || a.hold.Asked(),
 	}
 	if d := a.dragging; d != nil {
 		g.DragPane = d.originPaneID

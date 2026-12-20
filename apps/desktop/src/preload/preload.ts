@@ -73,6 +73,9 @@ const VERBS = {
   // Main's own trace half, handed to the node before a dump; see
   // TraceClient.handOver. Its args are bridgeVerb's and carry nothing.
   handOverTrace: CH.handOverTrace,
+  // The orange box's edges over live url views while an agent holds the
+  // screen; see AgentBoxArgs.
+  setAgentBox: CH.setAgentBox,
 } as const;
 
 // The verbs web/index.html's loader calls, outside the wasm, which

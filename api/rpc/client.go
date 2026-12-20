@@ -324,6 +324,13 @@ func (c *Client) Answer(ctx context.Context, id, verdict string, sight []byte) e
 	return err
 }
 
+// SetControl is the user's answer on this screen to the take-over ask: approve
+// or deny it, or with takeBack end what an agent holds.
+func (c *Client) SetControl(ctx context.Context, ask string, approve, takeBack bool) error {
+	_, err := c.cl.SetControl(ctx, connect.NewRequest(&pb.SetControlRequest{Session: c.session, AskId: ask, Approve: approve, TakeBack: takeBack}))
+	return err
+}
+
 // DisableSource switches off one source this node declares until the node
 // restarts; the health event that follows is the verdict.
 func (c *Client) DisableSource(ctx context.Context, namespace string) error {

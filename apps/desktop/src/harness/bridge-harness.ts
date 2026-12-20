@@ -8,6 +8,7 @@ import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import * as path from 'node:path';
 import { WebviewRegistry } from '../main/webviews';
+import { AgentBox } from '../main/agentbox';
 import { registerWebviewIpc } from '../main/register';
 import { hostWindow } from './host';
 
@@ -101,7 +102,7 @@ app.whenReady().then(async () => {
   const registry = new WebviewRegistry(win, root.webContents, {});
   const mirrored: string[][] = [];
   const origin = await serve(PAGE_HTML);
-  registerWebviewIpc(registry, root.webContents, origin, win, (paneIds) => mirrored.push(paneIds));
+  registerWebviewIpc(registry, root.webContents, origin, win, (paneIds) => mirrored.push(paneIds), new AgentBox(win));
 
   let placedWC = -1;
   root.webContents.on('console-message', (_e, _level, message) => {

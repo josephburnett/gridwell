@@ -75,6 +75,8 @@ empty list.
 | `delete` | `items`: `id`, `version`, `destroy` | Moves a home tile to the trash, on a directory's grid as in home. A file goes to the OS trash, never home's; a directory goes to the OS trash and every Gridwell tile over it, or over a directory under it, to home's. Deleting a link only unlinks. A tile already in the trash, under a trashed door or a month's door included, here or on a far node, is refused unless the item says `destroy: true`, which destroys it for good as the trashcan does, a door with its grid and everything on it, claiming its version and where it sits. `destroy` of a tile outside the trash is refused, so a destroy never skips the trash, and so is `destroy` of a file or a directory: the OS trash is emptied outside Gridwell. |
 | `select` | `grid`, `add`, `remove`, `clear`, `recurse`, `all` | Changes the grid's selection: `clear` empties it, then `add` puts tiles in and `remove` takes them out; a tile not on the grid is ignored. `clear` with `recurse` also empties every grid inside the grid's doors, to any depth, in the same namespace; `recurse` alone is refused. `clear` with `all` and no grid empties every selection the node holds, and each connected far node's. It claims nothing, and the last select of a tile wins. Use it to hand a set back: "I selected the five I changed". Every pane showing the grid shows it, inside a workspace tile too. |
 | `look` | `session` | What one screen showing this node draws now, as data: each pane's rect, place and focus and the tiles drawn in it (`id`, `kind`, `name`, `rect`, `family`, `selected`, `link`, `dead`), the bar's crumbs and title, the notices with their buttons, the + menu while open, the drag in flight and its verdict, the open input, the keyboard's owner and whether an agent holds the screen. Rects are the page's CSS pixels from its top left. Looking needs no permission and shows nothing on the screen; `session` is an id `sessions` lists, and a screen that is away cannot answer. See Screens. |
+| `take` | `session`, `name` | Ask the user for one screen, to act on it as they would. The screen shows a popup, "<name> wants to take over this screen", with Approve and Deny, and the call waits for their press: approved, it answers the `lease` every acting call carries, and an orange box goes round the whole screen while you hold it; denied, it is refused. Ending the call withdraws the ask. One agent holds a screen at a time. The user takes it back whenever they like: Esc, Take back on the circle's menu, a press on the box's label, or any press or key of their own, which then acts as it always does. |
+| `release` | `session`, `lease` | Give a screen back: the take its lease names ends, and the orange box goes. |
 
 ## Here and these
 
@@ -112,7 +114,13 @@ bar, the notices, the + menu, the drag in flight, the open input, the
 keyboard's owner and whether an agent holds the screen. Looking needs no
 permission and shows nothing on the screen. Name a screen `sessions` lists;
 one that is away cannot answer. Rects are the page's CSS pixels from its top
-left.
+left. `take` asks the user for a screen, to act on it as they would: a popup
+on it names you, and only their press on Approve hands it over, under a
+lease; an orange box goes round the whole screen while you hold it. One
+agent holds a screen at a time, and no timer ends a hold: `release` does, the
+screen closing does, and the user takes it back with Esc, Take back on the
+circle's menu, a press on the box's label, or any press or key of their
+own, which then acts as it always does.
 
 ## Templates
 

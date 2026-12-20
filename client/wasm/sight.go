@@ -21,7 +21,7 @@ import (
 // owners the paint itself drew from.
 func (a *App) recordState() {
 	o := a.keyboardOwner()
-	a.sight.State(a.ws.TileIDs(), sight.Keyboard{Owner: o.Kind.String(), Pane: o.Pane}, a.controlSight())
+	a.sight.State(a.ws.TileIDs(), sight.Keyboard{Owner: o.Kind.String(), Pane: o.Pane}, a.hold.Seen())
 	if p := a.tree.FindPane(a.menu.PaneID()); p != nil && a.menu.OpenOn(p.ID) {
 		px, py := a.plusButtonCenter()
 		m := sight.Menu{Pane: p.ID, Plus: sight.Rect{X: px - plusButtonRadius, Y: py - plusButtonRadius, W: 2 * plusButtonRadius, H: 2 * plusButtonRadius}}
@@ -68,9 +68,6 @@ func (a *App) recordState() {
 		a.sight.Input(sight.Input{Kind: "entry", Value: in.Get("value").String(), Rect: elementRect(in)})
 	}
 }
-
-// controlSight is the control state as this page holds it.
-func (a *App) controlSight() sight.Control { return sight.Control{State: "free"} }
 
 // onCommand runs one command off the event stream and answers it.
 func (a *App) onCommand(c *gridwellv1.Command) {

@@ -108,6 +108,9 @@ func EventKey(ev *pb.Event) string {
 	case *pb.Event_Command:
 		// Every command waits on its own answer, so none replaces another.
 		return "k/" + p.Command.GetId()
+	case *pb.Event_Control:
+		// The screen's whole state, so a newer one replaces it whole.
+		return "x/control"
 	}
 	return ""
 }

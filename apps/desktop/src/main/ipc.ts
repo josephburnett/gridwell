@@ -32,6 +32,7 @@ export const CH = {
   handOverTrace: 'gw:handOverTrace', // void → string: '' once the node holds
                                      // main's trace records, else why not.
   clientExit: 'gw:clientExit', // ClientExitArgs → void: from web/index.html's loader
+  setAgentBox: 'gw:setAgentBox', // AgentBoxArgs → void: the orange box's edges over live views
 } as const;
 
 // Live url view's preload → main (send, fire-and-forget), from every frame of

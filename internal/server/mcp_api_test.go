@@ -243,7 +243,7 @@ func TestTheMCPAPIListsItsTools(t *testing.T) {
 	for _, tl := range res.Tools {
 		got = append(got, tl.Name)
 	}
-	want := []string{"copy", "create", "delete", "find", "look", "move", "read_grid", "read_tiles", "rename", "select", "sessions", "write_text"}
+	want := []string{"copy", "create", "delete", "find", "look", "move", "read_grid", "read_tiles", "release", "rename", "select", "sessions", "take", "write_text"}
 	if slices.Sort(got); !slices.Equal(got, want) {
 		t.Fatalf("tools = %v, want %v", got, want)
 	}

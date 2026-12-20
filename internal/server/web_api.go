@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/grpc/status"
@@ -126,6 +127,15 @@ func (h *connectHandler) DisableSource(ctx context.Context, req *connect.Request
 
 func (h *connectHandler) Answer(ctx context.Context, req *connect.Request[pb.AnswerRequest]) (*connect.Response[pb.AnswerResponse], error) {
 	return unary(h.rt.Answer)(ctx, req)
+}
+
+// SetControl is a page's alone: the login cookie a page carries, never the
+// bearer an agent calls with, so no agent approves its own take.
+func (h *connectHandler) SetControl(ctx context.Context, req *connect.Request[pb.SetControlRequest]) (*connect.Response[pb.SetControlResponse], error) {
+	if strings.HasPrefix(req.Header().Get("Authorization"), "Bearer ") {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the user's press on the screen answers a take-over, never a bearer"))
+	}
+	return unary(h.rt.SetControl)(ctx, req)
 }
 
 func (h *connectHandler) SetView(ctx context.Context, req *connect.Request[pb.SetViewRequest]) (*connect.Response[pb.SetViewResponse], error) {

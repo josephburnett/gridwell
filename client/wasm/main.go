@@ -210,6 +210,8 @@ type App struct {
 	e2e *e2e
 	// sight is what the last paint drew, which an agent's look reads.
 	sight sight.Recorder
+	// hold is this screen's control state as the node last told it.
+	hold sight.Hold
 
 	// backstop is the outbox re-post cadence, retry.Backstop until the e2e
 	// lowers it to bound one.
@@ -714,6 +716,7 @@ func main() {
 
 	app.installCanvasInput()
 	app.installWebviewListeners()
+	app.installControl()
 	app.installTestHook() // read-only window.__gridwellTest, only under ?e2e=1
 	app.observeLongTasks()
 
@@ -1110,6 +1113,10 @@ func (a *App) startSSE() {
 			a.emit(traceevent.EventRecv(ev))
 			if c := ev.GetCommand(); c != nil {
 				a.onCommand(c)
+				return
+			}
+			if c := ev.GetControl(); c != nil {
+				a.onControl(c)
 				return
 			}
 			if a.c.Apply(ev) {

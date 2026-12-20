@@ -29,6 +29,11 @@ func TestDocsSayTheInstructionsSections(t *testing.T) {
 			t.Errorf("the instructions do not carry the %s section", heading)
 		}
 	}
+	for _, d := range []string{takeDoc, releaseDoc} {
+		if !strings.Contains(words(string(doc)), words(d)) {
+			t.Errorf("docs/mcp.md does not say a session tool's description:\n%s", d)
+		}
+	}
 	if !strings.Contains(words(string(doc)), words(lookDoc)) {
 		t.Errorf("docs/mcp.md's look row does not say look's description:\n%s", lookDoc)
 	}

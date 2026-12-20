@@ -98,6 +98,11 @@ func TestSessionsMarksTheScreenHoldingYourShell(t *testing.T) {
 	}
 }
 
+func (screens) Take(context.Context, string, string, string) (string, error) {
+	return "", errors.New("no screen")
+}
+func (screens) Release(string, string) error { return errors.New("no screen") }
+
 func (screens) Command(context.Context, string, string, []byte) (subscription.Answer, error) {
 	return subscription.Answer{}, errors.New("no screen")
 }

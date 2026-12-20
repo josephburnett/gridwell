@@ -97,6 +97,8 @@ type Palette struct {
 	// Workspace tiles: teal, a hue no other kind uses.
 	WorkspaceFill   string
 	WorkspaceBorder string
+	// AgentControl is the box round the whole screen while an agent holds it.
+	AgentControl string
 	// EphemeralBorder overrides the kind color, because ascending sends the
 	// tile to the trash, and the border is the warning.
 	EphemeralBorder      string
@@ -278,6 +280,7 @@ var dark = Palette{
 
 	WorkspaceFill:   "#10282b",
 	WorkspaceBorder: "#3aa8a8",
+	AgentControl:    "#ff8c1a",
 
 	EphemeralBorder:      "#8b8e96",
 	EphemeralBorderFaded: "#4b4d52",
@@ -384,6 +387,7 @@ var light = Palette{
 
 	WorkspaceFill:   "#e0f2f2",
 	WorkspaceBorder: "#1a7a7a",
+	AgentControl:    "#e06c00",
 
 	EphemeralBorder:      "#70747d",
 	EphemeralBorderFaded: "#b3b7bf",

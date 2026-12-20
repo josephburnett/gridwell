@@ -27,6 +27,7 @@ import { MouseButtons } from './buttons';
 import { asksWindowServer, PLATFORM } from './platform';
 import { choiceMenuTemplate } from './contextmenu';
 import { WebviewRegistry } from './webviews';
+import { AgentBox, AgentBoxArgs } from './agentbox';
 import { handOverTrace, logLine, trace } from './trace';
 import { IpcTotals, statsRecords } from './mainstats';
 import { clientExited, menuChose, menuOpened } from './viewtrace';
@@ -52,6 +53,7 @@ export function registerWebviewIpc(
   origin: string,
   win: BaseWindow,
   onMirrored: (paneIds: string[]) => void,
+  box: AgentBox,
 ): void {
   // Every handler is registered through on or handle, so none runs for a
   // sender viewutil.ipcRefusal refuses.
@@ -113,6 +115,10 @@ export function registerWebviewIpc(
     registry.touchScroll(event.sender, p);
   });
 
+  handle(CH.setAgentBox, (a: AgentBoxArgs): void => {
+    trace({ src: 'main', kind: 'agent-box', msg: a.color ? 'shown' : 'gone', kv: { color: a.color } });
+    box.set(a);
+  });
   handle(CH.place, (a: PlaceArgs): Promise<void> => {
     return registry.place(a.paneId, a.tileId, a.url, a.bounds, a.contentZoom ?? 0, a.history ?? '', a.hidden ?? false, a.gen ?? 0);
   });

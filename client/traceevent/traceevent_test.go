@@ -280,6 +280,7 @@ func TestEveryEventPayloadIsNamed(t *testing.T) {
 		{&pb.Event{Payload: &pb.Event_SourceHealth{SourceHealth: &pb.EventSourceHealth{Uuid: "n7abcde"}}}, "namespace unhealthy", "n7abcde"},
 		{&pb.Event{Payload: &pb.Event_SourceHealth{SourceHealth: &pb.EventSourceHealth{Uuid: "n7abcde", Healthy: true}}}, "namespace healthy", "n7abcde"},
 		{&pb.Event{Payload: &pb.Event_Command{Command: &pb.Command{Id: "4", Kind: "look"}}}, "command look", "4"},
+		{&pb.Event{Payload: &pb.Event_Control{Control: &pb.Control{State: "asked", AskId: "5"}}}, "control asked", "5"},
 	}
 	// The closed set is the proto's, so a payload the wire gains and this
 	// table does not fails here instead of reaching a dump as "unknown

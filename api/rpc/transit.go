@@ -241,6 +241,9 @@ func QualifyEventIDs(prefix string, ev *pb.Event, qualifyTile func(*pb.Tile) *pb
 		// A command names no row: it is one screen's, sent only on that
 		// session's own stream, so no hop has an id of it to qualify.
 		return &pb.Event{Payload: &pb.Event_Command{Command: proto.CloneOf(p.Command)}}
+	case *pb.Event_Control:
+		// The screen's own control state, as a command is the screen's.
+		return &pb.Event{Payload: &pb.Event_Control{Control: proto.CloneOf(p.Control)}}
 	}
 	return ev
 }

@@ -14,6 +14,7 @@ import (
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/sight"
+	"github.com/josephburnett/gridwell/internal/mcpapi"
 	"github.com/josephburnett/gridwell/internal/namespace"
 )
 
@@ -24,6 +25,7 @@ type screen struct {
 	cl     *rpc.Client
 	cancel context.CancelFunc
 	got    chan *gridwellv1.Command
+	ctl    chan *gridwellv1.Control
 }
 
 func openScreen(t *testing.T, hs *httptest.Server, grid string, answer func(*rpc.Client, *gridwellv1.Command)) *screen {
@@ -34,13 +36,16 @@ func openScreen(t *testing.T, hs *httptest.Server, grid string, answer func(*rpc
 	if err != nil {
 		t.Fatal(err)
 	}
-	sc := &screen{cl: cl, cancel: cancel, got: make(chan *gridwellv1.Command, 8)}
+	sc := &screen{cl: cl, cancel: cancel, got: make(chan *gridwellv1.Command, 8), ctl: make(chan *gridwellv1.Control, 8)}
 	t.Cleanup(func() { cancel(); _ = stream.Close() })
 	go func() {
 		for {
 			ev, ok, _ := stream.Recv()
 			if !ok {
 				return
+			}
+			if c := ev.GetControl(); c != nil {
+				sc.ctl <- c
 			}
 			if c := ev.GetCommand(); c != nil {
 				sc.got <- c
@@ -135,6 +140,10 @@ func TestAnswerIsTheWebAPIsAlone(t *testing.T) {
 		if _, ok := reflect.TypeFor[namespace.Namespace]().MethodByName(verb); ok {
 			t.Errorf("namespace.Namespace carries %s, so the connection API serves it", verb)
 		}
+		// The MCP API reaches the node through its router and mcpapi.Screens.
+		if _, ok := reflect.TypeFor[mcpapi.Screens]().MethodByName(verb); ok {
+			t.Errorf("mcpapi.Screens carries %s, so an agent's tool can call it", verb)
+		}
 	}
 	var srv *Server
 	newShellAPIFixture(t, Config{}, func(s *Server) { srv = s })
@@ -144,7 +153,7 @@ func TestAnswerIsTheWebAPIsAlone(t *testing.T) {
 }
 
 // pageVerbs are the verbs only a page on the web API may call.
-var pageVerbs = []string{"Answer"}
+var pageVerbs = []string{"Answer", "SetControl"}
 
 func sessionOpen(srv *Server, id string) bool {
 	for _, x := range srv.Sessions() {

@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, net, session } from 'electron';
 import { startSidecar, Sidecar } from './sidecar';
 import { createRootWindow } from './window';
 import { WebviewRegistry } from './webviews';
+import { AgentBox } from './agentbox';
 import { registerWebviewIpc, forwarder, sendError } from './register';
 import { EV } from './ipc';
 import { MirrorPump } from './capture';
@@ -97,7 +98,10 @@ async function boot(): Promise<void> {
 
   const { win } = createRootWindow(sidecar.origin);
   const rootWC = win.webContents;
+  const box = new AgentBox(win);
+  (globalThis as any).__gwAgentBox = box;
   const reg = new WebviewRegistry(win, rootWC, {
+    onViewAdded: () => box.raise(),
     onNav: forwarder(rootWC, EV.nav),
     onFrame: forwarder(rootWC, EV.frame),
     onError: (ev) => sendError(rootWC, ev.source, ev.message, ev.severity),
@@ -117,7 +121,7 @@ async function boot(): Promise<void> {
   });
   // Through the module slot, so a set arriving after the quit stopped the pump
   // cannot restart it.
-  registerWebviewIpc(reg, rootWC, sidecar.origin, win, (paneIds) => pump?.setPanes(paneIds));
+  registerWebviewIpc(reg, rootWC, sidecar.origin, win, (paneIds) => pump?.setPanes(paneIds), box);
 
   // startSidecar's own exit listener stops at boot, so without this one a later
   // crash leaves the app a zombie: window open, backend gone. An external

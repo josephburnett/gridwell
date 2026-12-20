@@ -44,6 +44,7 @@ type session struct {
 	away    time.Time // when its last stream closed; zero while one is open or before any
 	expired bool      // its expiry is recorded
 	open    []*stream // its streams that take commands, oldest first
+	ctl     *control  // an agent's ask or take of its screen; nil is free
 }
 
 // Session is one session's view as the node holds it: read-only, and its

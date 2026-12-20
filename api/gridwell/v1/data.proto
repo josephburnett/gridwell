@@ -1076,8 +1076,30 @@ message Event {
     GridFramingChanged grid_framing_changed = 5;
     SelectionChanged selection_changed = 6;
     Command command = 7;
+    Control control = 8;
   }
 }
+
+// Control is a screen's control state, told on its session's newest stream:
+// free, asked by the agent name names (in the shell shell names, when the
+// node knows it) under ask_id, or taken by it.
+message Control {
+  string state  = 1;
+  string name   = 2;
+  string ask_id = 3;
+  string shell  = 4;
+}
+
+// SetControlRequest is the user's own answer on the screen: approve, or deny,
+// the ask ask_id names, or with take_back end what an agent holds. Only a
+// page's press sends it, on the web API with its login cookie.
+message SetControlRequest {
+  string session   = 1;
+  string ask_id    = 2;
+  bool   approve   = 3;
+  bool   take_back = 4;
+}
+message SetControlResponse {}
 
 // Command is an agent's command to one session's screen, sent only on that
 // session's newest event stream, never across a connection; the page answers
@@ -1157,4 +1179,7 @@ service Gridwell {
 
   // Answer is a page's answer to a Command; the web API's alone.
   rpc Answer(AnswerRequest) returns (AnswerResponse);
+  // SetControl is the user's press on the take-over popup or the box; the
+  // web API's alone, and never a bearer's.
+  rpc SetControl(SetControlRequest) returns (SetControlResponse);
 }

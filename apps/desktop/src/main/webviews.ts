@@ -120,6 +120,8 @@ interface RegistryCallbacks {
   onViewGone?: (ev: ViewGoneEvent) => void;
   // A view heard the pointer while a gesture is in flight; see setGesture.
   onPointer?: (ev: PointerReport) => void;
+  // A view was added over the others; the agent box's strips go back on top.
+  onViewAdded?: () => void;
 }
 
 // How a view is made, injected so webviews.test.ts runs the registry under
@@ -340,6 +342,7 @@ export class WebviewRegistry {
     this.entries.set(paneId, e);
     this.trace(viewCreated(paneId, tileId, url));
     this.win.contentView.addChildView(view);
+    this.cb.onViewAdded?.();
     view.setBounds(hidden ? parkedBounds(rounded.width, rounded.height) : rounded);
     this.wireNav(e);
     this.applyMinWidthZoom(e);

@@ -188,6 +188,9 @@ what each one is called.
 | subscription | The grids a session shows; the sources watch the union of every open session's. | The event stream, which `Subscribe` opens. |
 | away | A session whose last stream closed, kept ten minutes (`subscription.AwayFor`), watching nothing. | |
 | sight | What one paint of a screen drew, as data (`client/sight`): panes, tiles and their rects, the bar, notices, menus, the drag, the input, the keyboard's owner and the control state. What `look` answers. | A screenshot; the e2e hook. |
+| take | An agent's hold of one screen, asked by `take` and handed over only by the user's press on its popup; the screen's control state is free, asked or taken (`Control`). | A session; a select. |
+| lease | The token an approved take answers, which every acting call on that screen carries and `release` gives back. | The web password; a claim. |
+| box | The orange border round the whole screen exactly while it is taken, with its label that takes it back (`theme.Palette.AgentControl`). | A notice; a pane border. |
 | command | An agent's word to one screen (`Command`), sent on its session's newest stream and answered by the page (`Answer`) with its verdict and sight. | A gesture; a write. |
 | tmux | The tmux a shell tile names: by its own id, or for a copy by the id its source named. At most one tile live on it. | A session. |
 
@@ -808,8 +811,8 @@ These were decided deliberately. Do not reverse one without a new decision.
   lift all but shells. for both sets.", reversing 2026-11-22's "Let's keep
   these limitations though");
   `docs/mcp.md` is the contract; `read_grid` with the id `templates` reads
-  home's templates grid (2026-11-09). It has twelve tools (2026-10-18,
-  2026-11-22, 2026-12-19): `sessions`, `look`, `read_grid`, `read_tiles`, `find`, `write_text`,
+  home's templates grid (2026-11-09). It has fourteen tools (2026-10-18,
+  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `read_grid`, `read_tiles`, `find`, `write_text`,
   `create`, `rename`, `move`, `copy`, `delete` and `select`, and every write
   takes a list and answers a verdict per item in order, each item its own
   write with its own claim, a refused one stopping none after it. `delete`
@@ -950,7 +953,27 @@ These were decided deliberately. Do not reverse one without a new decision.
   session's newest stream, answered by the web API's `Answer`, which no
   namespace carries, so the connection API cannot reach it; the waits are
   the node's in memory beside the view (`subscription.Book.Command`), and a
-  stream that closes first answers that the screen went away.
+  stream that closes first answers that the screen went away. Taking a
+  screen over asks first (Joe, 2026-12-19: "for all session based tools
+  (takeover) it should always ask enforced by the client. ... I should see
+  a pop up on my screen which says _____ wants to takeover. the agents
+  should provide its name. I should approve or deny."; "the second set
+  will always show an orange box around the whole screen. so it needs some
+  state change to take and release control."; "any screen is good. input
+  takes back is good. no timer is fine."). `take {session, name}` puts the
+  popup on that screen, a modal, so live views park under it, and waits;
+  only the user's own press on Approve or Deny answers it, through
+  `SetControl`, which no namespace and no MCP tool carries and the web API
+  refuses to a bearer. Approved, the agent gets a lease, one agent holds a
+  screen at a time, and the box stands exactly while it is taken, drawn by
+  the page and, over native url views, by four strips main keeps topmost
+  (`CH.setAgentBox`). The control state is the node's, in memory beside the
+  view (`subscription.Book`), never stored, like a disabled connection: no
+  timer ends it; `release`, the screen's last stream closing (at once) and
+  a restart do, and the user takes it back with Esc, Take back on the
+  circle's menu, a press on the box's label, or any press or key of their
+  own, a press main hears on a live view included, which then acts as it
+  always does (`sight.Hold.TakesBack`).
 - An ephemeral visit is a tile with no home grid and no other difference
   (2026-10-20): a visit writes its address, title, freeze, name and content
   zoom wherever its row is, and offers the freeze gesture and the rename

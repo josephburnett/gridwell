@@ -45,6 +45,25 @@ func (rt *router) Answer(_ context.Context, req *pb.AnswerRequest) (*pb.AnswerRe
 	return &pb.AnswerResponse{}, nil
 }
 
+// Take asks for session's screen for the agent name and waits for the
+// user's press on its popup; see subscription.Book.Take.
+func (s *Server) Take(ctx context.Context, session, name, shell string) (string, error) {
+	return s.subscription.Take(ctx, session, name, shell)
+}
+
+// Release gives a taken screen back; see subscription.Book.Release.
+func (s *Server) Release(session, lease string) error { return s.subscription.Release(session, lease) }
+
+// SetControl is the user's press on the take-over popup or the box. Only a
+// page reaches it: no namespace has the verb, and the web API refuses it
+// to a bearer (connectHandler.SetControl).
+func (rt *router) SetControl(_ context.Context, req *pb.SetControlRequest) (*pb.SetControlResponse, error) {
+	if err := rt.srv.subscription.SetControl(req.GetSession(), req.GetAskId(), req.GetApprove(), req.GetTakeBack()); err != nil {
+		return nil, status.Error(gcodes.NotFound, err.Error())
+	}
+	return &pb.SetControlResponse{}, nil
+}
+
 // SetView books one session's view. It has no id to route: every grid it shows
 // is cut to its owner when the union moves.
 func (rt *router) SetView(_ context.Context, req *pb.SetViewRequest) (*pb.SetViewResponse, error) {

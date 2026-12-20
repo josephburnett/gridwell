@@ -25,10 +25,54 @@ bar, the notices, the + menu, the drag in flight, the open input, the
 keyboard's owner and whether an agent holds the screen. Looking needs no
 permission and shows nothing on the screen. Name a screen sessions lists;
 one that is away cannot answer. Rects are the page's CSS pixels from its top
-left.`
+left. take asks the user for a screen, to act on it as they would: a popup
+on it names you, and only their press on Approve hands it over, under a
+lease; an orange box goes round the whole screen while you hold it. One
+agent holds a screen at a time, and no timer ends a hold: release does, the
+screen closing does, and the user takes it back with Esc, Take back on the
+circle's menu, a press on the box's label, or any press or key of their
+own, which then acts as it always does.`
+
+// takeDoc is take's description, which docs/mcp.md says word for word.
+const takeDoc = `Ask the user for one screen, to act on it as they would. The screen shows a popup, "<name> wants to take over this screen", with Approve and Deny, and the call waits for their press: approved, it answers the lease every acting call carries, and an orange box goes round the whole screen while you hold it; denied, it is refused. Ending the call withdraws the ask. One agent holds a screen at a time. The user takes it back whenever they like: Esc, Take back on the circle's menu, a press on the box's label, or any press or key of their own, which then acts as it always does.`
+
+// releaseDoc is release's description, which docs/mcp.md says word for word.
+const releaseDoc = `Give a screen back: the take its lease names ends, and the orange box goes.`
 
 func addSessionTools(s *mcp.Server, d *toolset) {
 	mcp.AddTool(s, &mcp.Tool{Name: "look", Description: lookDoc}, d.look)
+	mcp.AddTool(s, &mcp.Tool{Name: "take", Description: takeDoc}, d.take)
+	mcp.AddTool(s, &mcp.Tool{Name: "release", Description: releaseDoc}, d.release)
+}
+
+type takeIn struct {
+	Session string `json:"session" jsonschema:"the screen, an id sessions lists"`
+	Name    string `json:"name" jsonschema:"who you are, as the popup names you to the user"`
+}
+
+// TakeOut answers take.
+type TakeOut struct {
+	Lease string `json:"lease" jsonschema:"what every acting call on this screen carries, and release takes"`
+}
+
+func (d *toolset) take(ctx context.Context, req *mcp.CallToolRequest, in takeIn) (*mcp.CallToolResult, TakeOut, error) {
+	lease, err := d.screens.Take(ctx, in.Session, in.Name, shellOf(req))
+	return nil, TakeOut{Lease: lease}, err
+}
+
+type releaseIn struct {
+	Session string `json:"session" jsonschema:"the screen"`
+	Lease   string `json:"lease" jsonschema:"the lease take answered"`
+}
+
+// ReleaseOut answers release.
+type ReleaseOut struct {
+	Released bool `json:"released"`
+}
+
+func (d *toolset) release(_ context.Context, _ *mcp.CallToolRequest, in releaseIn) (*mcp.CallToolResult, ReleaseOut, error) {
+	err := d.screens.Release(in.Session, in.Lease)
+	return nil, ReleaseOut{Released: err == nil}, err
 }
 
 type lookIn struct {

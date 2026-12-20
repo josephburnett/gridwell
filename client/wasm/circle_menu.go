@@ -21,8 +21,10 @@ func (a *App) openCircleMenu(p *pane.Pane) {
 	case circlemenu.MenuURL:
 		a.bridgeShowMenu(p.ID)
 	case circlemenu.MenuPlus:
-		a.openChoiceMenu(circlemenu.PlusItems(a.themeName), func(id string) {
+		a.openChoiceMenu(circlemenu.PlusItems(a.themeName, a.hold.Taken()), func(id string) {
 			switch v := circlemenu.Choose(id); v.Action {
+			case circlemenu.ActionTakeBack:
+				a.takeBack("circle menu")
 			case circlemenu.ActionTheme:
 				a.setTheme(v.Theme)
 			case circlemenu.ActionDump:

@@ -68,11 +68,18 @@ const DumpID = "dump"
 // names no state.
 const ClearSelectionID = "clear-selection"
 
-// PlusItems is the + circle's right-click menu, not the + menu: the palettes,
-// the one on screen checked, then the selection clear, then the dump, always
-// the bottom row.
-func PlusItems(cur theme.Theme) []Item {
-	out := make([]Item, 0, len(theme.All())+2)
+// TakeBackID is the row that ends an agent's hold of this screen. It names no
+// state.
+const TakeBackID = "take-back"
+
+// PlusItems is the + circle's right-click menu, not the + menu: Take back
+// first while an agent holds the screen, the palettes, the one on screen
+// checked, then the selection clear, then the dump, always the bottom row.
+func PlusItems(cur theme.Theme, held bool) []Item {
+	out := make([]Item, 0, len(theme.All())+3)
+	if held {
+		out = append(out, Item{ID: TakeBackID, Label: "Take back"})
+	}
 	for _, t := range theme.All() {
 		out = append(out, Item{ID: t.String(), Label: t.Label(), State: stateOf(t == cur)})
 	}
@@ -94,6 +101,8 @@ const (
 	// ActionClearSelection empties every selection the node holds, and every
 	// pane's own set in the open workspace tiles.
 	ActionClearSelection
+	// ActionTakeBack ends what an agent holds of this screen.
+	ActionTakeBack
 )
 
 // Verdict is what a picked id stands for. Theme means nothing unless the
@@ -111,6 +120,8 @@ func Choose(id string) Verdict {
 		return Verdict{Action: ActionDump}
 	case ClearSelectionID:
 		return Verdict{Action: ActionClearSelection}
+	case TakeBackID:
+		return Verdict{Action: ActionTakeBack}
 	}
 	if t, ok := theme.Parse(id); ok {
 		return Verdict{Action: ActionTheme, Theme: t}

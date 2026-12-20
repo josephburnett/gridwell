@@ -6,6 +6,8 @@ import { GridwellDriver } from '../e2e/driver';
 import { makeRunDir } from '../e2e/homes';
 import { tileAt } from '../e2e/oracle';
 import { longPress } from './touch';
+import { homePassword } from '../e2e/fixtures';
+import { Agent } from '../e2e/agent';
 
 // Every control in test/boundary/controls.txt, pressed with a finger at a
 // phone's size and with a mouse at a desktop's: each row is brought on screen,
@@ -80,6 +82,19 @@ const center = async (el: Locator): Promise<Pt> => {
   const b = (await el.boundingBox())!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
+
+// An agent's take of this screen, its popup on screen: the call, settled
+// with the lease or the refusal.
+async function askedToTake(c: Ctx): Promise<{ agent: Agent; session: string; take: Promise<string> }> {
+  const agent = new Agent(c.serve.origin, homePassword(c.serve.home));
+  const session = await agent.session();
+  const take = agent.call('take', { session, name: 'Claude' }).then(
+    (out) => out.lease as string,
+    (err) => `refused: ${err.message}`,
+  );
+  await c.window.locator('#gw-control-ask').waitFor({ timeout: 10_000 });
+  return { agent, session, take };
+}
 
 // A text tile made on home's root at the focused pane's center and descended
 // into raw, holding body.
@@ -424,6 +439,37 @@ const cases: Record<string, Case> = {
       await c.pressOn(c.window.locator('#gw-url-input'));
       await expect(c.window.locator('#gw-url-modal.open')).toHaveCount(1);
       expect((await keyboard(c.window)).active).toBe('#gw-url-input');
+    },
+  },
+
+  'take-over approve': {
+    async run(c) {
+      const { take } = await askedToTake(c);
+      await c.pressOn(c.window.locator('#gw-control-approve'));
+      expect(await take).toMatch(/^[0-9a-f]{32}$/);
+      await expect(c.window.locator('#gw-control-box')).toHaveCount(1);
+      await expect(c.window.locator('#gw-control-ask')).toHaveCount(0);
+    },
+  },
+
+  'take-over deny': {
+    async run(c) {
+      const { take } = await askedToTake(c);
+      await c.pressOn(c.window.locator('#gw-control-deny'));
+      expect(await take).toContain('denied');
+      await expect(c.window.locator('#gw-control-ask')).toHaveCount(0);
+      await expect(c.window.locator('#gw-control-box')).toHaveCount(0);
+    },
+  },
+
+  'take-back label': {
+    async run(c) {
+      const { agent, session, take } = await askedToTake(c);
+      await c.pressOn(c.window.locator('#gw-control-approve'));
+      const lease = await take;
+      await c.pressOn(c.window.locator('#gw-control-label'));
+      await expect(c.window.locator('#gw-control-box')).toHaveCount(0);
+      await expect(agent.call('release', { session, lease })).rejects.toThrow(/not handed/);
     },
   },
 

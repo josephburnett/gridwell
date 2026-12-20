@@ -252,6 +252,8 @@ func payloadOf(ev *pb.Event) (name, id string) {
 		return "selection changed", p.SelectionChanged.GetGridId()
 	case *pb.Event_Command:
 		return "command " + p.Command.GetKind(), p.Command.GetId()
+	case *pb.Event_Control:
+		return "control " + p.Control.GetState(), p.Control.GetAskId()
 	case *pb.Event_SourceHealth:
 		h := "namespace unhealthy"
 		if p.SourceHealth.GetHealthy() {
@@ -260,6 +262,12 @@ func payloadOf(ev *pb.Event) (name, id string) {
 		return h, p.SourceHealth.GetUuid()
 	}
 	return "unknown payload", ""
+}
+
+// Control is the page's control state moving, and why: told by the node,
+// approved, denied or taken back.
+func Control(state, name, why string) Event {
+	return Event{Src: "control", Kind: "state", Msg: state + " " + why, KV: kv("state", state, "name", name, "why", why)}
 }
 
 // Command is the page's answer to an agent's command, by its id.

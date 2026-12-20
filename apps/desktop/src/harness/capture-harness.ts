@@ -10,6 +10,7 @@ import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { WebviewRegistry } from '../main/webviews';
+import { AgentBox } from '../main/agentbox';
 import { captureAttempt, describeAttempt } from '../main/capture';
 import { registerWebviewIpc } from '../main/register';
 import type { TraceEvent } from '../main/trace';
@@ -301,7 +302,7 @@ app.whenReady().then(async () => {
   // It also pins the delta sign: drag the finger up, the offset must increase.
   const rootWin = new BrowserWindow({ show: false });
   const reg3 = new WebviewRegistry(win, rootView.webContents, {});
-  registerWebviewIpc(reg3, rootWin.webContents, '', win, () => {});
+  registerWebviewIpc(reg3, rootWin.webContents, '', win, () => {}, new AgentBox(win));
   const TALL_URL =
     'data:text/html,' + encodeURIComponent('<body style="margin:0;height:20000px">tall</body>');
   await reg3.place('pane3', 'u1/44', TALL_URL, { x: 0, y: 0, width: 800, height: 600 });
