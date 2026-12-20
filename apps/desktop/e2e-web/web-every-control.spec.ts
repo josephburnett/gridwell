@@ -57,6 +57,8 @@ interface Ctx {
   hand?: Hand;
   // The device's plain press: a finger's tap, a mouse's left click.
   press(at: Pt): Promise<void>;
+  // pressOnly is press, waiting for nothing after it.
+  pressOnly(at: Pt): Promise<void>;
   // The device's right press: a finger's long-press, a mouse's right click.
   pressRight(at: Pt): Promise<void>;
   // press at the middle of what el covers on screen.
@@ -257,7 +259,8 @@ const cases: Record<string, Case> = {
       on = false;
       const reloaded = window.waitForEvent('load', { timeout: 60_000 });
       const b = (await build())!.button;
-      await c.press({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+      // The press reloads the page, so nothing waits on the page it leaves.
+      await c.pressOnly({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
       await reloaded;
       await window.waitForFunction(() => !!(window as any).__gridwellTest, null, { timeout: 30_000 });
       expect(
@@ -587,6 +590,7 @@ for (const row of controls()) {
               await press(at);
               await gw.waitIdle();
             },
+            pressOnly: (at) => press(at),
             pressRight: async (at) => {
               if (device === 'finger') await longPress(window, at);
               else if (device === 'agent') await agentPress(at, 'right');
@@ -605,10 +609,8 @@ for (const row of controls()) {
               c.hand = await holding(window, new Agent(serve.origin, homePassword(serve.home)));
             }
             await c.hand.press({ point: { x: at.x, y: at.y } }, { button }).catch((e) => {
-              // A press that reloads the page ends with the screen, and the
-              // next page is waited for before anything reads it.
+              // A press that reloads the page ends with the screen.
               if (!(e instanceof AgentRefusal && /went away/.test(e.text))) throw e;
-              return window.waitForFunction(() => !!(window as any).__gridwellTest, null, { timeout: 30_000 });
             });
           };
           const press = (at: Pt) =>
