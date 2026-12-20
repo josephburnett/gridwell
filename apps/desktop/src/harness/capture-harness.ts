@@ -948,6 +948,49 @@ app.whenReady().then(async () => {
   await regQ.removeAll(); // an empty registry resolves rather than throwing
   console.log('removeAll ok: every pane torn down, a dead view neither rejected nor silenced');
 
+  // ── a look's picture is the window as the user sees it ─────────────────
+  // The root page with the view over it at its bounds, the box's strips and a
+  // mask over both, at the size asked; a parked view is not drawn. The page
+  // reads the colours back, so the bitmap's channel order is the platform's.
+  await rootView.webContents.loadURL('data:text/html,' + encodeURIComponent('<body style="margin:0;background:#00ff00"></body>'));
+  const regPic = new WebviewRegistry(win, rootView.webContents);
+  await regPic.place('panePic', 'u1/90', DATA_URL, { x: 200, y: 100, width: 200, height: 150 });
+  await waitForFirstFrame(regPic, 'panePic', 'picture scenario');
+  await regPic.place('panePicParked', 'u1/91', DATA_URL, { x: 0, y: 400, width: 100, height: 100 }, 0, '', true);
+  await loadFinished(regPic.webContentsFor('panePicParked')!, 'the parked view');
+  const [cw, ch] = win.getContentSize();
+  const shot = await regPic.picture(
+    { width: Math.round(cw / 2), height: Math.round(ch / 2), quality: 90, masks: [{ x: 0, y: 250, width: 100, height: 100 }], mask: '#000000' },
+    { rects: [{ x: 0, y: 0, width: cw, height: 8 }], color: '#ff8c1a' },
+  );
+  if (shot.unpainted.length !== 0) fail(`a view on screen gave no picture: ${JSON.stringify(shot.unpainted)}`);
+  const read = (x: number, y: number): Promise<number[]> =>
+    rootView.webContents.executeJavaScript(`new Promise((done) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0);
+        done([img.width, img.height, ...g.getImageData(${x / 2}, ${y / 2}, 1, 1).data]);
+      };
+      img.src = 'data:image/jpeg;base64,${shot.jpegBase64}';
+    })`);
+  const near = (got: number[], want: number[]) => want.every((v, i) => Math.abs(got[i + 2] - v) < 40);
+  for (const [what, x, y, want] of [
+    ['the root page', 100, 100, [0, 255, 0]],
+    ['the view', 300, 175, [0xc0, 0x39, 0x2b]],
+    ['the strip', 300, 2, [0xff, 0x8c, 0x1a]],
+    ['the mask', 50, 300, [0, 0, 0]],
+    ['the root under the parked view', 50, 450, [0, 255, 0]],
+  ] as [string, number, number, number[]][]) {
+    const got = await read(x, y);
+    if (got[0] !== Math.round(cw / 2) || got[1] !== Math.round(ch / 2)) fail(`the picture is ${got[0]}×${got[1]}, not the size asked`);
+    if (!near(got, want)) fail(`${what} reads ${JSON.stringify(got.slice(2))} in the picture, want ${JSON.stringify(want)}`);
+  }
+  await regPic.removeAll();
+  console.log('picture ok: the root, the view at its bounds, the strip and the mask, at the size asked, a parked view not drawn');
+
   console.log('HARNESS PASS');
   app.exit(0);
 });

@@ -7,6 +7,7 @@
 import { View } from 'electron';
 import type { BaseWindow } from 'electron';
 import type { Bounds } from './ipc';
+import type { Strips } from './picture';
 
 // AgentBoxArgs is CH.setAgentBox's payload: the box's colour, '' for none,
 // and its width in CSS px.
@@ -34,6 +35,7 @@ type NewStrip = () => View;
 export class AgentBox {
   private strips: View[] = [];
   private width = 0;
+  private color = '';
 
   constructor(
     private readonly win: BaseWindow,
@@ -45,6 +47,7 @@ export class AgentBox {
   // set shows the strips in color, or removes them for ''.
   set(a: AgentBoxArgs): void {
     if (this.win.isDestroyed()) return;
+    this.color = a.color;
     if (!a.color) {
       for (const s of this.strips) this.win.contentView.removeChildView(s);
       this.strips = [];
@@ -69,6 +72,13 @@ export class AgentBox {
     const kids = this.win.contentView.children;
     const top = kids.slice(kids.length - this.strips.length);
     return { strips: this.strips.length, topmost: this.strips.every((s) => top.includes(s)) };
+  }
+
+  // drawn is the strips standing and their colour, as a picture draws them.
+  drawn(): Strips {
+    if (this.win.isDestroyed() || this.strips.length === 0) return { rects: [], color: '' };
+    const [w, h] = this.win.getContentSize();
+    return { rects: stripRects(w, h, this.width), color: this.color };
   }
 
   private layout(): void {

@@ -17,13 +17,15 @@ import (
 )
 
 // lookDoc is look's description, which docs/mcp.md says word for word.
-const lookDoc = `What one screen showing this node draws now, as data: each pane's rect, place and focus and the tiles drawn in it (id, kind, name, rect, family, selected, link, dead), the bar's crumbs and title, the notices with their buttons, the + menu while open, the drag in flight and its verdict, the open input, the keyboard's owner and whether an agent holds the screen. Rects are the page's CSS pixels from its top left. Looking needs no permission and shows nothing on the screen; session is an id sessions lists, and a screen that is away cannot answer.`
+const lookDoc = `What one screen showing this node draws now, as data: each pane's rect, place and focus, the live page or terminal over it and the tiles drawn in it (id, kind, name, rect, family, selected, link, dead), the bar's crumbs and title, the notices with their buttons, the + menu while open, the drag in flight and its verdict, the open input, the keyboard's owner and whether an agent holds the screen. Rects are the page's CSS pixels from its top left. With picture it also answers a picture of the screen as the user sees it, a JPEG after the sight, whose picture field says its scale, picture pixel x, y being the screen point x/scale, y/scale, a point press takes, and its holes, each part of the screen it does not show and why: a live terminal always, since shells are not reachable here, and in a browser what the page's HTML draws over its canvas. Looking needs no permission and shows nothing on the screen; session is an id sessions lists, and a screen that is away cannot answer.`
 
 // screensDoc is the section docs/mcp.md says word for word under "Screens".
 const screensDoc = `look answers what one screen showing this node draws now,
 as data: its panes with their rects, places and the tiles drawn in each, the
 bar, the notices, the + menu, the drag in flight, the open input, the
-keyboard's owner and whether an agent holds the screen. Looking needs no
+keyboard's owner and whether an agent holds the screen, and with picture a
+picture of the screen as the user sees it, its scale and what it does not
+show. Looking needs no
 permission and shows nothing on the screen. Name a screen sessions lists;
 one that is away cannot answer. Rects are the page's CSS pixels from its top
 left. take asks the user for a screen, to act on it as they would: a popup
@@ -83,48 +85,62 @@ func (d *toolset) release(_ context.Context, _ *mcp.CallToolRequest, in releaseI
 
 type lookIn struct {
 	Session string `json:"session" jsonschema:"the screen, an id sessions lists"`
+	Picture bool   `json:"picture,omitempty" jsonschema:"also answer a picture of the screen as the user sees it, a JPEG after the sight"`
 }
 
 func (d *toolset) look(ctx context.Context, _ *mcp.CallToolRequest, in lookIn) (*mcp.CallToolResult, sight.Sight, error) {
-	out, err := d.command(in.Session, nil, func(raw []byte) (subscription.Answer, error) {
+	var args any
+	if in.Picture {
+		args = sight.LookArgs{Picture: true}
+	}
+	out, picture, err := d.command(in.Session, args, func(raw []byte) (subscription.Answer, error) {
 		return d.screens.Command(ctx, in.Session, sight.Look, raw)
 	})
-	return nil, out, err
+	if err != nil || len(picture) == 0 {
+		return nil, out, err
+	}
+	answer, err := json.Marshal(out)
+	if err != nil {
+		return nil, sight.Sight{}, err
+	}
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(answer)},
+		&mcp.ImageContent{Data: picture, MIMEType: "image/jpeg"}}}, out, nil
 }
 
 // act sends the acting command kind to session's screen under lease; see
 // command.
 func (d *toolset) act(ctx context.Context, session, lease, kind string, args any) (sight.Sight, error) {
-	return d.command(session, args, func(raw []byte) (subscription.Answer, error) {
+	out, _, err := d.command(session, args, func(raw []byte) (subscription.Answer, error) {
 		return d.screens.Act(ctx, session, lease, kind, raw)
 	})
+	return out, err
 }
 
 // command sends args to session's screen by send and is the sight its page
-// answered, or the page's refusal as the tool's error.
-func (d *toolset) command(session string, args any, send func([]byte) (subscription.Answer, error)) (sight.Sight, error) {
+// answered with a look's picture, or the page's refusal as the tool's error.
+func (d *toolset) command(session string, args any, send func([]byte) (subscription.Answer, error)) (sight.Sight, []byte, error) {
 	if session == "" {
-		return sight.Sight{}, errors.New("refused: name the session, an id sessions lists")
+		return sight.Sight{}, nil, errors.New("refused: name the session, an id sessions lists")
 	}
 	var raw []byte
 	if args != nil {
 		var err error
 		if raw, err = json.Marshal(args); err != nil {
-			return sight.Sight{}, err
+			return sight.Sight{}, nil, err
 		}
 	}
 	a, err := send(raw)
 	if err != nil {
-		return sight.Sight{}, err
+		return sight.Sight{}, nil, err
 	}
 	var out sight.Sight
 	if len(a.Sight) > 0 {
 		if err := json.Unmarshal(a.Sight, &out); err != nil {
-			return sight.Sight{}, fmt.Errorf("the screen answered a sight this node cannot read: %v", err)
+			return sight.Sight{}, nil, fmt.Errorf("the screen answered a sight this node cannot read: %v", err)
 		}
 	}
 	if a.Verdict != "ok" {
-		return out, errors.New(a.Verdict)
+		return out, nil, errors.New(a.Verdict)
 	}
-	return out, nil
+	return out, a.Picture, nil
 }

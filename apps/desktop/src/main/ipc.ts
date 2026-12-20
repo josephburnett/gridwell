@@ -33,6 +33,7 @@ export const CH = {
                                      // main's trace records, else why not.
   clientExit: 'gw:clientExit', // ClientExitArgs → void: from web/index.html's loader
   setAgentBox: 'gw:setAgentBox', // AgentBoxArgs → void: the orange box's edges over live views
+  pictureScreen: 'gw:pictureScreen', // PictureArgs → PictureResult: a look's picture of the window
 } as const;
 
 // Live url view's preload → main (send, fire-and-forget), from every frame of

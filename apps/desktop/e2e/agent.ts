@@ -15,6 +15,19 @@ export class Agent {
   // call runs one tool and is its structured answer; a refused call throws
   // AgentRefusal with the tool's words.
   async call(tool: string, args: Record<string, unknown> = {}, signal?: AbortSignal): Promise<any> {
+    return (await this.answer(tool, args, signal)).structuredContent;
+  }
+
+  // picture is look's picture of the screen, as its JPEG's base64, beside the
+  // sight.
+  async picture(session: string): Promise<{ sight: any; jpegBase64: string }> {
+    const r = await this.answer('look', { session, picture: true });
+    const image = (r.content ?? []).find((c: any) => c.type === 'image');
+    if (!image || image.mimeType !== 'image/jpeg') throw new Error(`look answered no picture: ${JSON.stringify(r.content?.map((c: any) => c.type))}`);
+    return { sight: r.structuredContent, jpegBase64: image.data };
+  }
+
+  private async answer(tool: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<any> {
     const res = await fetch(this.origin + '/mcp', {
       method: 'POST',
       signal,
@@ -29,7 +42,7 @@ export class Agent {
     if (body.error) throw new Error(`${tool}: protocol error ${JSON.stringify(body.error)}`);
     const r = body.result;
     if (r.isError) throw new AgentRefusal(tool, (r.content ?? []).map((c: any) => c.text ?? '').join(''));
-    return r.structuredContent;
+    return r;
   }
 
   // session is the one screen showing the node, the only one a spec opened.
@@ -42,6 +55,23 @@ export class Agent {
       await new Promise((r) => setTimeout(r, 100));
     }
   }
+}
+
+// picturePixel is a picture's size and the colour of its pixel x, y, as page
+// decodes the JPEG.
+export async function picturePixel(page: Page, jpegBase64: string, x: number, y: number): Promise<{ w: number; h: number; rgb: number[] }> {
+  return page.evaluate(
+    async ([b64, px, py]) => {
+      const bytes = Uint8Array.from(atob(b64 as string), (ch) => ch.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      const g = c.getContext('2d')!;
+      g.drawImage(bmp, 0, 0);
+      const d = g.getImageData(Math.round(px as number), Math.round(py as number), 1, 1).data;
+      return { w: bmp.width, h: bmp.height, rgb: [d[0], d[1], d[2]] };
+    },
+    [jpegBase64, x, y] as const,
+  );
 }
 
 // AgentRefusal is a tool's refusal: its text, the reason the node or the

@@ -1,4 +1,4 @@
-import type { NativeImage, WebContentsView } from 'electron';
+import type { NativeImage, WebContents, WebContentsView } from 'electron';
 
 // A frozen preview is zoomed up in larger panes, so it has to stay crisp.
 const JPEG_QUALITY = 92;
@@ -17,13 +17,24 @@ export type CaptureAttempt =
   | { kind: 'rejected'; error: unknown }
   | { kind: 'view-gone'; error: unknown };
 
-// capturePage works on the visible attached view, so no offscreen mode is
-// needed. Every way it can fail is a case here, because from outside they all
-// look like a preview that froze.
-export async function captureAttempt(
-  view: WebContentsView,
-  timeoutMs = CAPTURE_TIMEOUT_MS,
-): Promise<CaptureAttempt> {
+// What captureImage answers: the image itself where captureAttempt answers
+// its JPEG.
+type ImageAttempt = { kind: 'ok'; image: NativeImage; ms: number } | Exclude<CaptureAttempt, { kind: 'ok' }>;
+
+// captureAttempt is captureImage as a JPEG, for a preview.
+export async function captureAttempt(view: WebContentsView, timeoutMs = CAPTURE_TIMEOUT_MS): Promise<CaptureAttempt> {
+  const shot = await captureImage(view, timeoutMs);
+  if (shot.kind !== 'ok') return shot;
+  const jpegBase64 = shot.image.toJPEG(JPEG_QUALITY).toString('base64');
+  // A non-empty image that encodes to nothing is still no frame to show.
+  return jpegBase64 ? { kind: 'ok', jpegBase64, ms: shot.ms } : { kind: 'empty' };
+}
+
+// captureImage is one capture of what a webContents shows now, a view's page
+// or the root's. capturePage works on the visible attached view, so no
+// offscreen mode is needed. Every way it can fail is a case here, because
+// from outside they all look like a preview that froze.
+export async function captureImage(view: { webContents: WebContents }, timeoutMs = CAPTURE_TIMEOUT_MS): Promise<ImageAttempt> {
   let pending: Promise<NativeImage>;
   const start = performance.now();
   try {
@@ -37,9 +48,7 @@ export async function captureAttempt(
   if (settled.kind === 'rejected') return { kind: 'rejected', error: settled.error };
   const image = settled.value;
   if (!image || image.isEmpty()) return { kind: 'empty' };
-  const jpegBase64 = image.toJPEG(JPEG_QUALITY).toString('base64');
-  // A non-empty image that encodes to nothing is still no frame to show.
-  return jpegBase64 ? { kind: 'ok', jpegBase64, ms: performance.now() - start } : { kind: 'empty' };
+  return { kind: 'ok', image, ms: performance.now() - start };
 }
 
 // A view's mirror frames: how many, their ms from the capture asked to the
@@ -88,7 +97,7 @@ export async function captureJpegBase64(view: WebContentsView, timeoutMs = CAPTU
 
 // The report the user reads. 'ok' is here so a new kind cannot be added with no
 // description.
-export function describeAttempt(attempt: CaptureAttempt): string {
+export function describeAttempt(attempt: CaptureAttempt | ImageAttempt): string {
   switch (attempt.kind) {
     case 'ok':
       return 'ok';

@@ -38,7 +38,7 @@ func (s *Server) Command(ctx context.Context, session, kind string, args []byte)
 // unimplemented.
 func (rt *router) Answer(_ context.Context, req *pb.AnswerRequest) (*pb.AnswerResponse, error) {
 	err := rt.srv.subscription.Answer(req.GetSession(), req.GetId(),
-		subscription.Answer{Verdict: req.GetVerdict(), Sight: []byte(req.GetSight())})
+		subscription.Answer{Verdict: req.GetVerdict(), Sight: []byte(req.GetSight()), Picture: req.GetPicture()})
 	if err != nil {
 		return nil, status.Error(gcodes.NotFound, err.Error())
 	}

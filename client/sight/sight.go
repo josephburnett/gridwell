@@ -41,6 +41,7 @@ type Sight struct {
 	// Unsettled is what was still in flight when an agent's command was
 	// answered without the page settling (Busy.Words).
 	Unsettled []string `json:"unsettled,omitempty" jsonschema:"what the page still had in flight when it answered"`
+	Picture   *Picture `json:"picture,omitempty" jsonschema:"how the picture a look asked for maps to the screen, and what it does not show"`
 }
 
 // Pane is one pane as drawn.
@@ -54,8 +55,24 @@ type Pane struct {
 	Content string   `json:"content,omitempty" jsonschema:"the content tile the pane is descended into"`
 	Mode    string   `json:"mode,omitempty" jsonschema:"a text's mode: rendered, raw, info or hex"`
 	Cells   *Cells   `json:"cells,omitempty" jsonschema:"where the pane's grid is drawn"`
+	Live    *Live    `json:"live,omitempty" jsonschema:"the live page or terminal drawn over the pane"`
 	Tiles   []Tile   `json:"tiles"`
 }
+
+// Live is a live surface over a pane's content box: a url tile's page or a
+// shell's terminal. A parked one is off the screen, and the canvas draws the
+// tile's preview where it sat.
+type Live struct {
+	Kind   string `json:"kind" jsonschema:"page or terminal"`
+	Rect   Rect   `json:"rect"`
+	Parked bool   `json:"parked,omitempty" jsonschema:"moved off the screen while a gesture or a menu needs the canvas there"`
+}
+
+// The kinds of Live.
+const (
+	LivePage     = "page"
+	LiveTerminal = "terminal"
+)
 
 // Cells is where a pane's grid is drawn: the screen point of cell (0, 0)'s
 // top left, and one cell's size.
@@ -202,6 +219,15 @@ func (r *Recorder) Tile(pane string, t Tile) {
 		if r.cur.Panes[i].ID == pane {
 			r.cur.Panes[i].Tiles = append(r.cur.Panes[i].Tiles, t)
 			return
+		}
+	}
+}
+
+// Live records the live surface over a pane recorded.
+func (r *Recorder) Live(pane string, l Live) {
+	for i := range r.cur.Panes {
+		if r.cur.Panes[i].ID == pane {
+			r.cur.Panes[i].Live = &l
 		}
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/shellconn"
 	"github.com/josephburnett/gridwell/client/shellstream"
+	"github.com/josephburnett/gridwell/client/sight"
 	"github.com/josephburnett/gridwell/client/traceevent"
 	"github.com/josephburnett/gridwell/client/urlnorm"
 )
@@ -803,6 +804,7 @@ func (a *App) syncShellOverlayPosition() {
 		style.Set("display", "block")
 		conn.shown = true
 		setBoundsPx(style, cb.X, cb.Y, cb.W, cb.H)
+		a.sight.Live(paneID, sight.Live{Kind: sight.LiveTerminal, Rect: sight.Rect(cb)})
 		// Re-fit only when an input changed; see lastFit*.
 		fontPx := 0
 		if fs := conn.term.Get("options").Get("fontSize"); fs.Truthy() {

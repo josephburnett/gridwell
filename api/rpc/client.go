@@ -318,9 +318,10 @@ func (c *Client) SetView(ctx context.Context, v *pb.SetViewRequest) error {
 }
 
 // Answer is this page's answer to the command id an agent sent its screen:
-// verdict "ok" or the refusal, and the sight, client/sight's JSON.
-func (c *Client) Answer(ctx context.Context, id, verdict string, sight []byte) error {
-	_, err := c.cl.Answer(ctx, connect.NewRequest(&pb.AnswerRequest{Session: c.session, Id: id, Verdict: verdict, Sight: string(sight)}))
+// verdict "ok" or the refusal, the sight, client/sight's JSON, and a look's
+// picture, a JPEG.
+func (c *Client) Answer(ctx context.Context, id, verdict string, sight, picture []byte) error {
+	_, err := c.cl.Answer(ctx, connect.NewRequest(&pb.AnswerRequest{Session: c.session, Id: id, Verdict: verdict, Sight: string(sight), Picture: picture}))
 	return err
 }
 

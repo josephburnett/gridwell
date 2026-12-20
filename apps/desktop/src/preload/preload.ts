@@ -76,6 +76,8 @@ const VERBS = {
   // The orange box's edges over live url views while an agent holds the
   // screen; see AgentBoxArgs.
   setAgentBox: CH.setAgentBox,
+  // A look's picture of the window as the user sees it; see PictureArgs.
+  pictureScreen: CH.pictureScreen,
 } as const;
 
 // The verbs web/index.html's loader calls, outside the wasm, which

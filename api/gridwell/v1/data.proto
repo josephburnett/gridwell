@@ -1113,12 +1113,14 @@ message Command {
 
 // AnswerRequest is a page's answer to the Command id its session was sent:
 // verdict "ok" or the page's refusal, and its sight once settled,
-// client/sight's JSON.
+// client/sight's JSON. picture is a look's picture of the screen, a JPEG
+// whose scale and holes the sight's picture field says.
 message AnswerRequest {
   string session = 1;
   string id      = 2;
   string verdict = 3;
   string sight   = 4;
+  bytes  picture = 5;
 }
 message AnswerResponse {}
 

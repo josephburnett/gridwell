@@ -101,7 +101,7 @@ func TestMCPPressTakenBackOrRefused(t *testing.T) {
 	answer = func(*gridwellv1.Command) string { return "refused: " + "that cell is taken" }
 	go func() {
 		c := <-sc.got
-		_ = sc.cl.Answer(context.Background(), c.GetId(), answer(c), nil)
+		_ = sc.cl.Answer(context.Background(), c.GetId(), answer(c), nil, nil)
 	}()
 	if res := callRaw(t, s, "press", press); !res.IsError || toolText(res) != "refused: that cell is taken" {
 		t.Errorf("a refused drop = %s", toolText(res))

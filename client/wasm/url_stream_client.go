@@ -15,6 +15,7 @@ import (
 	"github.com/josephburnett/gridwell/client/nav"
 	"github.com/josephburnett/gridwell/client/pane"
 	"github.com/josephburnett/gridwell/client/shellconn"
+	"github.com/josephburnett/gridwell/client/sight"
 	"github.com/josephburnett/gridwell/client/traceevent"
 	"github.com/josephburnett/gridwell/client/urlview"
 )
@@ -348,8 +349,10 @@ func (a *App) syncURLViews() {
 			v.reloadOwed = false
 			a.reloadURLView(paneID, v)
 		}
-		a.bridgeSetBounds(paneID, contentViewBounds(r))
-		a.bridgeSetHidden(paneID, pane.ParkSurface(g, paneID))
+		b, parked := contentViewBounds(r), pane.ParkSurface(g, paneID)
+		a.bridgeSetBounds(paneID, b)
+		a.bridgeSetHidden(paneID, parked)
+		a.sight.Live(paneID, sight.Live{Kind: sight.LivePage, Rect: sight.Rect(b), Parked: parked})
 	}
 }
 

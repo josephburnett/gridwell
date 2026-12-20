@@ -857,3 +857,36 @@ test('every window.open a view asks for is denied and traced, with whether it we
   );
 });
 
+
+// A look's picture captures the root and every view on screen as a mirror
+// does, and moves, parks or focuses nothing; a parked view is not drawn, its
+// pane's canvas shows the tile's preview there, and a view that gives no
+// picture is named with why.
+test('a picture draws the root and the views on screen, names one that gave none, and changes nothing', async () => {
+  const r = rig();
+  (r.win as unknown as { getContentSize: () => number[] }).getContentSize = () => [800, 600];
+  r.root.frame = Buffer.from('root');
+  await r.reg.place('p1', 'u1/1', SLACK, BOUNDS);
+  await r.reg.place('p2', 'u1/2', SLACK, { ...BOUNDS, x: 420 });
+  await r.reg.place('p3', 'u1/3', SLACK, BOUNDS, 0, '', true);
+  r.views[0].webContents!.frame = Buffer.from('one');
+  r.views[2].webContents!.frame = Buffer.from('three');
+  const before = r.views.map((v) => ({ ...v.bounds }));
+  const focusCalls = [r.root, ...r.views.map((v) => v.webContents!)].map((wc) => wc.focusCalls);
+  const drawn: { width: number; views: unknown[]; strips: unknown }[] = [];
+  const args = { width: 400, height: 300, quality: 80, masks: [], mask: '#000000' };
+  const strips = { rects: [{ x: 0, y: 0, width: 800, height: 4 }], color: '#ff8800' };
+  const got = await r.reg.picture(args, strips, (_root, width, views, s) => {
+    drawn.push({ width, views: views.map((v) => v.at), strips: s });
+    return Buffer.from('composed').toString('base64');
+  });
+  assert.equal(got.jpegBase64, Buffer.from('composed').toString('base64'));
+  assert.deepEqual(drawn, [{ width: 800, views: [BOUNDS], strips }], 'the parked view was drawn, or the shown one was not');
+  assert.deepEqual(got.unpainted, [{ paneId: 'p2', why: 'the renderer produced an empty frame' }]);
+  assert.deepEqual(r.views.map((v) => v.bounds), before, 'a picture moved a view');
+  assert.deepEqual([r.root, ...r.views.map((v) => v.webContents!)].map((wc) => wc.focusCalls), focusCalls, 'a picture focused something');
+  assert.deepEqual(kinds(r, 'picture').map((ev) => ev.kv), [{ views: '1', unpainted: '1', bytes: '8' }]);
+
+  r.root.frame = null;
+  await assert.rejects(r.reg.picture(args, strips), /the page gave no picture/);
+});

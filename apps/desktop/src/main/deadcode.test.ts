@@ -27,6 +27,12 @@ const srcDir = join(desktop, 'src');
 // ALLOWED: "<file relative to src>:<export>" → why the export is kept with no
 // non-test reader. Keep it short; every entry is a standing exception.
 const ALLOWED: Record<string, string> = {
+  'main/picture.ts:compose':
+    'the pure layering drawPicture reads; its clipping and channel order are unit-tested directly',
+  'main/picture.ts:pxRect':
+    'the CSS-to-capture-pixel rounding drawPicture reads; unit-tested directly',
+  'main/picture.ts:rgbOf':
+    'the colour reading drawPicture reads for a fill; unit-tested directly',
   'main/viewutil.ts:parseHistory':
     'the pure validator behind reviveNavigation; its clamping and rejection cases are unit-tested directly',
   'main/viewutil.ts:classifyRightPress':

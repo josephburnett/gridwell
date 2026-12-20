@@ -28,7 +28,8 @@ import {
 } from './viewutil';
 import { urlContextMenuTemplate } from './contextmenu';
 import type { ViewFacts } from './mainstats';
-import { capturable, captureAttempt, captureJpegBase64, describeAttempt, noFrames, tallyFrame, type MirrorTally } from './capture';
+import { capturable, captureAttempt, captureImage, captureJpegBase64, describeAttempt, noFrames, tallyFrame, type MirrorTally } from './capture';
+import { drawPicture, type PictureArgs, type PictureResult, type Shot, type Strips } from './picture';
 import { decideStreak, streakNotice, FRESH, StreakState } from './capturestreak';
 import { decideApply, decideFocus, isPressInput, GuardPhase } from './focusguard';
 import { trace, type TraceEvent } from './trace';
@@ -50,6 +51,7 @@ import {
   viewRevived,
   viewShown,
   viewParkFrame,
+  pictured,
 } from './viewtrace';
 
 // The live view's pane menu, as a trace record names it; register.ts names the
@@ -538,6 +540,25 @@ export class WebviewRegistry {
       this.reportErr(crashed);
       return noFreeze();
     }
+  }
+
+  // picture is a look's picture of the window as the user sees it: the root
+  // page and every view not parked, captured as a mirror is, which shows,
+  // focuses and moves nothing, drawn by draw (picture.drawPicture). A view
+  // that gives none is named with why.
+  async picture(a: PictureArgs, strips: Strips, draw = drawPicture): Promise<PictureResult> {
+    const shown = [...this.entries.values()].filter((e) => !e.hidden);
+    const [root, ...shots] = await Promise.all([captureImage({ webContents: this.root }), ...shown.map((e) => captureImage(e.view))]);
+    if (root.kind !== 'ok') throw new Error(`the page gave no picture: ${describeAttempt(root)}`);
+    const views: Shot[] = [];
+    const unpainted: PictureResult['unpainted'] = [];
+    shots.forEach((s, i) => {
+      if (s.kind === 'ok') views.push({ image: s.image, at: shown[i].bounds });
+      else unpainted.push({ paneId: shown[i].paneId, why: describeAttempt(s) });
+    });
+    const jpegBase64 = draw(root.image, this.win.getContentSize()[0], views, strips, a);
+    this.trace(pictured(views.length, unpainted.length, jpegBase64));
+    return { jpegBase64, unpainted };
   }
 
   // Every live view's renderer and whether it is parked, for main's stats.
