@@ -35,6 +35,13 @@ func (q *SaveQueue) After(key string, held func(landed bool)) {
 	q.add(key, func(prev bool) bool { held(prev); return prev })
 }
 
+// Busy reports a write on key's chain in flight or waiting to run.
+func (q *SaveQueue) Busy(key string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.busy[key] || len(q.waiting[key]) > 0
+}
+
 // Hold marks writes on key's chain that are not enqueued yet, such as the
 // captures a closing url view's bridge has still to hand back. release is
 // idempotent, and is called once the holder has enqueued them.

@@ -185,6 +185,10 @@ type World struct {
 	// ephemeral one is retired on leaving.
 	LevelRow     *gridwellv1.Tile
 	LevelScratch scratch.Grid
+	// LevelSaving is a write of the top level's tile on its save chain, in
+	// flight or waiting: a row the chain's own write moved is not another
+	// writer's.
+	LevelSaving bool
 
 	// The cached liveness probe results, keyed by tmux (shellconn.TmuxKey).
 	// Known is separate because not probed yet is not dead.

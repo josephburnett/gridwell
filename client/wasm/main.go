@@ -1123,6 +1123,11 @@ func (a *App) startSSE() {
 				a.emit(traceevent.EventApplied(ev))
 				a.scheduleDraw(traceevent.WhyEvent)
 			}
+			if t := ev.GetTileChanged().GetTile(); t != nil {
+				if top := a.ws.Top(); top != nil && top.TileID == t.GetId() {
+					a.runGesture(nav.Gesture{Kind: nav.GestureAdoptLevel, Door: t})
+				}
+			}
 			for _, id := range a.c.TargetsTold(ev) {
 				a.fetch.tiles.Change(id)
 				a.fetchLinkTarget(id)

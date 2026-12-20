@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
+	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/zoomtrans"
 )
@@ -51,6 +52,13 @@ func TreeAtPlace(idPrefix, anchor string, path []string, view rpc.View) *Tree {
 	}
 	p.Settle()
 	return t
+}
+
+// Behind reports that row, this level's workspace tile as an event or the
+// cache tells it, is past the version the level's tree derives from: another
+// writer changed it, so the arrangement on disk is newer than the open one.
+func (l *Level) Behind(row *gridwellv1.Tile) bool {
+	return l != nil && row != nil && row.GetId() == l.TileID && row.GetVersion() > l.Basis
 }
 
 // Levels is the window's nesting, bottom (first entered) to top (current).

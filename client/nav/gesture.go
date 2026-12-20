@@ -34,6 +34,10 @@ const (
 	// GestureReconcileLevel replaces the open level's tree with the
 	// arrangement on disk after the node refused a stale layout write: TileID.
 	GestureReconcileLevel
+	// GestureAdoptLevel answers a change to the open level's workspace tile:
+	// a row (Door, else the cache's) past the level's basis is another
+	// writer's, and the open tree is replaced by the arrangement on disk.
+	GestureAdoptLevel
 	// GestureShowStrip unfolds the + menu's strip, which shows the templates
 	// grid: GridID, asked for unless held current.
 	GestureShowStrip

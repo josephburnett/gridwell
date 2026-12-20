@@ -208,6 +208,8 @@ func (m *Machine) Do(g Gesture, w World) Plan {
 		return m.followLink(g, w)
 	case GestureReconcileLevel:
 		return m.reconcileLevel(g, w)
+	case GestureAdoptLevel:
+		return m.adoptLevel(g, w)
 	case GestureEngageLeaves:
 		var pl planner
 		m.engageLeaves(w, &pl)
@@ -309,7 +311,7 @@ func (m *Machine) Resume(tok Token, r Result, w World) Plan {
 	case stepLevelRecentre:
 		m.levelRecentre(c, r, w, &pl)
 	case stepReconcileLevel:
-		m.reconciledLevel(c, r, &pl)
+		m.reconciledLevel(c, r, w, &pl)
 	case stepLandingReads:
 		if r.OK {
 			pl.landingReads(w, r.Grid, c.Landing)

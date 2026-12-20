@@ -62,6 +62,11 @@ func (a *App) runNavEffect(e nav.Effect) {
 		a.navPopLevel(e)
 	case nav.EffLevelMoved:
 		a.ws.Moved(e.TileID, e.GridID)
+	case nav.EffAdoptAfterSaves:
+		row := e.Tile
+		a.persist.contentSaves.After(e.TileID, func(bool) {
+			a.runGesture(nav.Gesture{Kind: nav.GestureAdoptLevel, Door: row})
+		})
 	case nav.EffFlushLayout:
 		a.flushWorkspaceSave(nil)
 	case nav.EffHandBackSurfaces:

@@ -185,6 +185,7 @@ func (a *App) navWorldCommon() nav.World {
 	if top := a.ws.Top(); top != nil {
 		w.LevelRow = a.cachedTileByID(top.TileID)
 		w.LevelScratch = a.levelScratch()
+		w.LevelSaving = a.persist.contentSaves.Busy(top.TileID)
 	}
 	rects := a.layoutPanes()
 	a.tree.Walk(func(p *pane.Pane) {

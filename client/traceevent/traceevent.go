@@ -431,6 +431,8 @@ func Nav(g nav.Gesture) Event {
 		e.Kind, e.Msg, e.KV = "reengage", "re-engage content", kv("pane", g.PaneID, "tile", g.TileID)
 	case nav.GestureEngageLeaves:
 		e.Kind, e.Msg = "reengage", "engage installed leaves"
+	case nav.GestureAdoptLevel:
+		e.Kind, e.Msg, e.KV = "restore", "adopt another writer's layout", kv("tile", g.Door.GetId())
 	case nav.GestureReconcileLevel:
 		e.Kind, e.Msg, e.KV = "restore", "reconcile workspace tile", kv("tile", g.TileID)
 	case nav.GestureShowStrip:

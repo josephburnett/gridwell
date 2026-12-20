@@ -350,7 +350,11 @@ These were decided deliberately. Do not reverse one without a new decision.
   placement, so we know what we are deleting. A stale claim is refused with
   the version conflict and the client reconciles to the row on disk,
   surfaced, never silently: a layout replaces the open tree whole
-  (`pane.Levels.Claim`, `nav.GestureReconcileLevel`), a move snaps back and
+  (`pane.Levels.Claim`, `nav.GestureReconcileLevel`), and does so with no
+  gesture when the event says another writer moved the open level's tile
+  past the version its tree derives from, a parked level's once it is shown
+  again, never for the window's own writes on its save chain
+  (`nav.GestureAdoptLevel`, 2026-12-19), a move snaps back and
   re-reads its grid (`App.postPlacement`), a refused delete or freeze
   re-reads it. A claim is about the state, not its history: a tile moved
   away and back is where the writer saw it. A write landing where the row

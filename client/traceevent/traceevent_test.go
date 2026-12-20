@@ -128,6 +128,7 @@ func TestEveryGestureIsNamed(t *testing.T) {
 		{nav.Gesture{Kind: nav.GestureFollowLink, Door: &pb.Tile{Id: "l7abcde"}}, "push", "follow link"},
 		{nav.Gesture{Kind: nav.GestureEngageLeaves}, "reengage", "engage installed leaves"},
 		{nav.Gesture{Kind: nav.GestureReconcileLevel, TileID: "w7abcde"}, "restore", "reconcile workspace tile"},
+		{nav.Gesture{Kind: nav.GestureAdoptLevel, Door: &pb.Tile{Id: "w7abcde"}}, "restore", "adopt another writer's layout"},
 		{nav.Gesture{Kind: nav.GestureShowStrip, GridID: "t7abcde"}, "read", "show the + menu's strip"},
 	}
 	declared := gestureKinds(t)

@@ -277,15 +277,44 @@ func (m *Machine) reconcileLevel(g Gesture, w World) Plan {
 	return pl.plan()
 }
 
+// adoptLevel answers a change the event stream told of the open level's
+// workspace tile, or a level shown again by a leave: a row past the version
+// its tree derives from was written by another writer, and the arrangement on
+// disk replaces the open tree whole, as a refused write's does, with no
+// gesture of the user's. While the level's own writes are on its save chain
+// the row may be theirs, so it is judged again once they have landed, by
+// which time their versions are the level's basis.
+func (m *Machine) adoptLevel(g Gesture, w World) Plan {
+	var pl planner
+	top, row := w.LevelTop, g.Door
+	if row == nil {
+		row = w.LevelRow
+	}
+	switch {
+	case !top.Behind(row):
+	case w.LevelSaving:
+		pl.add(Effect{Kind: EffAdoptAfterSaves, TileID: top.TileID, Tile: row})
+	default:
+		return m.reconcileLevel(Gesture{Kind: GestureReconcileLevel, TileID: top.TileID}, w)
+	}
+	return pl.plan()
+}
+
 // reconciledLevel installs the arrangement the reconcile read in place of the
 // open tree. The tree being dropped flushes what its panes owe and closes
 // their surfaces, as leaving the level would, and the layout is not flushed:
 // its bytes are the ones the node refused. A blob this session cannot decode
 // keeps the tree on screen and latches the level read-only, as a descent does.
-func (m *Machine) reconciledLevel(c cont, r Result, pl *planner) {
+// The bytes the level already holds, as another window's rename leaves them,
+// move only its basis: the tree and its live surfaces stand.
+func (m *Machine) reconciledLevel(c cont, r Result, w World, pl *planner) {
 	if !r.OK {
 		pl.add(Effect{Kind: EffReport, Severity: errsurface.Error,
 			Source: "rpc:ReadContent", Message: "ReadContent failed: " + r.Err})
+		return
+	}
+	if top := w.LevelTop; top != nil && top.TileID == c.TileID && !top.ReadOnly && len(r.Data) > 0 && !pane.ShouldPersist(top, r.Data) {
+		pl.add(Effect{Kind: EffReplaceLevel, TileID: c.TileID, Level: &pane.Level{Basis: r.Version}})
 		return
 	}
 	prefix := pane.ChainPrefix(c.TileID)
@@ -370,6 +399,8 @@ func (m *Machine) landLevel(g Gesture, w World) Plan {
 	// level held the same tile: that holder just closed.
 	m.engageLeaves(w, &pl)
 	pl.add(Effect{Kind: EffScheduleURLUpdate})
+	// The level shown again may have been written while it was parked.
+	pl.then(Gesture{Kind: GestureAdoptLevel})
 	return pl.plan()
 }
 

@@ -85,6 +85,9 @@ const (
 	EffEnterLevel
 	EffLeaveLevels // leaves workspace levels: Count. Re-enters the same way.
 	EffReEngage    // PaneID, TileID. Re-enters the same way.
+	// EffAdoptAfterSaves runs GestureAdoptLevel again, with Tile as its row,
+	// once the writes on TileID's save chain have landed.
+	EffAdoptAfterSaves
 )
 
 // StreamKind names one live surface class.
