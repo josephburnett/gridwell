@@ -130,12 +130,20 @@ func TestDescendPlans(t *testing.T) {
 		want: []EffectKind{EffCancelTransition, EffFlushFraming,
 			EffFetchTileContent, EffStartTransition},
 	}, {
-		name: "content read only drops then fetches",
+		// A read-only body is held as any body is: it is not dropped, and it
+		// is read again only off a grid not current (Joe, 2026-12-18: "I
+		// think I'll just go with your recommendation.").
+		name:    "content read only whose body is held current reads nothing",
+		door:    text,
+		dw:      DoorWorld{ReadOnly: true, BodyHeld: true},
+		current: true,
+		want:    []EffectKind{EffCancelTransition, EffFlushFraming, EffStartTransition},
+	}, {
+		name: "content read only off a grid not current reads the body again, keeping it",
 		door: text,
 		dw:   DoorWorld{ReadOnly: true, BodyHeld: true},
 		want: []EffectKind{EffCancelTransition, EffFlushFraming,
-			EffDropTileContent, EffFetchGrid, EffFetchTileContent,
-			EffStartTransition},
+			EffFetchTileContent, EffStartTransition},
 	}, {
 		name: "content url has no blob",
 		door: url,

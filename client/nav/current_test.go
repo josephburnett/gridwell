@@ -67,16 +67,6 @@ var currencyCases = []currencyCase{{
 		return New().Do(descendGesture("pane1", currencyDoor), w)
 	},
 }, {
-	name: "descending into a read-only text tile",
-	fn:   "descendContent",
-	grid: "g1",
-	plan: func(t *testing.T, current map[string]bool) Plan {
-		w := baseWorld(gridPane("pane1", "g1"))
-		w.Door = &DoorWorld{ReadOnly: true}
-		w.Current = current
-		return New().Do(descendGesture("pane1", currencyText), w)
-	},
-}, {
 	name: "an instant ascent out of a child grid",
 	fn:   "landOnFrame",
 	grid: "g1",

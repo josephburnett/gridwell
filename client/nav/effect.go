@@ -68,8 +68,7 @@ const (
 	// EffFetchPreview warms a url or shell tile's preview: TileID, the
 	// content id, and BlobID, the key the row names.
 	EffFetchPreview
-	EffDropTileContent // drops a cached body before refetching it: ContentID
-	EffAwait           // starts an async read to resume with: Token, Request
+	EffAwait // starts an async read to resume with: Token, Request
 
 	EffOpenMenu // reopens the + menu and clears the frame flag: PaneID
 	EffCloseMenu
@@ -109,7 +108,6 @@ type Effect struct {
 	DestPaneID string
 	TileID     string
 	GridID     string
-	ContentID  string
 	// Preview marks an EffFetchGrid for a door's preview, and BlobID is an
 	// EffFetchPreview's key.
 	Preview bool

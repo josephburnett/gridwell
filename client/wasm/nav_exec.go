@@ -107,8 +107,6 @@ func (a *App) runNavEffect(e nav.Effect) {
 		a.fetchURLPreview(e.TileID, e.BlobID)
 	case nav.EffFetchTileContent:
 		a.fetchTileContent(e.TileID)
-	case nav.EffDropTileContent:
-		a.c.DropTileContent(e.ContentID)
 	case nav.EffAwait:
 		a.navAwait(e)
 	case nav.EffOpenMenu:

@@ -53,6 +53,18 @@ test('a far text not held from a disabled source is the dark mark, an empty one 
   const empty = await createLeafLink(gw.origin, f.gridID, '', 'empty.md', cx + 2, cy);
   await gw.waitClientTileAt(f.id, cx + 2, cy, empty.id);
   await expect.poll(async () => empty.id in (await painted(window)), { message: 'the empty body is read' }).toBe(true);
+  // A body the client holds and the node does not: the client's own save,
+  // which the node's cache drops (sourcecache WriteContent).
+  const typed = await createLeafLink(gw.origin, f.gridID, '', 'typed.txt', cx - 2, cy);
+  await setTextScroll(gw.origin, typed.id, { x: 0, y: 0, w: 0, h: 0, mode: 'text' });
+  await gw.waitClientTileAt(f.id, cx - 2, cy, typed.id);
+  await gw.descendCell(cx - 2, cy);
+  await expect(window.locator('#gw-text-editor')).toBeVisible({ timeout: 10_000 });
+  await gw.typeText('typed words');
+  await expect
+    .poll(async () => Number((await getTile(gw.origin, typed.id)).version ?? 0), { message: 'the save lands', timeout: 15_000 })
+    .toBeGreaterThan(Number(typed.version ?? 0));
+  await gw.ascendViaCrumb();
 
   const release = await holdBodyReads(window);
   const note = await farNote(gw, window, 'notes.md', cx, cy, 'rendered');
@@ -63,6 +75,29 @@ test('a far text not held from a disabled source is the dark mark, an empty one 
 
   await expect.poll(async () => (await painted(window))[note.id], { timeout: 10_000 }).toBe(DARK);
   expect((await painted(window))[empty.id], 'an empty body held looks empty').not.toBe(DARK);
+
+  // A descent shows what the client holds; it does not drop it to read again.
+  const shownIn = async (): Promise<string> =>
+    window.evaluate(() => {
+      const ed = document.getElementById('gw-text-editor') as HTMLTextAreaElement | null;
+      const v = document.getElementById('gw-rendered-view');
+      if (ed && ed.style.display !== 'none') return 'editor:' + ed.value;
+      if (v && v.style.display !== 'none') return 'rendered:' + (v.textContent ?? '');
+      return '';
+    });
+  await gw.descendCell(cx - 2, cy);
+  await expect.poll(async () => (await gw.focused()).textFocus).toBe(typed.id);
+  const p0 = (await gw.focused()).id;
+  await expect
+    .poll(async () => (await painted(window))['pane:' + p0] + '|' + (await shownIn()), { timeout: 10_000 })
+    .toContain('typed words');
+  expect((await painted(window))['pane:' + p0]).not.toBe(DARK);
+  await gw.ascendViaCrumb();
+  await gw.descendCell(cx + 2, cy);
+  await expect.poll(async () => (await gw.focused()).textFocus).toBe(empty.id);
+  await gw.waitIdle();
+  expect((await painted(window))['pane:' + p0], 'an empty body held is an empty pane').not.toBe(DARK);
+  await gw.ascendViaCrumb();
 
   await gw.descendCell(cx, cy);
   await expect.poll(async () => (await gw.focused()).textFocus).toBe(note.id);

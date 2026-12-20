@@ -81,6 +81,20 @@ func streamAxis() []streamRow {
 		},
 		asked: readsBody,
 	}, streamRow{
+		name: "descending into a held read-only body",
+		fn:   "descendContent",
+		hold: func(c *cache.Cache) {
+			c.PutGrid(&gridwellv1.Grid{Id: "g1"}, []*gridwellv1.Tile{currencyText})
+			c.PutFetchedContent("t1", []byte("held"), rpc.ContentBasis{}, c.AskContent("t1"))
+		},
+		plan: func(t *testing.T, current map[string]bool) Plan {
+			w := baseWorld(gridPane("pane1", "g1"))
+			w.Door = &DoorWorld{ReadOnly: true, BodyHeld: true}
+			w.Current = current
+			return New().Do(descendGesture("pane1", currencyText), w)
+		},
+		asked: readsBody,
+	}, streamRow{
 		name: "re-engaging a held row",
 		fn:   "reEngage",
 		hold: holdGrids("g1"),

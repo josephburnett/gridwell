@@ -163,13 +163,7 @@ func (m *Machine) descendContent(p PaneView, file *gridwellv1.Tile, w World, pl 
 	target := max(panebox.FitZoom(r, file.W, file.H, w.TextSideInset, w.CellPx), live.Zoom())
 
 	if rpc.TextDocument(file) {
-		// A source-backed body's version is always 0, so a cached entry would
-		// match forever: drop before fetching.
-		if w.Door.ReadOnly {
-			pl.add(Effect{Kind: EffDropTileContent, ContentID: rpc.ContentID(file)})
-			pl.fetchPaneGrid(w, p.ID, p.GridID)
-		}
-		pl.fetchBody(w, w.Door.BodyHeld && !w.Door.ReadOnly, file)
+		pl.fetchBody(w, w.Door.BodyHeld, file)
 	}
 
 	base := p.Stack.Copy()
