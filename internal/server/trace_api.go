@@ -61,8 +61,7 @@ func (s *Server) traceDumpAPI() http.Handler {
 			http.Error(w, "trace: this server was built with no directory to dump into", http.StatusInternalServerError)
 			return
 		}
-		tail := append([]tracewire.Record{s.nodeStats()}, trace.ConfigRecords(config.File(s.cfg.Dir))...)
-		path, n, err := trace.Default().Dump(config.DumpsDir(s.cfg.Dir), time.Now(), tail...)
+		path, n, err := trace.Default().Dump(config.DumpsDir(s.cfg.Dir), time.Now(), s.dumpTail()...)
 		if err != nil {
 			http.Error(w, "trace: "+err.Error(), http.StatusInternalServerError)
 			return
@@ -73,6 +72,16 @@ func (s *Server) traceDumpAPI() http.Handler {
 			http.Error(w, "trace: "+err.Error(), http.StatusInternalServerError)
 		}
 	})
+}
+
+// dumpTail is what a dump writes after the ring: the node's stats, then its
+// server.yaml as it is on disk, none for a node with no directory.
+func (s *Server) dumpTail() []tracewire.Record {
+	tail := []tracewire.Record{s.nodeStats()}
+	if s.cfg.Dir != "" {
+		tail = append(tail, trace.ConfigRecords(config.File(s.cfg.Dir))...)
+	}
+	return tail
 }
 
 // nodeStats is what the node holds now, read at the dump's moment.

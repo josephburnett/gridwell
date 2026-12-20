@@ -155,6 +155,21 @@ func (b *Book) Release(session, lease string) error {
 	return nil
 }
 
+// Leases is every lease standing now: whoever holds one acts on a screen, so
+// a dump carries none. An ask id is a count, no secret: only a page answers
+// an ask (SetControl).
+func (b *Book) Leases() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []string
+	for _, s := range b.sessions {
+		if c := s.ctl; c != nil && c.lease != "" {
+			out = append(out, c.lease)
+		}
+	}
+	return out
+}
+
 // Held is nil while session is taken under lease.
 func (b *Book) Held(session, lease string) error {
 	b.mu.Lock()

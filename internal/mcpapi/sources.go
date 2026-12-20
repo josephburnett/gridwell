@@ -10,6 +10,7 @@ import (
 
 	pb "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 	"github.com/josephburnett/gridwell/api/rpc"
+	"github.com/josephburnett/gridwell/api/tracewire"
 )
 
 // Host is what the node knows of itself past the router.
@@ -17,6 +18,8 @@ type Host interface {
 	// Health is each source's standing health, as a stream opened now is
 	// first told it.
 	Health() []*pb.EventSourceHealth
+	// DumpRecords is what a dump writes, with no secret in it.
+	DumpRecords() []tracewire.Record
 }
 
 // sourcesDoc is sources' description, which docs/mcp.md says word for word.

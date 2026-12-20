@@ -811,10 +811,10 @@ These were decided deliberately. Do not reverse one without a new decision.
   lift all but shells. for both sets.", reversing 2026-11-22's "Let's keep
   these limitations though");
   `docs/mcp.md` is the contract; `read_grid` with the id `templates` reads
-  home's templates grid (2026-11-09). It has seventeen tools (2026-10-18,
+  home's templates grid (2026-11-09). It has eighteen tools (2026-10-18,
   2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `sources`, `read_grid`, `read_tiles`, `find`,
-  `write`, `create`, `set`, `rename`, `move`, `copy`, `delete`, `select` and
-  `disable`,
+  `write`, `create`, `set`, `rename`, `move`, `copy`, `delete`, `select`,
+  `disable` and `dump`,
   and every write
   takes a list and answers a verdict per item in order, each item its own
   write with its own claim, a refused one stopping none after it. `write`
@@ -829,7 +829,11 @@ These were decided deliberately. Do not reverse one without a new decision.
   claiming, as the decisions above have it. `sources` answers the roster
   and each source's standing health, what a stream opened now is first
   told (`namespace.Standing`), asking no source, and no secret. `disable`
-  is the health notice's Disable button, a connection only. `delete`
+  is the health notice's Disable button, a connection only. `dump` reads
+  what Dump logs writes, filtered and bounded (200 records unless it asks,
+  at most 2000 and 512 KiB), the web password and its cookie cut where a
+  record spells them, and a standing take's lease (`Server.DumpRecords`),
+  and writes no file. `delete`
   moves a tile to the trash and refuses one already there unless the item
   says `destroy`, which destroys it as the trashcan does and is refused
   outside the trash, so no delete destroys by accident and none skips the
