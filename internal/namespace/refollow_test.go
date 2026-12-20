@@ -9,6 +9,9 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 var errStreamRefused = errors.New("the namespace refused the subscription")
@@ -187,5 +190,24 @@ func TestDefaultBackoffIsTheDeclaredPolicy(t *testing.T) {
 	}
 	if DefaultBackoff.Max != 30*time.Second {
 		t.Errorf("DefaultBackoff.Max = %v, want 30s", DefaultBackoff.Max)
+	}
+}
+
+// A stream's failure is told in the words a failed read of the same source
+// is: the status's message, as a connection's landing reading spells it, so
+// a broken row says one thing whichever reader failed last.
+func TestRefollowTellsAFailureByItsStatusMessage(t *testing.T) {
+	r := newRecorder()
+	cause := status.Error(codes.Unavailable, `connection error: desc = "dial unix 127.0.0.1:1"`)
+	r.run(t, Backoff{First: time.Second, Max: time.Second},
+		func(context.Context, func()) error { return cause })
+
+	select {
+	case detail := <-r.downs:
+		if want := status.Convert(cause).Message(); detail != want {
+			t.Errorf("down detail = %q, want %q", detail, want)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a failed stream reported nothing")
 	}
 }

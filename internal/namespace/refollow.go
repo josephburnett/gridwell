@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/josephburnett/gridwell/internal/trace"
+	"google.golang.org/grpc/status"
 )
 
 // Backoff is how long a fan-in waits before re-dialing: First after the stream
@@ -37,9 +38,9 @@ type Refollow struct {
 	// moment — from its own goroutine, which is the only one Refollow's
 	// state is touched on.
 	Attempt func(ctx context.Context, established func()) error
-	// Down is called with the reason on the first failure of an outage, and
-	// Up on the establish that ends it: once each, never once per retry. Up
-	// is nil for a caller whose Attempt hears every establish itself.
+	// Down is called with the failure's status message on the first failure of
+	// an outage, and Up on the establish that ends it: once each, never once per
+	// retry. Up is nil for a caller whose Attempt hears every establish itself.
 	Down func(detail string)
 	Up   func()
 	// Backoff is DefaultBackoff when left zero.
@@ -77,7 +78,7 @@ func (r Refollow) Run(ctx context.Context) {
 		if healthy {
 			healthy = false
 			trace.Emit("namespace", "stream", "down", map[string]string{"label": r.Label, "reason": err.Error()})
-			r.Down(err.Error())
+			r.Down(status.Convert(err).Message())
 		}
 		select {
 		case <-ctx.Done():
