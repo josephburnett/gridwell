@@ -34,6 +34,7 @@ export const CH = {
   clientExit: 'gw:clientExit', // ClientExitArgs → void: from web/index.html's loader
   setAgentBox: 'gw:setAgentBox', // AgentBoxArgs → void: the orange box's edges over live views
   pictureScreen: 'gw:pictureScreen', // PictureArgs → PictureResult: a look's picture of the window
+  agentPointer: 'gw:agentPointer', // AgentPointerArgs → string: an agent's pointer step into a page, '' or why not
 } as const;
 
 // Live url view's preload → main (send, fire-and-forget), from every frame of
@@ -78,6 +79,9 @@ export interface ViewPress {
   x?: number;
   y?: number;
   buttons?: number;
+  // A press main injected for an agent (CH.agentPointer), which takes
+  // nothing back.
+  agent?: boolean;
 }
 
 // The pointer as a live view heard it, in canvas pixels, with the buttons held
@@ -87,6 +91,8 @@ export interface PointerReport {
   x: number;
   y: number;
   buttons?: number;
+  // A move main injected for an agent.
+  agent?: boolean;
 }
 
 // One step of a single-finger drag, which main injects as a mouseWheel. dx/dy

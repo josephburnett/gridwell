@@ -75,8 +75,10 @@ export class ForwardedDrag {
   // the page echoes to pageEnded when the gesture it armed is over, and where
   // the pointer is: heard, the view's last report, which the page's word
   // trails and so can already be the release, or with none, at, the move that
-  // made it a drag.
-  start(view: DragView, paneId: string, at?: ScreenPoint, heard?: PointerReport): void {
+  // made it a drag. agent, for an agent's press, says whether the event being
+  // heard is main's injection: the follow takes those alone, since a hand's
+  // move is not the agent's drag, and never reads the cursor.
+  start(view: DragView, paneId: string, at?: ScreenPoint, heard?: PointerReport, agent?: () => boolean): void {
     this.end('superseded');
     const id = ++this.seq;
     let timer: Timer = null;
@@ -110,9 +112,14 @@ export class ForwardedDrag {
         else tick(undefined);
       }, CURSOR_POLL_MS);
     };
-    const blind = this.d.buttons !== undefined;
+    const blind = this.d.buttons !== undefined && !agent;
     const onInput = (_e: unknown, ie: { type: string; button?: string; globalX?: number; globalY?: number }): void => {
       const step = forwardedDragStep(ie.type, ie.button);
+      if (agent && !agent()) {
+        if (step.end === 'view-press') this.end(step.end);
+        return;
+      }
+      if (agent && step.clock === 'start') return;
       if (step.clock === 'stop' && !blind) stop();
       if (step.to === EV.rightMoveForward) told++;
       if (step.to) tell(step.to, toContentPoint(this.d.win, { sx: ie.globalX ?? 0, sy: ie.globalY ?? 0 }));

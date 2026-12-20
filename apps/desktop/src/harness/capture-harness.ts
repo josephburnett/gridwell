@@ -991,6 +991,58 @@ app.whenReady().then(async () => {
   await regPic.removeAll();
   console.log('picture ok: the root, the view at its bounds, the strip and the mask, at the size asked, a parked view not drawn');
 
+  // ── an agent's pointer and keys reach the page, heard as the agent's ─────
+  // input-event fires within sendInputEvent, so main tells its own injection
+  // from a hand's press; the page gets the events at the point aimed, and
+  // keys type into its focused field, Enter submitting its form.
+  const agentPresses: ViewPress[] = [];
+  const regAg = new WebviewRegistry(win, rootView.webContents, { onPress: (p) => agentPresses.push(p) });
+  const FORM_URL =
+    'data:text/html,' +
+    encodeURIComponent(`<body style="margin:0;height:3000px"><form id="f" onsubmit="window.__gwSubmits++;return false">
+      <input id="i" style="position:absolute;left:10px;top:10px;width:200px"></form><script>
+      window.__gwSubmits = 0; window.__gwLog = [];
+      for (const t of ['mousedown', 'mouseup']) document.addEventListener(t, (e) => window.__gwLog.push(t + ' ' + e.clientX + ',' + e.clientY));
+      </script></body>`);
+  await regAg.place('paneAg', 'u1/92', FORM_URL, { x: 100, y: 50, width: 400, height: 300 });
+  await waitForFirstFrame(regAg, 'paneAg', 'agent input scenario');
+  const wcAg = regAg.webContentsFor('paneAg')!;
+  const zoom = wcAg.getZoomFactor();
+  const agAt = { paneId: 'paneAg', x: 150, y: 70, button: 0, buttons: 1, modifiers: [] };
+  if (regAg.agentPointer({ ...agAt, kind: 'down' }) !== '' || regAg.agentPointer({ ...agAt, kind: 'up', buttons: 0 }) !== '') {
+    fail("an agent's press on a page on screen was refused");
+  }
+  const agWant = `${Math.round(50 / zoom)},${Math.round(20 / zoom)}`;
+  for (const by = Date.now() + 3000; Date.now() < by; ) {
+    if (((await wcAg.executeJavaScript('window.__gwLog.length')) as number) >= 2) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  const agLog = (await wcAg.executeJavaScript('window.__gwLog.splice(0)')) as string[];
+  if (JSON.stringify(agLog) !== JSON.stringify([`mousedown ${agWant}`, `mouseup ${agWant}`])) fail(`the page did not get the agent's press at its point: ${JSON.stringify(agLog)}`);
+  if (agentPresses.length !== 1 || !agentPresses[0].agent) fail(`main did not hear the agent's press as the agent's: ${JSON.stringify(agentPresses)}`);
+  wcAg.sendInputEvent({ type: 'mouseDown', x: 60, y: 30, button: 'left', clickCount: 1 });
+  wcAg.sendInputEvent({ type: 'mouseUp', x: 60, y: 30, button: 'left', clickCount: 1 });
+  if ((agentPresses.length as number) !== 2 || agentPresses[1].agent !== undefined) fail(`a hand's press was heard as the agent's: ${JSON.stringify(agentPresses)}`);
+  regAg.setKeyboard('paneAg');
+  await wcAg.executeJavaScript("document.getElementById('i').focus()");
+  const keys = [...'ab'].map((ch) => ({ key: ch, modifiers: [], text: ch })).concat([{ key: 'Enter', modifiers: [], text: '' }]);
+  if (regAg.agentKeys({ paneId: 'paneAg', keys }) !== '') fail("an agent's keys on the keyboard's page were refused");
+  let typed = { value: '', submits: 0 };
+  for (const by = Date.now() + 3000; Date.now() < by && typed.submits === 0; ) {
+    typed = (await wcAg.executeJavaScript("({ value: document.getElementById('i').value, submits: window.__gwSubmits })")) as typeof typed;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  if (typed.value !== 'ab' || typed.submits !== 1) fail(`the agent's keys did not type and submit: ${JSON.stringify(typed)}`);
+  if (regAg.agentPointer({ ...agAt, kind: 'wheel', dy: 300 }) !== '') fail("an agent's wheel on a page on screen was refused");
+  let scrolled = 0;
+  for (const by = Date.now() + 3000; Date.now() < by && scrolled === 0; ) {
+    scrolled = (await wcAg.executeJavaScript('window.scrollY')) as number;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  if (scrolled <= 0) fail("an agent's wheel down did not scroll the page down");
+  await regAg.removeAll();
+  console.log("agent input ok: its press at the point aimed, heard as the agent's, a hand's not; its keys typed and Enter submitted; its wheel scrolled");
+
   console.log('HARNESS PASS');
   app.exit(0);
 });

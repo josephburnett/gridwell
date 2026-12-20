@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
-// Drift lint for the bridge method vocabulary: the sixteen verbs the renderer
+// Drift lint for the bridge method vocabulary: the nineteen verbs the renderer
 // invokes and the thirteen listeners it subscribes through. preload.ts owns the
 // names; client/wasm spells every one again as a string literal, because Go
 // reaches JavaScript by name through js.Value and the two languages share no
@@ -42,7 +42,7 @@ test('the wasm calls exactly the bridge verbs the preload exposes', () => {
   const preload = matches(table![1], /^\s*(\w+):/gm);
   const wasm = matches(wasmSource(), /bridgeVerb\("(\w+)"/g);
 
-  assert.equal(preload.length, 18, `expected 18 verbs in ${PRELOAD}, got ${JSON.stringify(preload)}`);
+  assert.equal(preload.length, 19, `expected 19 verbs in ${PRELOAD}, got ${JSON.stringify(preload)}`);
   assert.deepEqual(
     wasm,
     preload,

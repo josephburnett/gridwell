@@ -204,10 +204,11 @@ check-far: build node-modules
 
 # check-mac runs the specs of a press over a live url view on macOS, with the
 # window server's own pointer (e2e/macpointer.py), where the OS routes a click
-# to the native view under it as it routes a user's. Every other gate runs on
-# Linux, and the views' input routing is the platform's.
+# to the native view under it as it routes a user's, and agent-page, an
+# agent's input main injects into a view and its picture. Every other gate
+# runs on Linux, and the views' input routing is the platform's.
 check-mac: build node-modules
-	cd $(DESKTOP) && npm run build && npm run test:e2e -- url-left-press-focus url-press-after click-lands keyboard-owner $(PW_FLAGS)
+	cd $(DESKTOP) && npm run build && npm run test:e2e -- url-left-press-focus url-press-after click-lands keyboard-owner agent-page $(PW_FLAGS)
 	$(FLAKY_REPORT) $(DESKTOP)/playwright-report/e2e.json
 
 # check-web drives the browser-mode client: `gridwell serve` and the system

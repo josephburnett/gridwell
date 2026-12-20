@@ -151,6 +151,12 @@ export function windowFocused(focused: boolean): TraceEvent {
   return { src: WINDOW, kind: focused ? 'focus' : 'blur', msg: 'root window' };
 }
 
+// An agent's input main injected into a page: the step's kind, or keys, and
+// how many events, never a key or a character.
+export function agentInjected(paneId: string, kind: string, events: number): TraceEvent {
+  return view('agent-input', paneId, kind, { events: String(events) });
+}
+
 // A look's picture of the window: the views drawn in it, the views that gave
 // none, and its size, never its bytes.
 export function pictured(views: number, unpainted: number, jpegBase64: string): TraceEvent {

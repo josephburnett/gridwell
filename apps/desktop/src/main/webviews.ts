@@ -1,5 +1,6 @@
 import { BaseWindow, WebContentsView, Menu, clipboard, session, WebContents } from 'electron';
-import type { MenuItemConstructorOptions, MouseInputEvent } from 'electron';
+import type { KeyboardInputEvent, MenuItemConstructorOptions, MouseInputEvent, MouseWheelInputEvent } from 'electron';
+import { keyEvents, keyRefusal, pointerEvent, pointerRefusal, type AgentKeysArgs, type AgentPointerArgs, type AgentView } from './agentinput';
 import * as path from 'node:path';
 import type { WebContentsViewConstructorOptions } from 'electron';
 import type { Bounds, FreezeResult, FrameEvent, NavEvent, ErrorEvent, NoticeSeverity, OpenBelowEvent, FreezeURLEvent, PointerReport, ViewPress, ZoomKeyEvent, EscapeKeyEvent, ViewGoneEvent } from './ipc';
@@ -52,6 +53,7 @@ import {
   viewShown,
   viewParkFrame,
   pictured,
+  agentInjected,
 } from './viewtrace';
 
 // The live view's pane menu, as a trace record names it; register.ts names the
@@ -94,6 +96,10 @@ interface Entry extends Guarded {
   // The pointer as the view last reported it, undefined while a press in a
   // frame with a widget of its own holds it, which input-event does not hear.
   pointer?: PointerReport;
+  // The buttons an agent's press holds on the page, 0 for none, and its last
+  // step, where a cancel lets go.
+  agentHeld: number;
+  agentAt?: AgentPointerArgs;
 }
 
 // How a view ended outside remove(). close is whether its webContents is still
@@ -151,6 +157,9 @@ export class WebviewRegistry {
   private keyboard = '';
   // Whether the renderer last said a gesture is in flight.
   private inFlight = false;
+  // Whether the registry is injecting an agent's event now: input-event
+  // fires within sendInputEvent, so it reads the event its own.
+  private injecting = false;
   private readonly rootGuard: Guarded = { paneId: '', presses: 0, focusSettle: null };
   // The e2e reads these through __gwRegistry to tell a synthetic
   // sendInputEvent lost in the input pipeline from a real relay bug.
@@ -305,7 +314,7 @@ export class WebviewRegistry {
     });
     // hidden starts from the renderer's verdict for this draw, which keeps a
     // view placed under an open menu off the canvas overlay.
-    const e: Entry = { view, paneId, tileId, url, gen, bounds: rounded, hidden, navigating: false, userZoom: contentZoom, presses: 0, focusSettle: null, captureStreak: FRESH, mirrored: noFrames() };
+    const e: Entry = { view, paneId, tileId, url, gen, bounds: rounded, hidden, navigating: false, userZoom: contentZoom, presses: 0, focusSettle: null, captureStreak: FRESH, mirrored: noFrames(), agentHeld: 0 };
     // Nothing Chromium would open as a window or tab spawns a BrowserWindow.
     view.webContents.setWindowOpenHandler(({ url: target }) => {
       const below = webUrl(target);
@@ -542,6 +551,65 @@ export class WebviewRegistry {
     }
   }
 
+  // agentPointer plays one of an agent's pointer steps into the page on its
+  // pane (agentinput.ts): '' when it went, or why not. A cancel lets go of
+  // the agent's press where its last step was, unless a hand's press took
+  // the button since.
+  agentPointer(a: AgentPointerArgs): string {
+    const e = this.entries.get(a.paneId);
+    if (a.kind === 'cancel') {
+      if (!e || e.agentHeld === 0 || !e.agentAt) return '';
+      a = { ...e.agentAt, kind: 'cancel', buttons: 0 };
+    }
+    const why = pointerRefusal(a, e && this.agentView(e));
+    if (why || !e) return why;
+    this.inject(e, [pointerEvent(a, e.bounds, this.win.getContentBounds())]);
+    if (a.kind !== 'wheel') {
+      e.agentHeld = a.buttons;
+      e.agentAt = a.kind === 'down' ? a : { ...a, button: e.agentAt?.button ?? a.button };
+    }
+    this.trace(agentInjected(e.paneId, a.kind, 1));
+    return '';
+  }
+
+  // agentKeys presses an agent's keys in turn on the page on their pane, the
+  // keyboard's owner: '' when they went, or why not.
+  agentKeys(a: AgentKeysArgs): string {
+    const e = this.entries.get(a.paneId);
+    const why = keyRefusal(a.paneId, e && this.agentView(e));
+    if (why || !e) return why;
+    const evs = a.keys.flatMap(keyEvents);
+    this.inject(e, evs);
+    this.trace(agentInjected(e.paneId, 'keys', evs.length));
+    return '';
+  }
+
+  // agentHolds is whether an agent's press holds a button on wc's page.
+  agentHolds(wc: WebContents): boolean {
+    for (const e of this.entries.values()) if (e.view.webContents === wc) return e.agentHeld !== 0;
+    return false;
+  }
+
+  // injectingNow is whether the input event being heard is the registry's.
+  injectingNow(): boolean {
+    return this.injecting;
+  }
+
+  private agentView(e: Entry): AgentView {
+    return { bounds: e.bounds, hidden: e.hidden, held: e.agentHeld, keyboard: this.keyboard === e.paneId };
+  }
+
+  // inject is the one call in main that sends an agent's input, and only
+  // into a view's webContents: the root holds no entry.
+  private inject(e: Entry, evs: (MouseInputEvent | MouseWheelInputEvent | KeyboardInputEvent)[]): void {
+    this.injecting = true;
+    try {
+      for (const ev of evs) e.view.webContents.sendInputEvent(ev);
+    } finally {
+      this.injecting = false;
+    }
+  }
+
   // picture is a look's picture of the window as the user sees it: the root
   // page and every view not parked, captured as a mirror is, which shows,
   // focuses and moves nothing, drawn by draw (picture.drawPicture). A view
@@ -638,13 +706,16 @@ export class WebviewRegistry {
     // isPressInput excludes the registry's own mouseWheel injection.
     e.view.webContents.on('input-event', (_event, input) => {
       if (isPressInput(input.type)) e.presses++;
+      const agent = this.injecting;
+      // A hand's press takes the button from an agent's held there.
+      if (!agent && input.type === 'mouseDown') e.agentHeld = 0;
       const ie = input as Partial<MouseInputEvent> & { type: string };
       const press = viewPress(this.win, e.paneId, ie);
-      if (press) this.cb.onPress?.(press);
+      if (press) this.cb.onPress?.(agent ? { ...press, agent } : press);
       const at = pointerReport(this.win, ie);
       if (!at) return;
       e.pointer = at;
-      if (this.inFlight && !press) this.cb.onPointer?.(at);
+      if (this.inFlight && !press) this.cb.onPointer?.(agent ? { ...at, agent } : at);
     });
     // A page-initiated navigation makes Chromium focus the new document's
     // widget, and the grab can re-land asynchronously after any one navigation

@@ -63,6 +63,13 @@ class FakeWC extends EventEmitter {
   close(): void {
     this.closed++;
   }
+  // What sendInputEvent was given; a fake page's input-event fires within the
+  // call, as Chromium's does.
+  sent: { type: string }[] = [];
+  sendInputEvent(ev: { type: string }): void {
+    this.sent.push(ev);
+    this.emit('input-event', {}, ev);
+  }
   navigationHistory = {
     restore: (): Promise<void> =>
       new Promise((_resolve, reject) => {
@@ -889,4 +896,74 @@ test('a picture draws the root and the views on screen, names one that gave none
 
   r.root.frame = null;
   await assert.rejects(r.reg.picture(args, strips), /the page gave no picture/);
+});
+
+// An agent's press goes into the page on its pane, and main hears it as the
+// agent's: it names the pane, as any press does, and marks itself, so the
+// renderer takes nothing back. A hand's press heard on the page carries no
+// mark, and takes the agent's button, so a cancel then lets nothing go.
+test("an agent's press is injected into its page and heard as the agent's; a hand's press is not", async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/9', SLACK, BOUNDS);
+  const wc = r.views[0].webContents!;
+  const at = { paneId: 'p1', x: 60, y: 70, button: 0, buttons: 1, modifiers: [] };
+  assert.equal(r.reg.agentPointer({ ...at, kind: 'down' }), '');
+  assert.deepEqual(wc.sent.map((e) => e.type), ['mouseDown']);
+  assert.deepEqual(r.presses, [{ paneId: 'p1', button: 0, x: 60, y: 70, buttons: 7, agent: true }]);
+  assert.equal(r.reg.agentHolds(wc as unknown as WebContents), true);
+  assert.equal(r.reg.agentPointer({ ...at, kind: 'move', x: 900 }), '', 'a held press moves off its page');
+
+  wc.emit('input-event', {}, { type: 'mouseDown', button: 'left', globalX: 160, globalY: 120 });
+  assert.equal(r.presses[1].agent, undefined, "a hand's press was marked the agent's");
+  assert.equal(r.reg.agentHolds(wc as unknown as WebContents), false, "the hand's press left the agent's button held");
+  assert.equal(r.reg.agentPointer({ ...at, kind: 'cancel' }), '');
+  assert.deepEqual(wc.sent.map((e) => e.type), ['mouseDown', 'mouseMove'], "a cancel let go of the hand's press");
+  assert.match(r.reg.agentPointer({ ...at, kind: 'up', buttons: 0 }), /no press of the agent's/);
+});
+
+test("an agent's press cancelled lets go where its last step was", async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/9', SLACK, BOUNDS);
+  const wc = r.views[0].webContents!;
+  const at = { paneId: 'p1', x: 60, y: 70, button: 2, buttons: 2, modifiers: [] };
+  r.reg.agentPointer({ ...at, kind: 'down' });
+  r.reg.agentPointer({ ...at, kind: 'move', x: 200, button: 2 });
+  assert.equal(r.reg.agentPointer({ paneId: 'p1', kind: 'cancel', x: 0, y: 0, button: 0, buttons: 0, modifiers: [] }), '');
+  const up = wc.sent[2] as { type: string; x: number; button: string };
+  assert.deepEqual([up.type, up.x, up.button], ['mouseUp', 190, 'right']);
+  assert.equal(r.reg.agentHolds(wc as unknown as WebContents), false);
+});
+
+// The root's webContents holds no entry, so no injection reaches the page's
+// own controls, the take-over popup and the box's label among them; a parked
+// page takes none either.
+test("no agent's input reaches the root's webContents or a parked page", async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/9', SLACK, BOUNDS, 0, '', true);
+  r.reg.setKeyboard('p1');
+  const at = { x: 60, y: 70, button: 0, buttons: 1, modifiers: [] };
+  for (const paneId of ['', 'root', 'p2']) {
+    assert.match(r.reg.agentPointer({ ...at, paneId, kind: 'down' }), /shows no live page/);
+    assert.match(r.reg.agentKeys({ paneId, keys: [{ key: 'a', modifiers: [], text: 'a' }] }), /shows no live page/);
+  }
+  assert.match(r.reg.agentPointer({ ...at, paneId: 'p1', kind: 'down' }), /parked/);
+  assert.match(r.reg.agentKeys({ paneId: 'p1', keys: [{ key: 'a', modifiers: [], text: 'a' }] }), /parked/);
+  assert.deepEqual(r.root.sent, []);
+  assert.deepEqual(r.views[0].webContents!.sent, []);
+});
+
+// Keys go to the page that holds the keyboard, and the trace names how many
+// events, never a key or a character.
+test("an agent's keys go to the page holding the keyboard, and the trace names no character", async () => {
+  const r = rig();
+  await r.reg.place('p1', 'u1/9', SLACK, BOUNDS);
+  const keys = [...'swordfish'].map((ch) => ({ key: ch, modifiers: [], text: ch }));
+  assert.match(r.reg.agentKeys({ paneId: 'p1', keys }), /does not hold the keyboard/);
+  r.reg.setKeyboard('p1');
+  assert.equal(r.reg.agentKeys({ paneId: 'p1', keys }), '');
+  const wc = r.views[0].webContents!;
+  assert.equal(wc.sent.filter((e) => e.type === 'char').map((e) => (e as unknown as { keyCode: string }).keyCode).join(''), 'swordfish');
+  assert.deepEqual(r.presses, [], 'a key is not a press');
+  assert.deepEqual(kinds(r, 'agent-input').map((ev) => [ev.msg, ev.kv?.events]), [['keys', '27']]);
+  assert.ok(!JSON.stringify(r.records).includes('swordfish'), 'a record spells what the agent typed');
 });

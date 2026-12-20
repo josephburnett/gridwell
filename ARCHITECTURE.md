@@ -677,6 +677,15 @@ origin (`paste.Place`) restores its place in that pane, and any other
 address is a visit. The browser's
 cookies and storage are one Electron
 partition (`persist:gridwell`), shared by every live url tile, local or far; live tiles browse from the host's network.
+An agent holding the screen reaches a live page through main alone: the
+page sends its pointer steps for a page on screen (`CH.agentPointer`),
+and `WebviewRegistry.inject` sends them
+into that view with `sendInputEvent`, marking what input-event hears within
+the call as the agent's, so its press moves pane focus without taking the
+screen back and a right-drag it starts follows its own moves alone
+(`ForwardedDrag.start`). A look's picture is main's too
+(`CH.pictureScreen`): the root page and each view not parked, captured as
+a mirror is, composed with the box's strips by `picture.drawPicture`.
 Nothing here touches shells. Nothing here is visible to `make check`.
 
 ## The trace

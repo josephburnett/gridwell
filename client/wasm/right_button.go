@@ -143,6 +143,8 @@ func (a *App) onRightDown(p *pane.Pane, r pane.Rect, sx, sy float64, intent drag
 type viewPress struct {
 	paneID string
 	pointerReport
+	// agent is a press main injected for an agent (CH.agentPointer).
+	agent bool
 }
 
 // onViewPress lands a press main heard on a live url view, from any frame of
@@ -196,7 +198,7 @@ func (a *App) onForwardedRightDown(id int, at pointerReport) {
 	if vp != nil && gesture.Press(a.trans.Any(), a.armed()) != gesture.PressNothing {
 		if p := a.tree.FindPane(vp.paneID); p != nil {
 			// IntentCopy: a content descent can only arm pane gestures, which ignore it.
-			a.onRightDown(p, a.paneRect(p.ID), vp.sx, vp.sy, dragdrop.IntentCopy, false)
+			a.asAgent(vp.agent, func() { a.onRightDown(p, a.paneRect(p.ID), vp.sx, vp.sy, dragdrop.IntentCopy, false) })
 			a.draw(traceevent.WhyPress)
 		}
 	}

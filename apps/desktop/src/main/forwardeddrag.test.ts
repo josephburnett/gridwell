@@ -202,3 +202,28 @@ test("the page's word for an earlier forward ends nothing", () => {
   h.drag.pageEnded(2);
   assert.equal(v2.listenerCount('input-event'), 0);
 });
+
+// An agent's drag is followed by main's own injections alone: a hand's move
+// is not the agent's drag, a leave starts no clock, and with the window
+// server's buttons at hand the follow still never reads them; a hand's press
+// ends it.
+test("an agent's drag follows only the events main injects, and never reads the cursor", async () => {
+  let asked = 0;
+  const h = harness(async () => {
+    asked++;
+    return 0;
+  });
+  let injecting = false;
+  h.drag.start(h.view, 'p1', undefined, undefined, () => injecting);
+  assert.equal(h.timers.size, 0, 'an agent drag read the cursor from its start');
+  injecting = true;
+  h.input('mouseMove', { globalX: 130, globalY: 80 });
+  injecting = false;
+  h.input('mouseMove', { globalX: 500, globalY: 500 });
+  h.input('mouseLeave');
+  assert.deepEqual(moves(h.sent), [{ x: 30, y: 30 }], "a hand's move moved the agent's drag");
+  assert.equal(h.timers.size, 0, 'a leave started the clock');
+  h.input('mouseDown', { button: 'left' });
+  assert.equal(h.view.listenerCount('input-event'), 0, "a hand's press did not end the follow");
+  assert.equal(asked, 0);
+});

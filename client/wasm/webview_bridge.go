@@ -309,12 +309,15 @@ func (a *App) installWebviewListeners() {
 		// The native view owns every press over it, so main names its pane
 		// and its point in canvas coords.
 		{"onPress", func(ev js.Value) {
-			// Main hears only a real press on a view, which takes the screen
-			// back as one on the page does.
-			if a.hold.TakesBack(true) {
+			// A hand's press on a view takes the screen back as one on the
+			// page does; one main injected for an agent is the agent's.
+			agent := ev.Get("agent").Truthy()
+			if a.hold.TakesBack(!agent) {
 				a.takeBack("view press")
 			}
-			a.onViewPress(viewPress{paneID: jsString(ev.Get("paneId")), pointerReport: jsPointer(ev)}, ev.Get("button").Int())
+			a.asAgent(agent, func() {
+				a.onViewPress(viewPress{paneID: jsString(ev.Get("paneId")), pointerReport: jsPointer(ev), agent: agent}, ev.Get("button").Int())
+			})
 		}},
 		// The view says its last right press became a drag.
 		{"onRightForward", func(ev js.Value) {
@@ -323,7 +326,7 @@ func (a *App) installWebviewListeners() {
 		// A live view heard the pointer while a gesture is in flight
 		// (tellGesture), as the canvas's own mousemove does.
 		{"onPointer", func(ev js.Value) {
-			if r := jsPointer(ev); r.at && a.hearsPointer(true) {
+			if r := jsPointer(ev); r.at && a.hearsPointer(!ev.Get("agent").Truthy()) {
 				a.pointerAt(r.sx, r.sy, r.held, "live view")
 			}
 		}},

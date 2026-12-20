@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"syscall/js"
 	"time"
@@ -39,6 +40,9 @@ type actRun struct {
 	// refused (dragdrop.Told).
 	down bool
 	told string
+	// page is the pane whose live page the press plays into, "" for the
+	// canvas's.
+	page string
 }
 
 // pressDevice is what made the press being dispatched now
@@ -90,10 +94,17 @@ func (a *App) endActing(why string) {
 	}
 	r.ended = why
 	a.cancelGesture(false, false)
-	if r.down {
-		r.down = false
-		a.win.Call("dispatchEvent", js.Global().Get("PointerEvent").New("pointercancel", map[string]any{"bubbles": true}))
+	if !r.down {
+		return
 	}
+	r.down = false
+	if r.page != "" {
+		// Main lets go of the press where it is, unless a hand's press on the
+		// page has taken its button since.
+		go a.pagePointer(map[string]any{"paneId": r.page, "kind": "cancel"})
+		return
+	}
+	a.win.Call("dispatchEvent", js.Global().Get("PointerEvent").New("pointercancel", map[string]any{"bubbles": true}))
 }
 
 // act plays one command and waits for the page to settle: its verdict, and
@@ -198,6 +209,10 @@ func (a *App) agentPressCmd(r *actRun, raw string) error {
 		to = &p
 	}
 	end := pointOr(to, at)
+	if pane, ok := sight.PageAt(s, at); ok && a.caps.LiveURL {
+		a.emit(traceevent.AgentInput(r.id, sight.Press, at.X, at.Y, end.X, end.Y, fmt.Sprint("button ", button, " into the page of ", pane)))
+		return a.agentPagePress(r, pane, at, to, button, mods)
+	}
 	a.emit(traceevent.AgentInput(r.id, sight.Press, at.X, at.Y, end.X, end.Y, fmt.Sprint("button ", button)))
 	var down js.Value
 	for _, st := range sight.Steps(at, to, button) {
@@ -229,6 +244,61 @@ func (a *App) agentPressCmd(r *actRun, raw string) error {
 	return nil
 }
 
+// agentPagePress plays a press that starts on a live page into the page:
+// main injects each event into the view (CH.agentPointer), which keeps its
+// moves and release wherever they go, as it keeps a hand's, and hears each as
+// the agent's, so it moves pane focus as any press does and takes nothing
+// back.
+func (a *App) agentPagePress(r *actRun, pane string, at sight.Point, to *sight.Point, button int, mods sight.Mods) error {
+	for _, st := range sight.Steps(at, to, button) {
+		if r.ended != "" {
+			return nil
+		}
+		kind := map[sight.StepKind]string{sight.Down: "down", sight.Move: "move", sight.Up: "up"}[st.Kind]
+		if err := a.pagePointer(pointerFields(pane, kind, st, mods)); err != nil {
+			return err
+		}
+		switch st.Kind {
+		case sight.Down:
+			r.down, r.page = true, pane
+		case sight.Up:
+			r.down = false
+		}
+		time.Sleep(agentFrame)
+	}
+	return nil
+}
+
+// pointerFields is one of an agent's pointer events for a live page, as
+// CH.agentPointer takes it.
+func pointerFields(pane, kind string, st sight.Step, mods sight.Mods) map[string]any {
+	names := []any{}
+	for _, n := range mods.Names() {
+		names = append(names, n)
+	}
+	return map[string]any{"paneId": pane, "kind": kind, "x": st.At.X, "y": st.At.Y,
+		"button": st.Button, "buttons": st.Buttons, "modifiers": names}
+}
+
+// pagePointer sends an agent's pointer event to main for a live page
+// (CH.agentPointer) and waits for its verdict.
+func (a *App) pagePointer(fields map[string]any) error {
+	return toPage(func(ok func(js.Value), fail func()) bool { return a.bridgeVerb("agentPointer", fields, ok, fail) })
+}
+
+// toPage is the verdict main answers an agent's input for a live page: nil
+// taken, or why not.
+func toPage(send func(ok func(js.Value), fail func()) bool) error {
+	done := make(chan string, 1)
+	if !send(func(res js.Value) { done <- jsString(res) }, func() { done <- "refused: main did not take the input" }) {
+		return errors.New("refused: this client shows no live page")
+	}
+	if v := <-done; v != "" {
+		return errors.New(v)
+	}
+	return nil
+}
+
 func pointOr(p *sight.Point, or sight.Point) sight.Point {
 	if p != nil {
 		return *p
@@ -246,9 +316,16 @@ func (a *App) agentWheelCmd(r *actRun, raw string) error {
 		return err
 	}
 	mods, _ := sight.ParseMods(args.Modifiers)
-	at, err := sight.Aim(a.sight.Last(), args.At)
+	s := a.sight.Last()
+	at, err := sight.Aim(s, args.At)
 	if err != nil {
 		return err
+	}
+	if pane, ok := sight.PageAt(s, at); ok && a.caps.LiveURL {
+		a.emit(traceevent.AgentInput(r.id, sight.Wheel, at.X, at.Y, at.X, at.Y, fmt.Sprintf("dx %v dy %v into the page of %s", args.DX, args.DY, pane)))
+		f := pointerFields(pane, "wheel", sight.Step{At: at}, mods)
+		f["dx"], f["dy"] = args.DX, args.DY
+		return a.pagePointer(f)
 	}
 	a.emit(traceevent.AgentInput(r.id, sight.Wheel, at.X, at.Y, at.X, at.Y, fmt.Sprintf("dx %v dy %v", args.DX, args.DY)))
 	st := sight.Step{At: at}
@@ -332,6 +409,15 @@ func (a *App) agentTarget(p sight.Point) js.Value {
 		}
 	}
 	return el
+}
+
+// asAgent runs fn with the press it handles the agent's when agent is.
+func (a *App) asAgent(agent bool, fn func()) {
+	if agent {
+		a.agentPress = true
+		defer func() { a.agentPress = false }()
+	}
+	fn()
 }
 
 // hearsPointer is sight.HearsPointer for a pointer report, real when the

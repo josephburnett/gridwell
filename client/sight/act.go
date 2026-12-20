@@ -89,6 +89,20 @@ type KeyArgs struct {
 // Mods is the modifier keys held through a press, a wheel or a key.
 type Mods struct{ Shift, Ctrl, Alt, Meta bool }
 
+// Names is m as the names ParseMods reads, in a fixed order.
+func (m Mods) Names() []string {
+	out := []string{}
+	for _, n := range []struct {
+		on   bool
+		name string
+	}{{m.Shift, "shift"}, {m.Ctrl, "ctrl"}, {m.Alt, "alt"}, {m.Meta, "meta"}} {
+		if n.on {
+			out = append(out, n.name)
+		}
+	}
+	return out
+}
+
 // ParseMods reads the modifier names an agent gives.
 func ParseMods(names []string) (Mods, error) {
 	var m Mods
@@ -366,6 +380,18 @@ func aimDivider(s Sight, a, b string) (Point, error) {
 		}
 	}
 	return Point{}, fmt.Errorf("refused: panes %s and %s share no boundary", a, b)
+}
+
+// PageAt is the pane whose live page is on screen under p: a press or a
+// wheel there is the page's, as a hand's is, and its moves and release stay
+// the page's wherever they go.
+func PageAt(s Sight, p Point) (string, bool) {
+	for _, pn := range s.Panes {
+		if l := pn.Live; l != nil && l.Kind == LivePage && !l.Parked && inside(p, l.Rect) {
+			return pn.ID, true
+		}
+	}
+	return "", false
 }
 
 func (s Sight) pane(id string) (Pane, bool) {

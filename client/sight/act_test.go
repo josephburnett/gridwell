@@ -183,3 +183,26 @@ func TestPressArgsCheck(t *testing.T) {
 		t.Error("a wheel of nothing was taken")
 	}
 }
+
+// A point on a live page on screen is the page's; a parked page, a terminal
+// and the pane around the page are not.
+func TestPageAtIsALivePageOnScreen(t *testing.T) {
+	page := Rect{X: 100, Y: 100, W: 200, H: 100}
+	s := Sight{Panes: []Pane{
+		{ID: "a", Rect: Rect{X: 90, Y: 90, W: 220, H: 120}, Live: &Live{Kind: LivePage, Rect: page}},
+		{ID: "b", Live: &Live{Kind: LivePage, Rect: Rect{X: 400, Y: 0, W: 100, H: 100}, Parked: true}},
+		{ID: "c", Live: &Live{Kind: LiveTerminal, Rect: Rect{X: 0, Y: 300, W: 100, H: 100}}},
+	}}
+	for _, c := range []struct {
+		at   Point
+		pane string
+	}{{Point{150, 150}, "a"}, {Point{95, 95}, ""}, {Point{450, 50}, ""}, {Point{50, 350}, ""}} {
+		pane, ok := PageAt(s, c.at)
+		if pane != c.pane || ok != (c.pane != "") {
+			t.Errorf("PageAt(%v) = %q, %v; want %q", c.at, pane, ok, c.pane)
+		}
+	}
+	if got := (Mods{Ctrl: true, Shift: true}).Names(); len(got) != 2 || got[0] != "shift" || got[1] != "ctrl" {
+		t.Errorf("Names = %v", got)
+	}
+}

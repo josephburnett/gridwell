@@ -1027,6 +1027,16 @@ These were decided deliberately. Do not reverse one without a new decision.
   are refused while a live terminal holds the keyboard, as shells are,
   and while a live page does, which is not built yet
   (`sight.KeysRefusal`); its own Esc acts as Esc does and ends no take.
+  In the desktop app a live page takes the agent's pointer as it takes the
+  user's: a press or a wheel that starts on a page on screen, and every
+  move and release of that press, are injected by main into that view
+  (`CH.agentPointer`, `agentinput.ts`), never the root's webContents, which
+  holds no view, so no injection reaches the page's own controls. Main
+  tells its injection from the user's input by injecting it
+  (`WebviewRegistry.inject`, the input event fires within the call): the
+  agent's press moves pane focus as any press does and takes nothing back,
+  a right-drag it makes is followed by its own injected moves alone, and
+  the user's press on the page takes the button and the screen back.
   Only the user's
   own press answers a take-over or takes one back: an agent's on Approve,
   Deny, the box's label or Take back does neither. The user's press or
