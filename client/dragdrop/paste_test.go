@@ -21,7 +21,7 @@ func TestDecideDropOntoAPasteTarget(t *testing.T) {
 		{"a left-drag is refused and told", func(in DropInput) DropInput { in.Intent = IntentMove; return in }, DropRejected, PasteNeedsRight, PasteNeedsRight},
 		{"a left-drag that would link is refused", func(in DropInput) DropInput { in.Intent, in.MovesAsLink = IntentMove, true; return in },
 			DropRejected, PasteNeedsRight, PasteNeedsRight},
-		{"a finger's drag is a left-drag", func(in DropInput) DropInput { in.Intent, in.Touch = IntentMove, true; return in },
+		{"a finger's drag is a left-drag", func(in DropInput) DropInput { in.Intent, in.Device = IntentMove, Touch; return in },
 			DropRejected, PasteNeedsRight, PasteNeedsRight},
 		{"a refusal snaps back and tells its reason", func(in DropInput) DropInput {
 			in.PasteRefusal = "Notes is not on the shell's node"

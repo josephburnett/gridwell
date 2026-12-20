@@ -7,16 +7,18 @@ import { makeRunDir } from '../e2e/homes';
 import { tileAt } from '../e2e/oracle';
 import { longPress } from './touch';
 import { homePassword } from '../e2e/fixtures';
-import { Agent } from '../e2e/agent';
+import { Agent, AgentRefusal, Hand, holding } from '../e2e/agent';
 
 // Every control in test/boundary/controls.txt, pressed with a finger at a
-// phone's size and with a mouse at a desktop's: each row is brought on screen,
-// pressed, and held to what the row says a press does, and the client must
-// still be running after (Joe, 2026-11-22: "Instead we should have tests for
-// these cases"). The cases are keyed by row name; TestEveryControlIsARow fails
-// a row with no case, and this file fails a case with no row.
+// phone's size, with a mouse at a desktop's, and by an agent holding the
+// screen (its press through the MCP API, the page dispatching it): each row is
+// brought on screen, pressed, and held to what the row says a press does, and
+// the client must still be running after (Joe, 2026-11-22: "Instead we should
+// have tests for these cases"). The cases are keyed by row name;
+// TestEveryControlIsARow fails a row with no case, and this file fails a case
+// with no row. A row whose agent differs runs its case's agent arm.
 
-type Device = 'finger' | 'mouse';
+type Device = 'finger' | 'mouse' | 'agent';
 interface Pt {
   x: number;
   y: number;
@@ -43,6 +45,7 @@ function controls(): Row[] {
 const VIEWPORT: Record<Device, { width: number; height: number }> = {
   finger: { width: 390, height: 844 },
   mouse: { width: 1024, height: 768 },
+  agent: { width: 1024, height: 768 },
 };
 
 interface Ctx {
@@ -50,6 +53,8 @@ interface Ctx {
   window: Page;
   serve: Served;
   device: Device;
+  // hand is the agent holding the screen, for an agent's press.
+  hand?: Hand;
   // The device's plain press: a finger's tap, a mouse's left click.
   press(at: Pt): Promise<void>;
   // The device's right press: a finger's long-press, a mouse's right click.
@@ -61,6 +66,8 @@ interface Ctx {
 interface Case {
   use?: { filesRoots?: { root: string; label: string }[]; extraYaml?: string };
   run(c: Ctx): Promise<void>;
+  // agent is the case for an agent's press where the row says it differs.
+  agent?(c: Ctx): Promise<void>;
 }
 
 const FILES = makeRunDir();
@@ -187,6 +194,26 @@ async function paneMiddle(c: Ctx): Promise<Pt> {
   return { x: f.x + f.w / 2, y: f.y + f.h / 3 };
 }
 
+// noAgentAnswers is an agent's press on the popup's button sel: the screen
+// is asked, not taken, so the node refuses the press as not handed, and the
+// page's own dispatch of a press there, which is how the agent's press would
+// reach it, answers nothing either; the user's Deny then ends the ask.
+async function noAgentAnswers(c: Ctx, sel: string): Promise<void> {
+  const { agent, session, take } = await askedToTake(c);
+  const at = await center(c.window.locator(sel));
+  await expect(agent.call('press', { session, lease: 'none', at: { point: at } })).rejects.toThrow(/not handed/);
+  await c.window.evaluate((sel) => {
+    const b = document.querySelector(sel)!;
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+      b.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true }));
+  }, sel);
+  await c.window.waitForTimeout(300);
+  await expect(c.window.locator('#gw-control-ask'), 'the page answered no untrusted press').toHaveCount(1);
+  const deny = await center(c.window.locator('#gw-control-deny'));
+  await c.window.mouse.click(deny.x, deny.y);
+  expect(await take).toContain('denied');
+}
+
 const cases: Record<string, Case> = {
   '+ circle': {
     async run(c) {
@@ -225,7 +252,9 @@ const cases: Record<string, Case> = {
       await gw.panFocusedGrid(Math.round(f.cx) + 1, Math.round(f.cy), Math.round(f.cx) - 1, Math.round(f.cy));
       const build = async () => (await notices(window)).find((n) => n.source === 'build');
       await expect.poll(async () => (await build())?.button, { timeout: 30_000 }).toBeTruthy();
-      window.once('load', () => (on = false));
+      // The notice stands until the press; the page's calls are its build's
+      // again before it, so an agent's take, whose Approve is a call, lands.
+      on = false;
       const reloaded = window.waitForEvent('load', { timeout: 60_000 });
       const b = (await build())!.button;
       await c.press({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
@@ -450,6 +479,7 @@ const cases: Record<string, Case> = {
       await expect(c.window.locator('#gw-control-box')).toHaveCount(1);
       await expect(c.window.locator('#gw-control-ask')).toHaveCount(0);
     },
+    agent: (c) => noAgentAnswers(c, '#gw-control-approve'),
   },
 
   'take-over deny': {
@@ -460,6 +490,7 @@ const cases: Record<string, Case> = {
       await expect(c.window.locator('#gw-control-ask')).toHaveCount(0);
       await expect(c.window.locator('#gw-control-box')).toHaveCount(0);
     },
+    agent: (c) => noAgentAnswers(c, '#gw-control-deny'),
   },
 
   'take-back label': {
@@ -470,6 +501,16 @@ const cases: Record<string, Case> = {
       await c.pressOn(c.window.locator('#gw-control-label'));
       await expect(c.window.locator('#gw-control-box')).toHaveCount(0);
       await expect(agent.call('release', { session, lease })).rejects.toThrow(/not handed/);
+    },
+    // An agent's own press on the label takes nothing back.
+    async agent(c) {
+      c.hand = await holding(c.window, new Agent(c.serve.origin, homePassword(c.serve.home)));
+      await c.pressOn(c.window.locator('#gw-control-label'));
+      await expect(c.window.locator('#gw-control-box')).toHaveCount(1);
+      const s = await c.hand!.look();
+      expect(s.control.state).toBe('taken');
+      await c.hand!.release();
+      await expect(c.window.locator('#gw-control-box')).toHaveCount(0);
     },
   },
 
@@ -533,12 +574,10 @@ for (const row of controls()) {
   if (!k) continue;
   test.describe(`control: ${row.name}`, () => {
     if (k.use) test.use(k.use);
-    for (const device of ['finger', 'mouse'] as Device[]) {
+    for (const device of ['finger', 'mouse', 'agent'] as Device[]) {
       test.describe(device, () => {
         test.use({ viewport: VIEWPORT[device] });
         test(`a ${device} press ${row.press}`, async ({ gw, window, serve }) => {
-          const press = (at: Pt) =>
-            device === 'finger' ? window.touchscreen.tap(at.x, at.y) : window.mouse.click(at.x, at.y);
           const c: Ctx = {
             gw,
             window,
@@ -550,6 +589,7 @@ for (const row of controls()) {
             },
             pressRight: async (at) => {
               if (device === 'finger') await longPress(window, at);
+              else if (device === 'agent') await agentPress(at, 'right');
               else await window.mouse.click(at.x, at.y, { button: 'right' });
               await gw.waitIdle();
             },
@@ -558,7 +598,26 @@ for (const row of controls()) {
               await gw.waitIdle();
             },
           };
-          await k.run(c);
+          // An agent's press takes the screen first, the user approving,
+          // and again whenever the user's own input took it back.
+          const agentPress = async (at: Pt, button = 'left') => {
+            if (!c.hand || (await c.hand.look()).control.state !== 'taken') {
+              c.hand = await holding(window, new Agent(serve.origin, homePassword(serve.home)));
+            }
+            await c.hand.press({ point: { x: at.x, y: at.y } }, { button }).catch((e) => {
+              // A press that reloads the page ends with the screen, and the
+              // next page is waited for before anything reads it.
+              if (!(e instanceof AgentRefusal && /went away/.test(e.text))) throw e;
+              return window.waitForFunction(() => !!(window as any).__gridwellTest, null, { timeout: 30_000 });
+            });
+          };
+          const press = (at: Pt) =>
+            device === 'finger'
+              ? window.touchscreen.tap(at.x, at.y)
+              : device === 'agent'
+                ? agentPress(at)
+                : window.mouse.click(at.x, at.y);
+          await (device === 'agent' && k.agent ? k.agent : k.run)(c);
           await expect(window.locator('#gw-boot.failed'), 'the client is still running').toHaveCount(0);
           expect((await gw.panes()).length, 'and answers').toBeGreaterThan(0);
         });

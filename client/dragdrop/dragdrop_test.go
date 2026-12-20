@@ -767,7 +767,7 @@ func TestFingerDoesNotMoveOrDeleteAFile(t *testing.T) {
 		for _, file := range []bool{false, true} {
 			for _, touch := range []bool{false, true} {
 				in := tg.in
-				in.CarriesFile, in.Touch = file, touch
+				in.CarriesFile, in.Device = file, map[bool]Device{false: Mouse, true: Touch}[touch]
 				w := want[tg.name][0]
 				if file && touch {
 					w = want[tg.name][1]
@@ -1012,9 +1012,10 @@ func TestACrumbIsNotDeleted(t *testing.T) {
 // badge, whatever the drag carries; one that is not told writes nothing.
 func TestEveryToldRefusalIsWorn(t *testing.T) {
 	for _, in := range []DropInput{
-		{Started: true, TileID: "7", OverDelete: true, Touch: true, CarriesFile: true},
+		{Started: true, TileID: "7", OverDelete: true, Device: Touch, CarriesFile: true},
 		{Started: true, TileID: "7", HasTarget: true, Intent: IntentCopy, FromCrumb: true, CarriesEphemeral: true, MovesAsLink: true},
 		{Started: true, TileID: "7", HasTarget: true, PasteTarget: true},
+		{Started: true, TileID: "7", HasTarget: true, Intent: IntentCopy, PasteTarget: true, PasteShell: true, Device: Agent},
 		{Started: true, TileID: "7", HasTarget: true, Intent: IntentCopy, PasteTarget: true, PasteRefusal: "x takes no edits"},
 		{Started: true, TileID: "7", Intent: IntentCopy, OverDelete: true, FromCrumb: true},
 		{Started: true, TileID: "7", HasTarget: true, Forbidden: true},
@@ -1098,5 +1099,29 @@ func TestStripDropReorders(t *testing.T) {
 	}
 	if p := GhostPlanForDrop(DropReorder, over, 56, 0); p.TargetCellSize != 56 || p.Forbidden {
 		t.Errorf("the reorder ghost = %+v, want the strip's size, no badge", p)
+	}
+}
+
+// An agent's right-drop onto a shell is refused with its reason, where the
+// mouse's pastes; onto a raw text it pastes as the mouse's does, and its
+// left-drop is the mouse's refusal.
+func TestAnAgentDoesNotPasteIntoAShell(t *testing.T) {
+	drop := func(shell bool, d Device, i Intent) DropInput {
+		return DropInput{Started: true, TileID: "7", HasTarget: true, Intent: i, PasteTarget: true, PasteShell: shell, Device: d}
+	}
+	for _, c := range []struct {
+		in   DropInput
+		want DropAction
+		why  string
+	}{
+		{drop(true, Mouse, IntentCopy), DropPaste, ""},
+		{drop(true, Agent, IntentCopy), DropRejected, AgentNoShell},
+		{drop(true, Agent, IntentLink), DropRejected, AgentNoShell},
+		{drop(false, Agent, IntentCopy), DropPaste, ""},
+		{drop(true, Agent, IntentMove), DropRejected, PasteNeedsRight},
+	} {
+		if got, why := DecideDrop(c.in), Told(c.in); got != c.want || why != c.why {
+			t.Errorf("%+v: %v %q, want %v %q", c.in, got, why, c.want, c.why)
+		}
 	}
 }

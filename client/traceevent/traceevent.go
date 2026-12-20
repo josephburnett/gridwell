@@ -275,6 +275,14 @@ func Command(id, kind, verdict string) Event {
 	return Event{Src: "control", Kind: "command", Msg: kind + " " + verdict, KV: kv("id", id, "kind", kind, "verdict", verdict)}
 }
 
+// AgentInput is an agent's command played as input: where its target landed
+// on screen, where a drag is released, and its button, wheel or keys; the
+// press's own records follow it.
+func AgentInput(id, kind string, x, y, toX, toY float64, detail string) Event {
+	return Event{Src: "control", Kind: "input", Msg: kind + " at " + f(x) + "," + f(y) + " " + detail,
+		KV: kv("id", id, "kind", kind, "x", f(x), "y", f(y), "to_x", f(toX), "to_y", f(toY), "detail", detail)}
+}
+
 // OutboxPark is a write the server never answered, now owed; OutboxDrain is
 // the kick that re-posts what is owed.
 func OutboxPark(op, id string) Event {

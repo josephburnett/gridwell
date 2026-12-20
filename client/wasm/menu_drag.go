@@ -40,7 +40,7 @@ func (a *App) startMenuDrag(p *pane.Pane, r pane.Rect, idx int, sx, sy float64) 
 	tx, ty, tw, _ := a.menuTileRect(p, idx)
 	if item.copySwatch {
 		a.dragging = (&dragState{originPaneID: p.ID, menuPress: true, copySwatch: true, item: item,
-			touch: a.fingerPress, cellOffsetX: 0.5, cellOffsetY: 0.5, snapshotTile: menuItemGhostNode(item),
+			device: a.pressDevice(), cellOffsetX: 0.5, cellOffsetY: 0.5, snapshotTile: menuItemGhostNode(item),
 			originScreenX: tx, originScreenY: ty, srcCellSize: tw}).at(sx, sy)
 		return
 	}
@@ -80,7 +80,7 @@ func (a *App) startTemplateDrag(p *pane.Pane, i int, n *gridwellv1.Tile, sx, sy 
 		menuPress:    true,
 		item:         menuItem{template: n},
 		intent:       intent,
-		touch:        a.fingerPress,
+		device:       a.pressDevice(),
 		srcGridID:    a.templates,
 		srcCellSize:  pane.SquareCell(min(r.W, r.H), n),
 	}).at(sx, sy)

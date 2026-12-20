@@ -51,6 +51,12 @@ func (s *Server) Take(ctx context.Context, session, name, shell string) (string,
 	return s.subscription.Take(ctx, session, name, shell)
 }
 
+// Act sends an agent's input to a screen it holds and waits for its page's
+// answer; see subscription.Book.Act.
+func (s *Server) Act(ctx context.Context, session, lease, kind string, args []byte) (subscription.Answer, error) {
+	return s.subscription.Act(ctx, session, lease, kind, args)
+}
+
 // Release gives a taken screen back; see subscription.Book.Release.
 func (s *Server) Release(session, lease string) error { return s.subscription.Release(session, lease) }
 

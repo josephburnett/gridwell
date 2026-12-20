@@ -29,6 +29,9 @@ const (
 func (a *App) onControl(c *gridwellv1.Control) {
 	a.hold = sight.Hold{State: c.GetState(), Name: c.GetName(), Ask: c.GetAskId(), Shell: c.GetShell()}
 	a.emit(traceevent.Control(a.hold.State, a.hold.Name, "told"))
+	if !a.hold.Taken() {
+		a.endActing("the take ended: " + a.hold.State)
+	}
 	a.applyControl()
 	a.draw(traceevent.WhyInput)
 }
@@ -111,8 +114,11 @@ func (a *App) openControlBox() {
 		"borderRadius": "0 0 8px 8px", "background": a.pal.AgentControl, "color": "#000",
 		"fontSize": "12px", "fontFamily": "system-ui, sans-serif", "whiteSpace": "nowrap"})
 	label.Set("textContent", a.hold.Label())
-	label.Call("addEventListener", "pointerdown", js.FuncOf(func(js.Value, []js.Value) any {
-		a.takeBack("label")
+	label.Call("addEventListener", "pointerdown", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		// The user's own press; an agent's takes nothing back.
+		if args[0].Get("isTrusted").Bool() {
+			a.takeBack("label")
+		}
 		return nil
 	}))
 	box.Call("appendChild", label)
@@ -134,6 +140,7 @@ func (a *App) takeBack(why string) {
 	}
 	a.emit(traceevent.Control(rpc.ControlFree, a.hold.Name, "taken back: "+why))
 	a.hold = sight.Hold{}
+	a.endActing("taken back: the user took the screen back")
 	a.applyControl()
 	a.scheduleDraw(traceevent.WhyInput)
 	go a.setControl("", false, true)

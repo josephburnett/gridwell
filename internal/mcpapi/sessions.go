@@ -31,6 +31,9 @@ type Screens interface {
 	// (subscription.Book.Take); Release gives it back.
 	Take(ctx context.Context, session, name, shell string) (lease string, err error)
 	Release(session, lease string) error
+	// Act sends an acting command to a screen taken under lease and waits
+	// for its page's answer (subscription.Book.Act).
+	Act(ctx context.Context, session, lease, kind string, args []byte) (subscription.Answer, error)
 }
 
 // SessionsOut answers sessions.

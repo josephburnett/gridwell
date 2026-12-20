@@ -92,6 +92,7 @@ func (a *App) commitVerdict(in dragdrop.DropInput, d *dragState, t *dropTarget, 
 	}
 	a.emit(traceevent.Drop(v, at))
 	if why := dragdrop.Told(in); why != "" {
+		a.agentTold(why)
 		a.reportErr(errsurface.Info, "drop", why)
 	}
 	return v
@@ -117,7 +118,7 @@ func (a *App) dropInputAt(d *dragState, sx, sy float64, placement bool) (
 		Intent:     d.intent,
 		TileID:     d.tileID,
 		OverDelete: a.overDeleteButton(d, sx, sy),
-		Touch:      d.touch,
+		Device:     d.device,
 		FromCrumb:  d.crumb != nil,
 	}
 	var scratchOf scratch.Grid
@@ -146,6 +147,7 @@ func (a *App) dropInputAt(d *dragState, sx, sy float64, placement bool) (
 	}
 	if t, why, ok := a.pasteTargetAt(sx, sy, d); ok {
 		in.HasTarget, in.PasteTarget, in.PasteRefusal = true, true, why
+		in.PasteShell = t.into == paste.IntoShell
 		return in, t, 0, 0
 	}
 	t, in.HasTarget = a.dropTargetAt(sx, sy, d.carry())

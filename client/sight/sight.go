@@ -35,8 +35,12 @@ type Sight struct {
 	Menu     *Menu    `json:"menu,omitempty" jsonschema:"the + menu, while open"`
 	Drag     *Drag    `json:"drag,omitempty" jsonschema:"the drag in flight"`
 	Input    *Input   `json:"input,omitempty" jsonschema:"the open input, the rename or the entry modal"`
+	Choices  []Choice `json:"choices,omitempty" jsonschema:"the rows of the open circle menu"`
 	Keyboard Keyboard `json:"keyboard" jsonschema:"where typing goes"`
 	Control  Control  `json:"control" jsonschema:"whether an agent may act on this screen"`
+	// Unsettled is what was still in flight when an agent's command was
+	// answered without the page settling (Busy.Words).
+	Unsettled []string `json:"unsettled,omitempty" jsonschema:"what the page still had in flight when it answered"`
 }
 
 // Pane is one pane as drawn.
@@ -49,7 +53,16 @@ type Pane struct {
 	Grid    string   `json:"grid,omitempty"`
 	Content string   `json:"content,omitempty" jsonschema:"the content tile the pane is descended into"`
 	Mode    string   `json:"mode,omitempty" jsonschema:"a text's mode: rendered, raw, info or hex"`
+	Cells   *Cells   `json:"cells,omitempty" jsonschema:"where the pane's grid is drawn"`
 	Tiles   []Tile   `json:"tiles"`
+}
+
+// Cells is where a pane's grid is drawn: the screen point of cell (0, 0)'s
+// top left, and one cell's size.
+type Cells struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Size float64 `json:"size"`
 }
 
 // Tile is one tile drawn on a pane's grid.
@@ -57,6 +70,8 @@ type Tile struct {
 	ID       string `json:"id"`
 	Kind     string `json:"kind"`
 	Name     string `json:"name,omitempty"`
+	X        int64  `json:"x" jsonschema:"the cell its top left sits on"`
+	Y        int64  `json:"y"`
 	Rect     Rect   `json:"rect"`
 	Family   string `json:"family" jsonschema:"its colour family: grid, text, url, url-live, shell, directory, workspace, ephemeral or muted"`
 	Selected bool   `json:"selected,omitempty" jsonschema:"in its grid's selection, the yellow border"`
@@ -70,6 +85,8 @@ type Bar struct {
 	Rect   Rect    `json:"rect"`
 	Crumbs []Crumb `json:"crumbs"`
 	Title  *Title  `json:"title,omitempty"`
+	Circle *Rect   `json:"circle,omitempty" jsonschema:"the circle at the bar's right end: the +, the trashcan or the text toggle"`
+	Info   *Rect   `json:"info,omitempty" jsonschema:"the i beside the circle on a file's descent"`
 }
 
 // Crumb is one crumb in the bar.
@@ -127,6 +144,13 @@ type Drag struct {
 	Why     string   `json:"why,omitempty" jsonschema:"a refused drop's reason, written under the no-entry badge"`
 }
 
+// Choice is one row of the open circle menu.
+type Choice struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Rect  Rect   `json:"rect"`
+}
+
 // Input is an open input and what is typed in it.
 type Input struct {
 	Kind  string `json:"kind" jsonschema:"rename or entry"`
@@ -162,7 +186,7 @@ type Recorder struct {
 
 // Begin starts a paint of a w×h screen, forgetting the one in progress.
 func (r *Recorder) Begin(w, h float64) {
-	r.cur = Sight{Width: w, Height: h, Panes: r.cur.Panes[:0], Notices: r.cur.Notices[:0]}
+	r.cur = Sight{Width: w, Height: h, Panes: r.cur.Panes[:0], Notices: r.cur.Notices[:0], Choices: r.cur.Choices[:0]}
 }
 
 // Pane records a pane drawn, before its tiles.
@@ -202,6 +226,23 @@ func (r *Recorder) Title(t Title) {
 // Notice records one notice row.
 func (r *Recorder) Notice(n Notice) { r.cur.Notices = append(r.cur.Notices, n) }
 
+// Circle records the bar's circle.
+func (r *Recorder) Circle(c Rect) {
+	if r.cur.Bar != nil {
+		r.cur.Bar.Circle = &c
+	}
+}
+
+// Info records the bar's i.
+func (r *Recorder) Info(c Rect) {
+	if r.cur.Bar != nil {
+		r.cur.Bar.Info = &c
+	}
+}
+
+// Choice records a row of the open circle menu.
+func (r *Recorder) Choice(c Choice) { r.cur.Choices = append(r.cur.Choices, c) }
+
 // Menu records the open + menu.
 func (r *Recorder) Menu(m Menu) { r.cur.Menu = &m }
 
@@ -233,6 +274,7 @@ func (r *Recorder) Last() Sight {
 		s.Panes[i] = p
 	}
 	s.Notices = slices.Clone(s.Notices)
+	s.Choices = slices.Clone(s.Choices)
 	if b := s.Bar; b != nil {
 		c := *b
 		c.Crumbs = slices.Clone(b.Crumbs)

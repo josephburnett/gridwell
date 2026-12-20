@@ -36,6 +36,8 @@ type control struct {
 	// ask or the take ends, why saying how.
 	approved, done chan struct{}
 	why            string
+	// turn is held by the one acting command the screen runs at a time.
+	turn chan struct{}
 }
 
 func eventOf(c *control) *pb.Event {
@@ -91,7 +93,7 @@ func (b *Book) Take(ctx context.Context, session, name, shell string) (string, e
 	}
 	b.seq++
 	c := &control{state: Asked, name: name, shell: shell, ask: strconv.FormatUint(b.seq, 10),
-		approved: make(chan struct{}), done: make(chan struct{})}
+		approved: make(chan struct{}), done: make(chan struct{}), turn: make(chan struct{}, 1)}
 	s.ctl = c
 	s.tellLocked()
 	traceControl(session, Asked, name, "take")

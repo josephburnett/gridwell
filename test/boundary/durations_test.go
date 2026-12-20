@@ -19,7 +19,9 @@ import (
 // could go green on the branch that added it. Delete the entry as the test
 // lands; never add a new one with that reason.
 var allowedUntested = map[string]string{
-	"snapMs": "the drag ghost's flight to its landing cell: too short for a spec to press inside it reliably, so ghost-landing.spec.ts presses inside snapBackMs",
+	"agentFrame": "the gap between two of an agent's events, a frame: nothing can press between them, and agent-press.spec.ts sees the drag it paces arrive whole",
+	"settleWait": "the bound on an agent's command waiting for the page to settle: only a page that never settles reaches it, and its answer then names what is in flight (sight.Busy.Words)",
+	"snapMs":     "the drag ghost's flight to its landing cell: too short for a spec to press inside it reliably, so ghost-landing.spec.ts presses inside snapBackMs",
 }
 
 // A declared duration is a promise about timing: a cadence spelled in

@@ -212,6 +212,12 @@ type App struct {
 	sight sight.Recorder
 	// hold is this screen's control state as the node last told it.
 	hold sight.Hold
+	// actQueue is the acting commands waiting, acting the one in flight, and
+	// agentPress marks an event the page dispatches for it (agent.go).
+	actQueue     chan *gridwellv1.Command
+	acting       *actRun
+	actCancelled string
+	agentPress   bool
 
 	// backstop is the outbox re-post cadence, retry.Backstop until the e2e
 	// lowers it to bound one.
@@ -570,15 +576,15 @@ type ghost struct {
 }
 
 // dragState tracks an in-progress drag; started is false until the cursor
-// leaves dragThreshold.
+// leaves gesture.DragThreshold.
 type dragState struct {
 	// menuNS is the node whose menu offered the item: primitives create there.
 	menuNS       string
 	originPaneID string
 	// splitNav is gesture.SplitNav at left-press: a bare click descends in a new split.
 	splitNav bool
-	// touch is App.fingerPress at the press (dragdrop.DropInput.Touch).
-	touch        bool
+	// device is App.pressDevice at the press (dragdrop.DropInput.Device).
+	device       dragdrop.Device
 	tileID       string
 	cellOffsetX  float64
 	cellOffsetY  float64
@@ -626,12 +632,6 @@ func (d *dragState) at(sx, sy float64) *dragState {
 	d.startScreenX, d.startScreenY, d.curScreenX, d.curScreenY = sx, sy, sx, sy
 	return d
 }
-
-// dragThreshold is the single owner of the drag threshold. The native layer
-// keeps two forced copies, RIGHT_DRAG_THRESHOLD in
-// apps/desktop/src/main/viewutil.ts and an inlined one in
-// src/preload/urlview-preload.ts; gesture-threshold.test.ts pins both.
-const dragThreshold = 4.0
 
 func main() {
 	origin := js.Global().Get("location").Get("origin").String()
@@ -717,6 +717,7 @@ func main() {
 	app.installCanvasInput()
 	app.installWebviewListeners()
 	app.installControl()
+	app.startActing()
 	app.installTestHook() // read-only window.__gridwellTest, only under ?e2e=1
 	app.observeLongTasks()
 

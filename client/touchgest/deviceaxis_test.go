@@ -1,11 +1,13 @@
 package touchgest_test
 
 // The device axis: every surface a press can land on, times every gesture,
-// made with a mouse and with a finger. The finger's gesture is the machine's
-// output, the mouse's the events a mouse sends, and each is fed to the pure
-// verdict that routes the surface's presses, which must give touch exactly
-// the one action it gives the mouse, or the other one a decision on differs
-// names. A cell no pure verdict can run, or one
+// made with a mouse, with a finger and by an agent. The finger's gesture is
+// the machine's output, the mouse's the events a mouse sends, and the
+// agent's the mouse's events the page dispatches for it, marked the agent's
+// (dragdrop.Agent); each is fed to the pure verdict that routes the
+// surface's presses, which must give touch and the agent exactly the one
+// action it gives the mouse, or the other one a decision on differs (for
+// touch) or agentDiffers names. A cell no pure verdict can run, or one
 // whose events carry Select on a surface whose Select arm is
 // client/wasm/touch.go's, is not same, unless a decision leaves that finger
 // gesture there to the browser (browsers), to nothing (nothing) or to what
@@ -221,6 +223,18 @@ type record struct {
 	moved   bool
 	selects bool
 	touch   bool
+	agent   bool
+}
+
+// device is the press's device as the drop verdict reads it.
+func (r record) device() dragdrop.Device {
+	switch {
+	case r.touch:
+		return dragdrop.Touch
+	case r.agent:
+		return dragdrop.Agent
+	}
+	return dragdrop.Mouse
 }
 
 func recordOf(as []tg.Action) (record, error) {
@@ -273,6 +287,17 @@ type surface struct {
 var differs = map[string]string{
 	"door tile": `"a finger does not move or delete a file" (2026-11-08)`,
 }
+
+// agentDiffers is the CLAUDE.md line, per surface, deciding that its verdict
+// gives an agent another action than the mouse's. Everywhere else the
+// agent's events are the mouse's, into the same listener, so a surface only
+// the shim routes routes the agent's as the mouse's.
+var agentDiffers = map[string]string{
+	"shell tile":     shellsOut,
+	"shell terminal": shellsOut,
+}
+
+const shellsOut = `"let's lift all but shells. for both sets." (Joe, 2026-12-19): an agent's right-drop onto a shell is refused, and its press on a live terminal reaches the pane, never the terminal`
 
 func shimOnly(record) (string, bool) { return "", false }
 
@@ -349,7 +374,7 @@ func tileLeft(r record, route gesture.Route) string {
 	for _, file := range []bool{false, true} {
 		for _, trash := range []bool{false, true} {
 			out = append(out, fmt.Sprint(dragdrop.DecideDrop(dragdrop.DropInput{Started: true, TileID: "7",
-				HasTarget: !trash, OverDelete: trash, Touch: r.touch, CarriesFile: file})))
+				HasTarget: !trash, OverDelete: trash, Device: r.device(), CarriesFile: file})))
 		}
 	}
 	return "drag " + strings.Join(out, "/")
@@ -375,12 +400,27 @@ func textEditor(r record) (string, bool) {
 
 // shellTerminal routes a finger's press and wheel at the canvas; the mouse's,
 // but for the right button's, which no finger makes there, are the
-// terminal's.
+// terminal's. An agent's go to the terminal's host (agentTarget), which
+// routes them as the canvas does a content descent's.
 func shellTerminal(r record) (string, bool) {
-	if !r.touch {
+	if !r.touch && !r.agent {
 		return "", false
 	}
 	return contentCanvas(r)
+}
+
+// shellTile takes a drag over a shell tile through dragdrop.DecideDrop: a
+// right-drop pastes, a left-drop is refused.
+func shellTile(r record) (string, bool) {
+	if r.button < 0 || !r.moved {
+		return onCanvas(gesture.PressInput{OverPane: true, Shown: true, OverTile: true}, gesture.Input{}, nil, gesture.WheelInput{})(r)
+	}
+	intent := dragdrop.IntentCopy
+	if r.button == 0 {
+		intent = dragdrop.IntentMove
+	}
+	return fmt.Sprint("drop ", dragdrop.DecideDrop(dragdrop.DropInput{Started: true, TileID: "7", HasTarget: true,
+		Intent: intent, PasteTarget: true, PasteShell: true, Device: r.device()})), true
 }
 
 func deviceSurfaces() []surface {
@@ -406,6 +446,7 @@ func deviceSurfaces() []surface {
 			gesture.Input{InGridView: true, OverTile: true, InTileCenter: true}, tileLeft, door),
 			`"on touch a long-press lifted in place toggles" (2026-10-15)`, true, every},
 		{"grid background", "input.go", onCanvas(shown, grid, nil, gesture.WheelInput{}), "", true, every},
+		{"shell tile", "input.go", shellTile, "", true, every},
 		// Any press lands its focus alone while a transition animates; touch's
 		// Select there finds no armed drag, as the mouse's shift press arms none.
 		{"any pane mid-transition", "input.go", func(r record) (string, bool) {
@@ -473,6 +514,43 @@ func cell(s surface, g deviceGesture) string {
 		return fmt.Sprintf("the mouse does %s, touch %s", ma, ta)
 	}
 	return ""
+}
+
+// agentCell is the verdict on one gesture over one surface made by an agent:
+// "" when it yields the mouse's one action, or the mouse's events reach the
+// same listener and no pure verdict routes either.
+func agentCell(s surface, g deviceGesture) string {
+	mr, err := recordOf(g.mouse)
+	if err != nil {
+		return "the mouse's events: " + err.Error()
+	}
+	ar := mr
+	ar.agent = true
+	ma, mok := s.route(mr)
+	aa, aok := s.route(ar)
+	switch {
+	case agentDiffers[s.name] != "":
+		return ""
+	case mok != aok || ma != aa:
+		return fmt.Sprintf("the mouse does %s, the agent %s", ma, aa)
+	}
+	return ""
+}
+
+// agentDiffersAnywhere reports whether some gesture over s gives the agent
+// another action than the mouse's.
+func agentDiffersAnywhere(s surface) bool {
+	for _, g := range deviceGestures {
+		mr, _ := recordOf(g.mouse)
+		ar := mr
+		ar.agent = true
+		ma, mok := s.route(mr)
+		aa, aok := s.route(ar)
+		if mok != aok || ma != aa {
+			return true
+		}
+	}
+	return false
 }
 
 // touchDiffers reports whether some gesture's pure verdict over s gives a
@@ -566,6 +644,9 @@ func TestDeviceAxis(t *testing.T) {
 			if why := cell(s, g); why != "" {
 				holes = append(holes, fmt.Sprintf("%s, %s: %s", s.name, g.name, why))
 			}
+			if why := agentCell(s, g); why != "" {
+				holes = append(holes, fmt.Sprintf("%s, %s by an agent: %s", s.name, g.name, why))
+			}
 		}
 	}
 	for _, s := range surfaces {
@@ -574,6 +655,9 @@ func TestDeviceAxis(t *testing.T) {
 		}
 		if differs[s.name] != "" && !touchDiffers(s) {
 			holes = append(holes, s.name+": decided to differ on touch, and no gesture does")
+		}
+		if agentDiffers[s.name] != "" && !agentDiffersAnywhere(s) {
+			holes = append(holes, s.name+": decided to differ for an agent, and no gesture does")
 		}
 	}
 	for _, m := range mouseOnly {

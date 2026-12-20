@@ -303,9 +303,12 @@ func ClassifyRegion(r Rect, bandPx, sx, sy float64) Region {
 	return sideRegions[side].split
 }
 
+// ResizeBandPx is the band near each pane edge where a drag grabs a divider.
+const ResizeBandPx = 10.0
+
 // MinPanePx is the minimum size of a pane side, across every way a pane can
 // acquire one, so no gesture can produce a pane below it. The resize band,
-// wasm's resizeBandPx, is a different fact: how thick the grab zone is.
+// ResizeBandPx, is a different fact: how thick the grab zone is.
 const MinPanePx = 32.0
 
 // CanSplit reports whether a pane of rect r can be split on side at all: both

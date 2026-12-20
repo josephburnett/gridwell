@@ -641,21 +641,16 @@ func (a *App) thShellVisitURL(_ js.Value, args []js.Value) any {
 	return nil
 }
 
-// thIdle reports that the handshake has answered and no transition, drag, fetch, write or input-asked paint is in flight. Specs poll it instead of sleeping, so they never race the zoom
-// animation, the create-then-refetch, a descent waiting on a row the server
-// has not made yet, or a far node's + menu whose primitives its policy has not
-// settled. Only the handshake's answer writes a.home, and before it the
-// focused pane has no grid.
+// thIdle is the page settled as an agent's command waits for it (App.busy).
+// Specs poll it instead of sleeping, so they never race the zoom animation,
+// the create-then-refetch, a descent waiting on a row the server has not made
+// yet, or a far node's + menu whose primitives its policy has not settled.
 func (a *App) thIdle(js.Value, []js.Value) any {
-	return a.home != "" &&
-		!a.trans.Any() &&
-		!a.persist.sched.drawAsks.InputAsked() &&
-		!a.writes.Any() &&
-		!a.nav.LevelPending() &&
-		a.dragging == nil &&
-		len(a.fetch.grids.InFlight()) == 0 &&
-		len(a.fetch.tiles.InFlight()) == 0 &&
-		len(a.fetch.menus.InFlight()) == 0
+	// A spec presses during a ghost's flight (ghost-landing.spec.ts), so the
+	// hook's idle does not wait for it to land.
+	b := a.busy()
+	b.Flight = false
+	return b.Settled()
 }
 
 // thIdleDetail names each thIdle component so a stalled wait reports which

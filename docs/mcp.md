@@ -84,6 +84,8 @@ empty list.
 | `look` | `session` | What one screen showing this node draws now, as data: each pane's rect, place and focus and the tiles drawn in it (`id`, `kind`, `name`, `rect`, `family`, `selected`, `link`, `dead`), the bar's crumbs and title, the notices with their buttons, the + menu while open, the drag in flight and its verdict, the open input, the keyboard's owner and whether an agent holds the screen. Rects are the page's CSS pixels from its top left. Looking needs no permission and shows nothing on the screen; `session` is an id `sessions` lists, and a screen that is away cannot answer. See Screens. |
 | `take` | `session`, `name` | Ask the user for one screen, to act on it as they would. The screen shows a popup, "<name> wants to take over this screen", with Approve and Deny, and the call waits for their press: approved, it answers the `lease` every acting call carries, and an orange box goes round the whole screen while you hold it; denied, it is refused. Ending the call withdraws the ask. One agent holds a screen at a time. The user takes it back whenever they like: Esc, Take back on the circle's menu, a press on the box's label, or any press or key of their own, which then acts as it always does. |
 | `release` | `session`, `lease` | Give a screen back: the take its lease names ends, and the orange box goes. |
+| `press` | `session`, `lease`, `at`, `button`, `modifiers`, `to` | Press on a screen you hold, as the user's mouse does: at is a target look drew (a tile in a pane, a cell of a pane's grid, a pane's edge, the divider between two panes, a crumb, the bar's title, circle or i, an item of the + menu, a notice or its button, a row of the circle menu, the open input, a pane, or a point), button left, middle or right, modifiers any of shift, ctrl, alt and meta, held through it. With to it is a drag to another target, moving through the drag threshold as a hand does, so the ghost and the drop's verdict are the mouse's; to a cell with a tile carried, the tile's top left lands on that cell. A drop the user would be told is refused is refused with that reason, and a right-drop onto a shell is refused: shells are not reachable here. It answers the sight once the screen has settled, or the refusal: not handed to you, a target not on screen, or taken back, which ends what it had in flight as Esc does. |
+| `wheel` | `session`, `lease`, `at`, `dx`, `dy`, `modifiers` | Turn the wheel on a screen you hold, as the user's mouse does, at a target look drew: dy below zero zooms in where it lands, above zero out; alt over a door zooms the grid inside it. It answers the sight once the screen has settled. |
 
 ## Here and these
 
@@ -123,7 +125,9 @@ permission and shows nothing on the screen. Name a screen `sessions` lists;
 one that is away cannot answer. Rects are the page's CSS pixels from its top
 left. `take` asks the user for a screen, to act on it as they would: a popup
 on it names you, and only their press on Approve hands it over, under a
-lease; an orange box goes round the whole screen while you hold it. One
+lease; an orange box goes round the whole screen while you hold it. press
+and wheel then act on it as the user's mouse does, aimed at targets look
+drew, and each answers the sight once the screen has settled. One
 agent holds a screen at a time, and no timer ends a hold: `release` does, the
 screen closing does, and the user takes it back with Esc, Take back on the
 circle's menu, a press on the box's label, or any press or key of their

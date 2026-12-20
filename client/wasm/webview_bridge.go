@@ -323,7 +323,7 @@ func (a *App) installWebviewListeners() {
 		// A live view heard the pointer while a gesture is in flight
 		// (tellGesture), as the canvas's own mousemove does.
 		{"onPointer", func(ev js.Value) {
-			if r := jsPointer(ev); r.at {
+			if r := jsPointer(ev); r.at && a.hearsPointer(true) {
 				a.pointerAt(r.sx, r.sy, r.held, "live view")
 			}
 		}},

@@ -295,10 +295,14 @@ type DropInput struct {
 	// CopySwatch is a drag of the + menu's copy swatch, and OverTile a tile
 	// under its release, one on a grid or the one a pane is descended into.
 	CopySwatch, OverTile bool
-	// Touch is a press a finger made, fixed at the press; CarriesFile, a
-	// carried row is a file or a directory (rpc.OnDisk). Together they refuse
-	// a move to another grid and a delete (FingerNoFile).
-	Touch, CarriesFile bool
+	// Device made the press, fixed at the press; CarriesFile, a carried row
+	// is a file or a directory (rpc.OnDisk). A finger's carry of one is
+	// refused a move to another grid and a delete (FingerNoFile), and an
+	// agent's paste into a shell is refused (AgentNoShell).
+	Device      Device
+	CarriesFile bool
+	// PasteShell is a PasteTarget that is a shell, its tile or its live pane.
+	PasteShell bool
 	// CarriesEphemeral is a carried row on the scratch grid (rpc.Ephemeral):
 	// a visit's crumb, whose right-drag moves it (KeepsVisit).
 	CarriesEphemeral bool
@@ -312,6 +316,22 @@ type DropInput struct {
 	// templates, which reorders them (Joe, 2026-12-02).
 	OverStrip bool
 }
+
+// Device is what made a press: the mouse, a finger, or an agent acting on a
+// screen it was handed (client/sight), whose pointer is the mouse's own
+// events dispatched by the page.
+type Device int
+
+const (
+	Mouse Device = iota
+	Touch
+	Agent
+)
+
+// AgentNoShell is why an agent's right-drop onto a shell is refused: shells
+// are not reachable by an agent (Joe, 2026-12-19: "let's lift all but
+// shells. for both sets.").
+const AgentNoShell = "an agent does not paste into a shell: shells are not reachable by an agent"
 
 // FingerNoFile is why a finger's drag of a file or a directory onto another
 // directory's grid or the trashcan is refused: those are the disk's
@@ -462,7 +482,7 @@ func decideDrop(in DropInput) (DropAction, string) {
 		return DropRejected, noTile
 	case in.TileID == "" && !in.FromMenu:
 		return DropPanEnd, ""
-	case in.OverDelete && in.Touch && in.CarriesFile:
+	case in.OverDelete && in.Device == Touch && in.CarriesFile:
 		return DropRejected, FingerNoFile
 	case in.OverDelete && in.FromCrumb:
 		return DropRejected, CrumbNoDelete
@@ -480,11 +500,13 @@ func decideDrop(in DropInput) (DropAction, string) {
 		return DropFromMenu, ""
 	case in.PasteTarget && in.Intent == IntentMove:
 		return DropRejected, PasteNeedsRight
+	case in.PasteTarget && in.PasteShell && in.Device == Agent:
+		return DropRejected, AgentNoShell
 	case in.PasteTarget && in.PasteRefusal != "":
 		return DropRejected, in.PasteRefusal
 	case in.PasteTarget:
 		return DropPaste, ""
-	case in.Touch && in.CarriesFile && in.Intent == IntentMove && !in.SameGrid && !in.MovesAsLink:
+	case in.Device == Touch && in.CarriesFile && in.Intent == IntentMove && !in.SameGrid && !in.MovesAsLink:
 		return DropRejected, FingerNoFile
 	case KeepsVisit(in) && in.MovesAsLink:
 		return DropRejected, EphemeralNoFarMove

@@ -61,6 +61,14 @@ func (a *App) recordState() {
 		}
 		a.sight.Drag(d)
 	}
+	if pop := a.doc.Call("getElementById", domChoiceMenuID); pop.Truthy() {
+		rows := pop.Call("querySelectorAll", "[data-gw-choice]")
+		for i := 0; i < rows.Length(); i++ {
+			row := rows.Index(i)
+			a.sight.Choice(sight.Choice{ID: row.Get("dataset").Get("gwChoice").String(),
+				Label: row.Get("textContent").String(), Rect: elementRect(row)})
+		}
+	}
 	if r := a.overlays.rename; r != nil {
 		a.sight.Input(sight.Input{Kind: "rename", Value: r.el.Get("value").String(), Rect: elementRect(r.el)})
 	} else if a.overlays.urlModalOpen {
@@ -69,24 +77,26 @@ func (a *App) recordState() {
 	}
 }
 
-// onCommand runs one command off the event stream and answers it.
+// onCommand runs one command off the event stream and answers it: a look at
+// once, an agent's input in turn (agent.go).
 func (a *App) onCommand(c *gridwellv1.Command) {
+	if c.GetKind() != sight.Look {
+		a.queueAct(c)
+		return
+	}
 	go func() {
-		verdict := "ok"
-		switch c.GetKind() {
-		case sight.Look:
-			a.draw(traceevent.WhyCommand)
-		default:
-			verdict = "refused: this page does not know the command " + c.GetKind()
-		}
-		a.answer(c, verdict)
+		a.draw(traceevent.WhyCommand)
+		a.answer(c, "ok", nil)
 	}()
 }
 
-// answer sends the sight of the last paint under the command's id.
-func (a *App) answer(c *gridwellv1.Command, verdict string) {
+// answer sends the sight of the last paint under the command's id, with
+// what was still in flight when it was not settled.
+func (a *App) answer(c *gridwellv1.Command, verdict string, unsettled []string) {
 	a.emit(traceevent.Command(c.GetId(), c.GetKind(), verdict))
-	seen, _ := json.Marshal(a.sight.Last())
+	last := a.sight.Last()
+	last.Unsettled = unsettled
+	seen, _ := json.Marshal(last)
 	ctx, cancel := inflight.Bounded()
 	defer cancel()
 	if err := a.cl.Answer(ctx, c.GetId(), verdict, seen); err != nil {

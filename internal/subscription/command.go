@@ -85,6 +85,16 @@ func (b *Book) Command(ctx context.Context, session, kind string, args []byte) (
 		b.mu.Unlock()
 		return Answer{}, fmt.Errorf("screen %q is away: its stream is closed, as a phone's browser in the background", session)
 	}
+	id, p := b.pendLocked(session, s)
+	b.mu.Unlock()
+	defer b.unpend(id)
+	a, err := p.wait(ctx, commandEvent(id, kind, args), nil)
+	traceCommand(session, id, kind, a.Verdict, err)
+	return a, err
+}
+
+// pendLocked mints a command id waiting on session's newest stream.
+func (b *Book) pendLocked(session string, s *session) (string, pending) {
 	b.seq++
 	id := strconv.FormatUint(b.seq, 10)
 	p := pending{session: session, on: s.open[len(s.open)-1], answer: make(chan Answer, 1)}
@@ -92,27 +102,40 @@ func (b *Book) Command(ctx context.Context, session, kind string, args []byte) (
 		b.pending = map[string]pending{}
 	}
 	b.pending[id] = p
+	return id, p
+}
+
+func (b *Book) unpend(id string) {
+	b.mu.Lock()
+	delete(b.pending, id)
 	b.mu.Unlock()
-	defer func() {
-		b.mu.Lock()
-		delete(b.pending, id)
-		b.mu.Unlock()
-	}()
-	a, err := p.wait(ctx, &pb.Event{Payload: &pb.Event_Command{Command: &pb.Command{Id: id, Kind: kind, Args: string(args)}}})
-	verdict := a.Verdict
+}
+
+func commandEvent(id, kind string, args []byte) *pb.Event {
+	return &pb.Event{Payload: &pb.Event_Command{Command: &pb.Command{Id: id, Kind: kind, Args: string(args)}}}
+}
+
+func traceCommand(session, id, kind, verdict string, err error) {
 	if err != nil {
 		verdict = err.Error()
 	}
 	trace.Emit("control", "command", kind+" "+verdict, map[string]string{
 		"session": session, "id": id, "kind": kind, "verdict": verdict})
-	return a, err
 }
 
-func (p pending) wait(ctx context.Context, ev *pb.Event) (Answer, error) {
+// errEnded is a wait whose ended closed first.
+var errEnded = errors.New("ended")
+
+// wait sends ev on the pending stream and waits for its answer; the stream
+// closing, ctx, or ended, closed when the take an acting command needs ends,
+// stop it first.
+func (p pending) wait(ctx context.Context, ev *pb.Event, ended <-chan struct{}) (Answer, error) {
 	select {
 	case p.on.commands <- ev:
 	case <-p.on.gone:
 		return Answer{}, ErrScreenGone
+	case <-ended:
+		return Answer{}, errEnded
 	case <-ctx.Done():
 		return Answer{}, ctx.Err()
 	}
@@ -121,6 +144,8 @@ func (p pending) wait(ctx context.Context, ev *pb.Event) (Answer, error) {
 		return a, nil
 	case <-p.on.gone:
 		return Answer{}, ErrScreenGone
+	case <-ended:
+		return Answer{}, errEnded
 	case <-ctx.Done():
 		return Answer{}, ctx.Err()
 	}

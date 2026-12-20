@@ -546,7 +546,7 @@ func (a *App) armLeftDrag(s pressSite, sx, sy float64, mods traceevent.Mods) {
 	a.dragging = (&dragState{
 		originPaneID: p.ID,
 		splitNav:     gesture.SplitNav(mods.Ctrl, mods.Meta),
-		touch:        a.fingerPress,
+		device:       a.pressDevice(),
 		// Overridden below if the drag lands on a child preview tile.
 		srcGridID:    a.gridIDForPane(p),
 		srcCellSize:  ps.Cell(),
@@ -575,6 +575,9 @@ func (a *App) armLeftDrag(s pressSite, sx, sy float64, mods traceevent.Mods) {
 }
 
 func (a *App) onMouseMove(this js.Value, args []js.Value) any {
+	if !a.hearsPointer(args[0].Get("isTrusted").Bool()) {
+		return nil
+	}
 	sx, sy := mouseXY(args[0], a.canvas)
 	a.pointerAt(sx, sy, gesture.Report{Buttons: args[0].Get("buttons").Int(), Known: true}, "canvas")
 	return nil
@@ -701,7 +704,7 @@ func (a *App) advanceDragGhost(d *dragState, sx, sy float64) bool {
 	}
 	dxs := sx - d.startScreenX
 	dys := sy - d.startScreenY
-	if dxs*dxs+dys*dys < dragThreshold*dragThreshold {
+	if dxs*dxs+dys*dys < gesture.DragThreshold*gesture.DragThreshold {
 		return false
 	}
 	d.started = true

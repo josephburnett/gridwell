@@ -197,7 +197,7 @@ export function composeZoom(minWidthZoom: number, userZoom: number): number {
 }
 
 // How far in CSS px a right-button press must move to become a pane gesture. It
-// mirrors dragThreshold in client/wasm/main.go so the two feel identical.
+// mirrors gesture.DragThreshold in client/gesture/release.go so the two feel identical.
 export const RIGHT_DRAG_THRESHOLD = 4;
 
 // The minimum hold in ms before a distance-exceeding move counts as a gesture,

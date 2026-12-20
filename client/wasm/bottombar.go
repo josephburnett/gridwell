@@ -278,12 +278,19 @@ func (a *App) drawBarSlot() {
 		return
 	}
 	band, _ := a.barTheme()
+	circle := func(cx, cy float64) sight.Rect {
+		return sight.Rect{X: cx - plusButtonRadius, Y: cy - plusButtonRadius, W: 2 * plusButtonRadius, H: 2 * plusButtonRadius}
+	}
 	if cx, cy, ok := a.infoButton(); ok {
+		a.sight.Info(circle(cx, cy))
 		a.drawCircleButtonChrome(cx, cy)
 		drawLabel(a.cctx, "i", cx, cy, labelOpts{font: fontSpec(16, bannerFontFamily, false), fill: band,
 			align: "center", baseline: "middle"})
 	}
 	m := a.barSlotMode(p)
+	if m != barslot.ModeNothing {
+		a.sight.Circle(circle(a.plusButtonCenter()))
+	}
 	glyph := slotGlyphs[m]
 	if m == barslot.ModeTextToggle {
 		glyph = a.drawTextToggleGlyph

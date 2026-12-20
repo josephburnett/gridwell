@@ -10,6 +10,13 @@ const (
 	ButtonsMiddle = 4
 )
 
+// DragThreshold is how far in CSS px a press moves before it is a drag, the
+// single owner of the drag threshold. The native layer keeps two forced
+// copies, RIGHT_DRAG_THRESHOLD in apps/desktop/src/main/viewutil.ts and an
+// inlined one in src/preload/urlview-preload.ts; gesture-threshold.test.ts
+// pins both.
+const DragThreshold = 4.0
+
 // ButtonsOf is the buttons bit of MouseEvent.button b, 0 for a button no
 // gesture is armed by.
 func ButtonsOf(b int) int {

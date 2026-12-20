@@ -15,9 +15,6 @@ import (
 	"github.com/josephburnett/gridwell/client/traceevent"
 )
 
-// resizeBandPx is the band near each pane edge where a drag grabs a divider.
-const resizeBandPx = 10.0
-
 // rightDragKind is decided at mousedown and never changes mid-gesture.
 type rightDragKind int
 
@@ -57,7 +54,7 @@ type rightDragState struct {
 	splitAxis pane.Direction
 
 	// Tile-only. splitNav is gesture.SplitNav at the press and dragged that
-	// the cursor crossed dragThreshold since; see gesture.RightClickIsSplitNav.
+	// the cursor crossed gesture.DragThreshold since; see gesture.RightClickIsSplitNav.
 	splitNav  bool
 	dragged   bool
 	tileNode  *gridwellv1.Tile
@@ -108,7 +105,7 @@ func (a *App) onRightDown(p *pane.Pane, r pane.Rect, sx, sy float64, intent drag
 	// Pure reads, held so the arming switch below reuses them.
 	in := gesture.Input{
 		InGridView: p.ContentID() == "",
-		Region:     pane.ClassifyRegion(r, resizeBandPx, sx, sy),
+		Region:     pane.ClassifyRegion(r, pane.ResizeBandPx, sx, sy),
 	}
 
 	// A press on the workspace tile outline lies outside r and is never over a tile.
@@ -229,7 +226,7 @@ func (a *App) onRightMove(sx, sy float64) {
 	}
 	rd.curX = sx
 	rd.curY = sy
-	if math.Hypot(sx-rd.startX, sy-rd.startY) >= dragThreshold {
+	if math.Hypot(sx-rd.startX, sy-rd.startY) >= gesture.DragThreshold {
 		rd.dragged = true
 	}
 	switch rd.kind {
@@ -353,7 +350,7 @@ func (a *App) advanceCopyDrag(sx, sy float64) {
 }
 
 // armRightCopy primes a.dragging for a drag out of tile n's center zone. The
-// ghost materializes only past dragThreshold, and the original stays visible,
+// ghost materializes only past gesture.DragThreshold, and the original stays visible,
 // because both intents create.
 func (a *App) armRightCopy(p *pane.Pane, r pane.Rect, n *gridwellv1.Tile, sx, sy float64, intent dragdrop.Intent) {
 	ps, ok := p.Screen(r)
@@ -365,7 +362,7 @@ func (a *App) armRightCopy(p *pane.Pane, r pane.Rect, n *gridwellv1.Tile, sx, sy
 	a.dragging = (&dragState{
 		originPaneID: p.ID,
 		intent:       intent,
-		touch:        a.fingerPress,
+		device:       a.pressDevice(),
 		srcGridID:    a.gridIDForPane(p),
 		srcCellSize:  ps.Cell(),
 	}).at(sx, sy)
@@ -692,6 +689,6 @@ func (a *App) commitSplit(rd *rightDragState, sx, sy float64) {
 // grab's indices. r must be the rect layoutPanes gave: a second copy would drift
 // by the bar's height and GrabDividers' adjacency match would never fire.
 func (a *App) dividerGrab(r pane.Rect, sx, sy float64) (pane.DividerGrab, []pane.Divider) {
-	divs := pane.Dividers(a.tree, a.rootLayoutRect(), resizeBandPx)
-	return pane.GrabDividers(divs, r, resizeBandPx, sx, sy), divs
+	divs := pane.Dividers(a.tree, a.rootLayoutRect(), pane.ResizeBandPx)
+	return pane.GrabDividers(divs, r, pane.ResizeBandPx, sx, sy), divs
 }

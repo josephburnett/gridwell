@@ -11,7 +11,7 @@ import { VIEW } from './ipc';
 //
 // It cannot be one shared runtime constant: a sandboxed preload may not require
 // local modules (urlview-preload.ts), and Go and TypeScript share no source. The
-// owner is `dragThreshold` in client/wasm/main.go, and this fails the build if
+// owner is `DragThreshold` in client/gesture/release.go, and this fails the build if
 // either TypeScript copy drifts from it.
 
 const here = dirname(fileURLToPath(import.meta.url)); // apps/desktop/src/main
@@ -34,12 +34,12 @@ function literals(path: string, re: RegExp): string[] {
 }
 
 test('the drag threshold agrees across the canvas and both native copies', () => {
-  const canvas = literal('client/wasm/main.go', /dragThreshold\s*=\s*([\d.]+)/);
+  const canvas = literal('client/gesture/release.go', /DragThreshold\s*=\s*([\d.]+)/);
   const viewutil = literal('apps/desktop/src/main/viewutil.ts', /RIGHT_DRAG_THRESHOLD\s*=\s*([\d.]+)/);
   const preload = literal('apps/desktop/src/preload/urlview-preload.ts', /RIGHT_DRAG_THRESHOLD\s*=\s*([\d.]+)/);
 
-  assert.equal(viewutil, canvas, 'viewutil.ts RIGHT_DRAG_THRESHOLD drifted from the canvas dragThreshold (the owner)');
-  assert.equal(preload, canvas, 'urlview-preload.ts RIGHT_DRAG_THRESHOLD drifted from the canvas dragThreshold (the owner)');
+  assert.equal(viewutil, canvas, 'viewutil.ts RIGHT_DRAG_THRESHOLD drifted from gesture.DragThreshold (the owner)');
+  assert.equal(preload, canvas, 'urlview-preload.ts RIGHT_DRAG_THRESHOLD drifted from gesture.DragThreshold (the owner)');
 });
 
 // Drift lints for the two right-press thresholds. viewutil.ts owns them, as

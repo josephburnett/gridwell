@@ -13,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/josephburnett/gridwell/client/sight"
+	"github.com/josephburnett/gridwell/internal/subscription"
 )
 
 // lookDoc is look's description, which docs/mcp.md says word for word.
@@ -27,7 +28,9 @@ permission and shows nothing on the screen. Name a screen sessions lists;
 one that is away cannot answer. Rects are the page's CSS pixels from its top
 left. take asks the user for a screen, to act on it as they would: a popup
 on it names you, and only their press on Approve hands it over, under a
-lease; an orange box goes round the whole screen while you hold it. One
+lease; an orange box goes round the whole screen while you hold it. press
+and wheel then act on it as the user's mouse does, aimed at targets look
+drew, and each answers the sight once the screen has settled. One
 agent holds a screen at a time, and no timer ends a hold: release does, the
 screen closing does, and the user takes it back with Esc, Take back on the
 circle's menu, a press on the box's label, or any press or key of their
@@ -43,6 +46,7 @@ func addSessionTools(s *mcp.Server, d *toolset) {
 	mcp.AddTool(s, &mcp.Tool{Name: "look", Description: lookDoc}, d.look)
 	mcp.AddTool(s, &mcp.Tool{Name: "take", Description: takeDoc}, d.take)
 	mcp.AddTool(s, &mcp.Tool{Name: "release", Description: releaseDoc}, d.release)
+	addActTools(s, d)
 }
 
 type takeIn struct {
@@ -80,13 +84,23 @@ type lookIn struct {
 }
 
 func (d *toolset) look(ctx context.Context, _ *mcp.CallToolRequest, in lookIn) (*mcp.CallToolResult, sight.Sight, error) {
-	out, err := d.command(ctx, in.Session, sight.Look, nil)
+	out, err := d.command(in.Session, nil, func(raw []byte) (subscription.Answer, error) {
+		return d.screens.Command(ctx, in.Session, sight.Look, raw)
+	})
 	return nil, out, err
 }
 
-// command sends kind to session's screen and is the sight its page answered,
-// or the page's refusal as the tool's error.
-func (d *toolset) command(ctx context.Context, session, kind string, args any) (sight.Sight, error) {
+// act sends the acting command kind to session's screen under lease; see
+// command.
+func (d *toolset) act(ctx context.Context, session, lease, kind string, args any) (sight.Sight, error) {
+	return d.command(session, args, func(raw []byte) (subscription.Answer, error) {
+		return d.screens.Act(ctx, session, lease, kind, raw)
+	})
+}
+
+// command sends args to session's screen by send and is the sight its page
+// answered, or the page's refusal as the tool's error.
+func (d *toolset) command(session string, args any, send func([]byte) (subscription.Answer, error)) (sight.Sight, error) {
 	if session == "" {
 		return sight.Sight{}, errors.New("refused: name the session, an id sessions lists")
 	}
@@ -97,7 +111,7 @@ func (d *toolset) command(ctx context.Context, session, kind string, args any) (
 			return sight.Sight{}, err
 		}
 	}
-	a, err := d.screens.Command(ctx, session, kind, raw)
+	a, err := send(raw)
 	if err != nil {
 		return sight.Sight{}, err
 	}

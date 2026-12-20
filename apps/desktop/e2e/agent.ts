@@ -3,6 +3,8 @@
 // answers each call alone (the API is stateless), and reads a tool's
 // structured answer, or its refusal as an error carrying the tool's text.
 
+import type { Page } from '@playwright/test';
+
 export class Agent {
   private seq = 0;
   constructor(
@@ -51,4 +53,60 @@ export class AgentRefusal extends Error {
   ) {
     super(`${tool} refused: ${text}`);
   }
+}
+
+// Target is what press and wheel aim at, a form of client/sight.Target.
+export type Target = Record<string, unknown>;
+
+// Hand is an agent holding one screen: the user pressed Approve on its
+// popup, and each call carries the lease.
+export class Hand {
+  constructor(
+    readonly agent: Agent,
+    readonly session: string,
+    readonly lease: string,
+  ) {}
+
+  // act runs an acting tool on the screen, its answer the sight after.
+  act(tool: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<any> {
+    return this.agent.call(tool, { session: this.session, lease: this.lease, ...args }, signal);
+  }
+
+  press(at: Target, opts: { button?: string; modifiers?: string[]; to?: Target } = {}, signal?: AbortSignal): Promise<any> {
+    return this.act('press', { at, ...opts }, signal);
+  }
+
+  wheel(at: Target, dy: number, modifiers: string[] = []): Promise<any> {
+    return this.act('wheel', { at, dy, modifiers });
+  }
+
+  type(text: string): Promise<any> {
+    return this.act('type', { text });
+  }
+
+  key(...keys: string[]): Promise<any> {
+    return this.act('key', { keys });
+  }
+
+  look(): Promise<any> {
+    return this.agent.call('look', { session: this.session });
+  }
+
+  release(): Promise<any> {
+    return this.agent.call('release', { session: this.session, lease: this.lease });
+  }
+}
+
+// holding asks for the one screen showing the node and approves the ask with
+// the user's own mouse, as only the user can.
+export async function holding(window: Page, agent: Agent, name = 'Claude'): Promise<Hand> {
+  const session = await agent.session();
+  const take = agent.call('take', { session, name });
+  const approve = window.locator('#gw-control-approve');
+  await approve.waitFor({ timeout: 10_000 });
+  const b = (await approve.boundingBox())!;
+  await window.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  const { lease } = await take;
+  await window.locator('#gw-control-box').waitFor({ timeout: 10_000 });
+  return new Hand(agent, session, lease);
 }

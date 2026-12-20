@@ -21,10 +21,14 @@ func (a *App) openCircleMenu(p *pane.Pane) {
 	case circlemenu.MenuURL:
 		a.bridgeShowMenu(p.ID)
 	case circlemenu.MenuPlus:
+		agent := a.agentPress
 		a.openChoiceMenu(circlemenu.PlusItems(a.themeName, a.hold.Taken()), func(id string) {
 			switch v := circlemenu.Choose(id); v.Action {
 			case circlemenu.ActionTakeBack:
-				a.takeBack("circle menu")
+				// The user's own pick; an agent's takes nothing back.
+				if !agent {
+					a.takeBack("circle menu")
+				}
 			case circlemenu.ActionTheme:
 				a.setTheme(v.Theme)
 			case circlemenu.ActionDump:
@@ -39,7 +43,8 @@ func (a *App) openCircleMenu(p *pane.Pane) {
 // openChoiceMenu pops items and runs onPick with the chosen id. A dismissal
 // picks nothing, so nothing changes.
 func (a *App) openChoiceMenu(items []circlemenu.Item, onPick func(string)) {
-	if a.caps.ChoiceMenu {
+	// An agent's press pops the page's own menu, the one its sight draws.
+	if a.caps.ChoiceMenu && !a.agentPress {
 		a.bridgeChoiceMenu(items, onPick)
 		return
 	}

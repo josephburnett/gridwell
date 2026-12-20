@@ -206,6 +206,16 @@ func TestNoMCPToolDestroysATileUnasked(t *testing.T) {
 		"look":    func(*trashed) map[string]any { return map[string]any{"session": "nowhere"} },
 		"take":    func(*trashed) map[string]any { return map[string]any{"session": "nowhere", "name": "trash test"} },
 		"release": func(*trashed) map[string]any { return map[string]any{"session": "nowhere", "lease": "none"} },
+		// An acting tool is the user's own input on a screen the user handed
+		// over, so it reaches a destroy only as the user's trashcan does, under
+		// an approved take (Joe, 2026-12-19: "let's lift all but shells. for
+		// both sets."); with no take it reaches nothing (TestMCPPressReachesThePageUnderTheLease).
+		"press": func(*trashed) map[string]any {
+			return map[string]any{"session": "nowhere", "lease": "none", "at": map[string]any{"pane": "p1"}}
+		},
+		"wheel": func(*trashed) map[string]any {
+			return map[string]any{"session": "nowhere", "lease": "none", "at": map[string]any{"pane": "p1"}, "dy": 1}
+		},
 		"move": func(tr *trashed) map[string]any {
 			return map[string]any{"items": []any{map[string]any{"id": tr.id, "x": 40, "y": 40}}}
 		},

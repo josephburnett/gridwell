@@ -330,8 +330,8 @@ func (a *App) drawSwapPreview(rd *rightDragState) {
 	a.cctx.Set("lineWidth", 1.0)
 	a.cctx.Call("setLineDash", jsArray(4, 4))
 	a.cctx.Call("strokeRect",
-		originRect.X+resizeBandPx+0.5, originRect.Y+resizeBandPx+0.5,
-		originRect.W-2*resizeBandPx-1, originRect.H-2*resizeBandPx-1)
+		originRect.X+pane.ResizeBandPx+0.5, originRect.Y+pane.ResizeBandPx+0.5,
+		originRect.W-2*pane.ResizeBandPx-1, originRect.H-2*pane.ResizeBandPx-1)
 	a.cctx.Call("setLineDash", jsArray())
 
 	destPane, destRect, ok := a.paneAtScreen(rd.curX, rd.curY)

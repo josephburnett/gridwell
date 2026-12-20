@@ -557,8 +557,13 @@ func (a *App) drawPane(p *pane.Pane, r pane.Rect) {
 
 	const inset = paneBorderPx
 	pscreen, shown := p.Screen(r)
-	a.sight.Pane(sight.Pane{ID: p.ID, Rect: sight.Rect(r), Focused: p.ID == a.tree.Focus, Anchor: p.Anchor(),
-		Path: p.Path(), Grid: gid, Content: p.ContentID(), Mode: p.TextMode})
+	seen := sight.Pane{ID: p.ID, Rect: sight.Rect(r), Focused: p.ID == a.tree.Focus, Anchor: p.Anchor(),
+		Path: p.Path(), Grid: gid, Content: p.ContentID(), Mode: p.TextMode}
+	if shown && p.ContentID() == "" {
+		x0, y0 := pscreen.CellToScreen(0, 0)
+		seen.Cells = &sight.Cells{X: x0, Y: y0, Size: pscreen.Cell()}
+	}
+	a.sight.Pane(seen)
 	withClip(a.cctx, r.X+inset, r.Y+inset, r.W-2*inset, r.H-2*inset, func() {
 		// A pane with no view has no cells to draw.
 		if !shown {
@@ -622,7 +627,7 @@ func (a *App) drawPane(p *pane.Pane, r pane.Rect) {
 					a.drawSourceHealthTint(nn, left, top, w, h)
 					a.drawDeadLink(nn, left, top, w, h)
 					a.sight.Tile(p.ID, sight.Tile{ID: n.Id, Kind: nn.Kind, Name: a.shownRow(nn).GetAltText(),
-						Rect: sight.Rect{X: left, Y: top, W: w, H: h}, Family: sight.FamilyWord(pane.TileFamily(nn)),
+						X: n.X, Y: n.Y, Rect: sight.Rect{X: left, Y: top, W: w, H: h}, Family: sight.FamilyWord(pane.TileFamily(nn)),
 						Selected: picked[n.Id], Focused: n.Id == selected, Link: dashed, Dead: a.deadLink(nn)})
 					if picked[n.Id] {
 						a.drawSelectionBorder(a.cctx, left, top, w, h)

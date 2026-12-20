@@ -192,6 +192,7 @@ what each one is called.
 | lease | The token an approved take answers, which every acting call on that screen carries and `release` gives back. | The web password; a claim. |
 | box | The orange border round the whole screen exactly while it is taken, with its label that takes it back (`theme.Palette.AgentControl`). | A notice; a pane border. |
 | command | An agent's word to one screen (`Command`), sent on its session's newest stream and answered by the page (`Answer`) with its verdict and sight. | A gesture; a write. |
+| target | What an agent's press or wheel is aimed at: a thing the sight drew, or a point (`sight.Target`), which the page turns into a screen point by the geometry its hit-tests read (`sight.Aim`). | A drop target; a claim. |
 | tmux | The tmux a shell tile names: by its own id, or for a copy by the id its source named. At most one tile live on it. | A session. |
 
 **The menu and the chrome**
@@ -819,8 +820,8 @@ These were decided deliberately. Do not reverse one without a new decision.
   can ask the node (Joe, 2026-12-19: "this set should essentially be full
   api access that any client gets"), less what is a screen's own (its
   pane tree, captures, visits, cookies, the content token), which `look`,
-  `take` and `release`, the sessions' tools, reach on the screen. It has eighteen tools (2026-10-18,
-  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `sources`, `read_grid`, `read_tiles`, `find`,
+  `take`, `release`, `press` and `wheel`, the sessions' tools, reach on the screen. It has twenty tools (2026-10-18,
+  2026-11-22, 2026-12-19): `sessions`, `look`, `take`, `release`, `press`, `wheel`, `sources`, `read_grid`, `read_tiles`, `find`,
   `write`, `create`, `set`, `rename`, `move`, `copy`, `delete`, `select`,
   `disable` and `dump`,
   and every write
@@ -999,7 +1000,26 @@ These were decided deliberately. Do not reverse one without a new decision.
   a restart do, and the user takes it back with Esc, Take back on the
   circle's menu, a press on the box's label, or any press or key of their
   own, a press main hears on a live view included, which then acts as it
-  always does (`sight.Hold.TakesBack`).
+  always does (`sight.Hold.TakesBack`). An agent holding a screen acts
+  with the user's own input (Joe, 2026-12-19: "same input is good."):
+  `press` and `wheel` carry the lease and a target, and the page plays
+  each as the mouse's events into its own handlers, one command at a time
+  in order, answering with the sight once nothing is in flight
+  (`sight.Busy`, which the e2e idle hook reads too). Its press is the
+  agent's, a third device beside the mouse and a finger, fixed at the
+  press (`dragdrop.Agent`), and the device axis holds it to the mouse's
+  one action but where shells are (Joe, 2026-12-19: "let's lift all but
+  shells. for both sets."): its right-drop onto a shell is refused
+  (`dragdrop.AgentNoShell`), told as every refused drop is, and its press
+  on a live terminal reaches the pane, never the terminal. A drop the
+  user would be told is refused is the command's refusal. Only the user's
+  own press answers a take-over or takes one back: an agent's on Approve,
+  Deny, the box's label or Take back does neither. The user's press or
+  key during a command takes the screen back first, and the command
+  answers taken back; that, or the agent's call ending, cancels what it
+  had in flight by the Esc path (`gesture.Escape`), so a half-done drag
+  snaps back, and the user's moves while the agent's button is held are
+  not its drag's (`sight.HearsPointer`).
 - An ephemeral visit is a tile with no home grid and no other difference
   (2026-10-20): a visit writes its address, title, freeze, name and content
   zoom wherever its row is, and offers the freeze gesture and the rename
