@@ -42,6 +42,9 @@ func TestView(t *testing.T) {
 		Label:          "desktop",
 		WorkspaceTiles: []string{"home/4", "p/9"},
 		ShownGridIds:   []string{"c/1", "g-w2", "g-w5", "home/1", "n/1", "p/1"},
+		// Of these, only a pane's grid and a door's child have their tiles'
+		// previews drawn.
+		PreviewedGridIds: []string{"c/1", "g-w5"},
 		Panes: []*gridwellv1.ViewPane{
 			{Id: first.ID, Anchor: "p/1", Path: []string{"w5"}, GridId: "g-w5"},
 			{Id: second.ID, Anchor: "n/1", Path: []string{"w2"}, ContentId: "t3", GridId: "g-w2", Focused: true},

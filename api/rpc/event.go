@@ -111,6 +111,9 @@ func EventKey(ev *pb.Event) string {
 	case *pb.Event_Control:
 		// The screen's whole state, so a newer one replaces it whole.
 		return "x/control"
+	case *pb.Event_Needed:
+		// The session's whole set, so a newer one replaces it whole.
+		return "n/needed"
 	}
 	return ""
 }

@@ -34,7 +34,9 @@ type farSubscription struct {
 	session string
 	grids   []string // the far node's own ids; guarded by Server.mu
 	tiles   []string // the link targets shown, as grids is
-	kick    chan struct{}
+	// previewed is the grids whose tiles' previews are drawn, as grids is.
+	previewed []string
+	kick      chan struct{}
 }
 
 func (f *farSubscription) poke() {
@@ -64,7 +66,7 @@ func (s *Server) farLocked(name string) *farSubscription {
 // passes each connection its part. It never dials: a share waits for the
 // connection's transport, whose tellFar sends it.
 func (s *Server) SetView(_ context.Context, req *gridwellv1.SetViewRequest) (*gridwellv1.SetViewResponse, error) {
-	grids, tiles := byConnection(req.GetShownGridIds()), byConnection(req.GetShownTileIds())
+	grids, tiles, previewed := byConnection(req.GetShownGridIds()), byConnection(req.GetShownTileIds()), byConnection(req.GetPreviewedGridIds())
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for name := range grids {
@@ -74,8 +76,8 @@ func (s *Server) SetView(_ context.Context, req *gridwellv1.SetViewRequest) (*gr
 		s.farLocked(name)
 	}
 	for name, f := range s.far {
-		if g, t := grids[name], tiles[name]; !slices.Equal(g, f.grids) || !slices.Equal(t, f.tiles) {
-			f.grids, f.tiles = g, t
+		if g, t, p := grids[name], tiles[name], previewed[name]; !slices.Equal(g, f.grids) || !slices.Equal(t, f.tiles) || !slices.Equal(p, f.previewed) {
+			f.grids, f.tiles, f.previewed = g, t, p
 			f.poke()
 		}
 	}
@@ -104,11 +106,11 @@ func (s *Server) tellFar(ctx context.Context, name string, client namespace.Name
 	told := false
 	for {
 		s.mu.Lock()
-		grids, tiles := slices.Clone(f.grids), slices.Clone(f.tiles)
+		grids, tiles, previewed := slices.Clone(f.grids), slices.Clone(f.tiles), slices.Clone(f.previewed)
 		s.mu.Unlock()
 		if len(grids) > 0 || len(tiles) > 0 || told {
 			cctx, cancel := context.WithTimeout(ctx, tellFarWait)
-			_, err := client.SetView(cctx, &gridwellv1.SetViewRequest{Session: f.session, Label: farLabel, ShownGridIds: grids, ShownTileIds: tiles})
+			_, err := client.SetView(cctx, &gridwellv1.SetViewRequest{Session: f.session, Label: farLabel, ShownGridIds: grids, ShownTileIds: tiles, PreviewedGridIds: previewed})
 			cancel()
 			told = len(grids) > 0 || len(tiles) > 0
 			switch {

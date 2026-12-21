@@ -22,8 +22,10 @@ import (
 // it, else "": shown, with the target of every link on it. A parked level's
 // tree is off screen and is not shown. leaf resolves a place to its grid id,
 // "" when it cannot yet; tiles is a grid's cached rows, nil when it is not
-// cached.
-func Showing(t *Tree, levels *Levels, laidOut map[string]Rect, leaf func(anchor string, path []string) string, tiles func(grid string) map[string]*gridwellv1.Tile, strip string) (grids, targets []string) {
+// cached. previewed is the shown grids whose tiles' previews are drawn: a
+// laid-out pane's grid, a door's child grid on its screen and the strip,
+// never the grid a pane in a content tile stands on nor a crumb's.
+func Showing(t *Tree, levels *Levels, laidOut map[string]Rect, leaf func(anchor string, path []string) string, tiles func(grid string) map[string]*gridwellv1.Tile, strip string) (grids, targets, previewed []string) {
 	link := func(n *gridwellv1.Tile) {
 		if n != nil && rpc.LeafLink(n) {
 			targets = append(targets, n.LinkTargetId)
@@ -38,7 +40,7 @@ func Showing(t *Tree, levels *Levels, laidOut map[string]Rect, leaf func(anchor 
 		}
 	}
 	if strip != "" {
-		grids = append(grids, strip)
+		grids, previewed = append(grids, strip), append(previewed, strip)
 		for _, n := range tiles(strip) {
 			link(n)
 		}
@@ -57,6 +59,7 @@ func Showing(t *Tree, levels *Levels, laidOut map[string]Rect, leaf func(anchor 
 			link(tiles(g)[c])
 			return
 		}
+		previewed = append(previewed, g)
 		ps, ok := p.Screen(r)
 		if !ok {
 			return
@@ -67,13 +70,14 @@ func Showing(t *Tree, levels *Levels, laidOut map[string]Rect, leaf func(anchor 
 			}
 			link(n)
 			if rpc.IsDoorKind(n.Kind) && n.ChildGridId != "" {
-				grids = append(grids, n.ChildGridId)
+				grids, previewed = append(grids, n.ChildGridId), append(previewed, n.ChildGridId)
 			}
 		}
 	})
 	slices.Sort(grids)
 	slices.Sort(targets)
-	return slices.Compact(grids), slices.Compact(targets)
+	slices.Sort(previewed)
+	return slices.Compact(grids), slices.Compact(targets), slices.Compact(previewed)
 }
 
 // Screen is p laid out at r, in the shape dragdrop measures; false when p

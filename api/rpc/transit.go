@@ -244,6 +244,9 @@ func QualifyEventIDs(prefix string, ev *pb.Event, qualifyTile func(*pb.Tile) *pb
 	case *pb.Event_Control:
 		// The screen's own control state, as a command is the screen's.
 		return &pb.Event{Payload: &pb.Event_Control{Control: proto.CloneOf(p.Control)}}
+	case *pb.Event_Needed:
+		// The screen's own, as a command is.
+		return &pb.Event{Payload: &pb.Event_Needed{Needed: proto.CloneOf(p.Needed)}}
 	}
 	return ev
 }

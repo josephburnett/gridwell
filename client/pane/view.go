@@ -10,12 +10,13 @@ import (
 // the window is inside; label; and Showing. leaf, tiles and strip are
 // Showing's.
 func View(t *Tree, levels *Levels, laidOut map[string]Rect, label string, leaf func(anchor string, path []string) string, tiles func(grid string) map[string]*gridwellv1.Tile, strip string) *gridwellv1.SetViewRequest {
-	shown, targets := Showing(t, levels, laidOut, leaf, tiles, strip)
+	shown, targets, previewed := Showing(t, levels, laidOut, leaf, tiles, strip)
 	v := &gridwellv1.SetViewRequest{
-		Label:          label,
-		WorkspaceTiles: levels.TileIDs(),
-		ShownGridIds:   shown,
-		ShownTileIds:   targets,
+		Label:            label,
+		WorkspaceTiles:   levels.TileIDs(),
+		ShownGridIds:     shown,
+		ShownTileIds:     targets,
+		PreviewedGridIds: previewed,
 	}
 	t.Walk(func(p *Pane) {
 		if _, ok := laidOut[p.ID]; !ok {

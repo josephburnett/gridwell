@@ -78,19 +78,24 @@ func (rt *router) SetView(_ context.Context, req *pb.SetViewRequest) (*pb.SetVie
 	}
 	trace.Emit("view", "set", viewLine(req), map[string]string{
 		"session": req.GetSession(), "label": req.GetLabel(), "levels": strings.Join(req.GetWorkspaceTiles(), " "),
+		"shown": strings.Join(req.GetShownGridIds(), " "),
 	})
 	rt.srv.subscription.Set(req.GetSession(), req)
 	return &pb.SetViewResponse{}, nil
 }
 
 // viewLine is a view's panes for the trace, one word each: id=grid, then
-// +content when inside one, and * on the focused pane.
+// +content when inside one, ~tile when it holds that tile live, and * on the
+// focused pane.
 func viewLine(v *pb.SetViewRequest) string {
 	words := make([]string, 0, len(v.GetPanes()))
 	for _, p := range v.GetPanes() {
 		w := p.GetId() + "=" + p.GetGridId()
 		if c := p.GetContentId(); c != "" {
 			w += "+" + c
+		}
+		if l := p.GetLiveTileId(); l != "" {
+			w += "~" + l
 		}
 		if p.GetFocused() {
 			w += "*"
@@ -128,6 +133,7 @@ func (s *Server) spreadSubscription(union *pb.SetViewRequest) {
 	}
 	cut(union.ShownGridIds, func(v *pb.SetViewRequest) *[]string { return &v.ShownGridIds })
 	cut(union.ShownTileIds, func(v *pb.SetViewRequest) *[]string { return &v.ShownTileIds })
+	cut(union.PreviewedGridIds, func(v *pb.SetViewRequest) *[]string { return &v.PreviewedGridIds })
 	// A refusal is the namespace's own news, on its stream (namespace.Namespace).
 	for _, n := range s.namespaces() {
 		_, err := n.NS.SetView(context.Background(), cmp.Or(shares[owner{n.UUID, n.Transit}], &pb.SetViewRequest{}))

@@ -971,6 +971,11 @@ message SetViewRequest {
   // shows as the tiles themselves: the source owning each watches it as it
   // watches a grid it shows, the files its directory.
   repeated string shown_tile_ids      = 6;
+  // previewed_grid_ids is the shown grids whose tiles' previews the session
+  // draws: a pane's grid and a door's child grid on screen, never the grid a
+  // crumb or a pane in a content tile stands on. A live tile on one is needed
+  // (subscription.needOf), and a node's share carries it to the far node.
+  repeated string previewed_grid_ids  = 7;
 }
 message SetViewResponse {}
 
@@ -989,6 +994,11 @@ message ViewPane {
   string          grid_id    = 5;
   bool            focused    = 6;
   reserved 7; // layout_pane_id
+  // live_tile_id is the tile whose live page or terminal the pane holds, a
+  // link's target for a link, and live_grid_id the grid that tile sits on;
+  // both "" while the pane holds none (a grid, a text, a frozen tile).
+  string          live_tile_id = 8;
+  string          live_grid_id = 9;
 }
 
 // DisableSource switches off a connection this node declares, named as its
@@ -1077,7 +1087,16 @@ message Event {
     SelectionChanged selection_changed = 6;
     Command command = 7;
     Control control = 8;
+    Needed needed = 9;
   }
+}
+
+// Needed is the tiles a session holds live whose preview another screen
+// shows, told on the session's newest stream each time the set changes
+// (subscription.Book): while a tile is in it, the screen holding it writes
+// its preview on a change, at most every cadence.PreviewNeededMs.
+message Needed {
+  repeated string tile_ids = 1;
 }
 
 // Control is a screen's control state, told on its session's newest stream:

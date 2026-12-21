@@ -2,7 +2,8 @@
 // view (SetView), counted while that session's event stream is open and
 // listed away for AwayFor after its last stream closes, and the union of every
 // counted view's shown grids and link targets, which is what the node's
-// sources are asked to watch. It lives in memory only; nothing here is a node fact.
+// sources are asked to watch, and which live tiles another screen needs the
+// preview of (needOf). It lives in memory only; nothing here is a node fact.
 package subscription
 
 import (
@@ -45,6 +46,8 @@ type session struct {
 	expired bool      // its expiry is recorded
 	open    []*stream // its streams that take commands, oldest first
 	ctl     *control  // an agent's ask or take of its screen; nil is free
+	needed  []string  // its live tiles another screen shows, as last derived (needOf)
+	toldOn  *stream   // the stream last told needed; nil when none was
 }
 
 // Session is one session's view as the node holds it: read-only, and its
@@ -184,15 +187,21 @@ func traced(id string, s *session, state string) {
 
 func (b *Book) recount() {
 	u := &pb.SetViewRequest{}
-	for _, s := range b.sessions {
+	counted := map[string]*pb.SetViewRequest{}
+	for id, s := range b.sessions {
 		if s.streams > 0 {
+			counted[id] = s.view
 			u.ShownGridIds = append(u.ShownGridIds, s.view.GetShownGridIds()...)
 			u.ShownTileIds = append(u.ShownTileIds, s.view.GetShownTileIds()...)
+			u.PreviewedGridIds = append(u.PreviewedGridIds, s.view.GetPreviewedGridIds()...)
 		}
 	}
 	slices.Sort(u.ShownGridIds)
 	slices.Sort(u.ShownTileIds)
+	slices.Sort(u.PreviewedGridIds)
+	u.PreviewedGridIds = slices.Compact(u.PreviewedGridIds)
 	u.ShownGridIds, u.ShownTileIds = slices.Compact(u.ShownGridIds), slices.Compact(u.ShownTileIds)
+	b.tellNeedLocked(counted)
 	if proto.Equal(u, b.union) {
 		return
 	}

@@ -254,6 +254,8 @@ func payloadOf(ev *pb.Event) (name, id string) {
 		return "command " + p.Command.GetKind(), p.Command.GetId()
 	case *pb.Event_Control:
 		return "control " + p.Control.GetState(), p.Control.GetAskId()
+	case *pb.Event_Needed:
+		return "needed", strings.Join(p.Needed.GetTileIds(), " ")
 	case *pb.Event_SourceHealth:
 		h := "namespace unhealthy"
 		if p.SourceHealth.GetHealthy() {
