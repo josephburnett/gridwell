@@ -57,8 +57,8 @@ type Layout struct {
 	Sections []int
 	// Slots, non-nil when the first section is the templates, is the slot
 	// of each of its items after the first, the copy swatch: that section
-	// is the templates grid drawn as a grid, five slot columns a row
-	// (rpc.TemplateCell), the copy swatch to the left of its bottom row.
+	// is the templates grid drawn as a grid (rpc.TemplateCell), the copy
+	// swatch in its upper left cell.
 	Slots []int
 	// Toggle is Show's answer. The strip sits above the primitives in either
 	// fold state.
@@ -69,9 +69,8 @@ type Layout struct {
 }
 
 // stripRow is one row of the strip: the first item's index, how many, and
-// how many columns wide it is drawn. A templates row holds no run of items
-// (TileRect places them by slot), and its width is the copy swatch's column
-// and the slots'.
+// how many columns wide it is drawn. A templates row holds no run of items:
+// TileRect places them by slot.
 type stripRow struct {
 	start, n, cols int
 	templates      bool
@@ -86,7 +85,8 @@ func (l Layout) TemplateRows() int {
 	for _, s := range l.Slots {
 		top = max(top, s)
 	}
-	return top/rpc.TemplateCols + 1
+	_, y := rpc.TemplateCell(top)
+	return int(y) + 1
 }
 
 func (l Layout) stripRows() []stripRow {
@@ -96,7 +96,7 @@ func (l Layout) stripRows() []stripRow {
 		n = min(n, l.NumTiles-start)
 		if k == 0 && l.templated() {
 			for range l.TemplateRows() {
-				rows = append(rows, stripRow{start, n, rpc.TemplateCols + 1, true})
+				rows = append(rows, stripRow{start, n, rpc.TemplateCols, true})
 			}
 			start += n
 			continue
@@ -173,15 +173,15 @@ func (l Layout) StripRect() Rect {
 	return Rect{X: pop.X, Y: l.stripTop() - l.Cfg.GapPx/2, W: pop.W, H: float64(rows) * l.pitch()}
 }
 
-// TemplatesRect is the templates' grid, every slot row, scrolled: the
-// cells are pitch-square and touch, as a grid pane's do. The zero rect
-// with no templates section.
+// TemplatesRect is the templates' grid, every row, scrolled, the copy
+// swatch's cell its upper left: the cells are pitch-square and touch, as a
+// grid pane's do. The zero rect with no templates section.
 func (l Layout) TemplatesRect() Rect {
 	if !l.templated() {
 		return Rect{}
 	}
 	p := l.pitch()
-	return Rect{X: l.rowX(rpc.TemplateCols+1) + 1.5*l.Cfg.GapPx + l.TilePx(), Y: l.rowTop(0) - l.Cfg.GapPx/2,
+	return Rect{X: l.rowX(rpc.TemplateCols) + l.Cfg.GapPx/2, Y: l.rowTop(0) - l.Cfg.GapPx/2,
 		W: rpc.TemplateCols * p, H: float64(l.TemplateRows()) * p}
 }
 
@@ -189,19 +189,31 @@ func (l Layout) TemplatesRect() Rect {
 func (l Layout) SlotRect(s int) Rect {
 	g, p := l.TemplatesRect(), l.pitch()
 	x, y := rpc.TemplateCell(s)
-	return Rect{X: g.X + float64(x)*p, Y: g.Y + float64(l.TemplateRows()-1+int(y))*p, W: p, H: p}
+	return Rect{X: g.X + float64(x)*p, Y: g.Y + float64(y)*p, W: p, H: p}
 }
 
-// SlotAt is the slot under (x, y), false off the templates' grid or
-// outside the strip's visible band.
+// SlotRects is every slot the templates' rows show, by slot: all their cells
+// but the copy swatch's.
+func (l Layout) SlotRects() []Rect {
+	var out []Rect
+	for g := l.TemplatesRect(); ; {
+		r := l.SlotRect(len(out))
+		if r.Y >= g.Y+g.H {
+			return out
+		}
+		out = append(out, r)
+	}
+}
+
+// SlotAt is the slot under (x, y), false off the templates' grid, on the copy
+// swatch's cell or outside the strip's visible band.
 func (l Layout) SlotAt(x, y float64) (int, bool) {
 	g := l.TemplatesRect()
 	if !g.Contains(x, y) || !l.StripRect().Contains(x, y) {
 		return 0, false
 	}
 	p := l.pitch()
-	col, row := int64((x-g.X)/p), int64((y-g.Y)/p)
-	return rpc.TemplateSlot(col, row-int64(l.TemplateRows()-1))
+	return rpc.TemplateSlot(int64((x-g.X)/p), int64((y-g.Y)/p))
 }
 
 func (l Layout) PlusCenter() (cx, cy float64) {
@@ -233,7 +245,7 @@ func (l Layout) PopoverRect() Rect {
 
 // TileRect centers each row in the popover, so a short row sits under the
 // middle of a wider one. A template is its slot's cell, and the copy swatch
-// sits left of the bottom slot row. A strip item's rect is scrolled, and may
+// sits in the templates' upper left one. A strip item's rect is scrolled, and may
 // lie outside StripRect.
 func (l Layout) TileRect(i int) Rect {
 	tile := l.TilePx()
@@ -242,7 +254,7 @@ func (l Layout) TileRect(i int) Rect {
 		if i > 0 {
 			return l.SlotRect(l.Slots[i-1])
 		}
-		return Rect{X: l.rowX(rpc.TemplateCols+1) + gap, Y: l.rowTop(l.TemplateRows() - 1), W: tile, H: tile}
+		return Rect{X: l.rowX(rpc.TemplateCols) + gap, Y: l.rowTop(0), W: tile, H: tile}
 	}
 	y, col, count := l.bottomY(), i-l.stripCount(), l.bottomCount()
 	for r, row := range l.stripRows() {

@@ -75,10 +75,11 @@ ordinary home grid no gesture navigates to. read_grid with the id templates
 reads it, and its answer names the grid's id: copy onto it makes a template,
 and move, copy and delete take a template like any tile.
 The grid is the menu's strip: five columns of one-cell tiles, slot 0 at x 4,
-y 0, the bottom row filling leftwards to x 0 and then the row above, y -1. A
+y 0, the top row filling leftwards to x 1, since x 0 there is the copy
+swatch's, and then the row below, y 1, from x 4 to x 0. A
 tile lands there one cell whatever its shape, at the cell at or near names,
-else at the lowest empty slot; a cell off the five columns or below row 0
-is refused, and so is a resize there.`
+else at the lowest empty slot; a cell off the five columns, above row 0
+or the copy swatch's is refused, and so is a resize there.`
 
 // references is the section docs/mcp.md says word for word under "Gridwell
 // references".

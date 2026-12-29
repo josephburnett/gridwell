@@ -65,7 +65,7 @@ func sizeFixture(t *testing.T) (s *Store, path string, garbage map[string]bool) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateText(ctx, templates, 0, 0, 1, 1, []byte("a template")); err != nil {
+	if _, err := s.CreateText(ctx, templates, 4, 0, 1, 1, []byte("a template")); err != nil {
 		t.Fatal(err)
 	}
 	tdoor, err := s.CreateDoor(ctx, templates, 1, 0, 1, 1, "", false)

@@ -1547,6 +1547,77 @@ func init() {
 			}
 		},
 	})
+
+	// v25: the templates' rows run down from the copy swatch's, each keeping
+	// its column, and only the one in the copy swatch's cell takes a slot;
+	// every other row stays as it was.
+	var homeV24 []string
+	migrationFixtures = append(migrationFixtures, migrationFixture{
+		version: 25,
+		seed: func(t *testing.T, db *sql.DB, rootID string) {
+			t.Helper()
+			seedTemplates(t, db, [][2]int64{{4, 0}, {2, 0}, {0, 0}, {4, -1}, {0, -1}, {3, -2}})
+			if _, err := db.Exec(`INSERT INTO tiles (grid_id, kind, x, y, w, h, alt_text, created_at, updated_at)
+				VALUES (?, 'text', 95, -9, 2, 3, 'v24 home tile', 100, 100)`, rootID); err != nil {
+				t.Fatal(err)
+			}
+			homeV24 = homeRows(t, db)
+		},
+		verify: func(t *testing.T, db *sql.DB) {
+			t.Helper()
+			want := [][2]int64{{4, 0}, {2, 0}, {3, 0}, {4, 1}, {0, 1}, {3, 2}}
+			if got := templateCells(t, db); !reflect.DeepEqual(got, want) {
+				t.Errorf("templates = %v, want %v", got, want)
+			}
+			moved := 0
+			for i, row := range homeRows(t, db) {
+				if row != homeV24[i] {
+					moved++
+				}
+			}
+			if moved != 4 {
+				t.Errorf("%d rows changed, want the four templates off the top row or under the copy swatch", moved)
+			}
+		},
+	})
+}
+
+// seedTemplates makes a templates grid holding one text at each cell.
+func seedTemplates(t *testing.T, db *sql.DB, cells [][2]int64) {
+	t.Helper()
+	res, err := db.Exec(`INSERT INTO grids (created_at, updated_at) VALUES (100, 100)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grid := mustID(t, res)
+	if _, err := db.Exec(`INSERT OR REPLACE INTO system (key, value) VALUES (?, ?)`, systemKeyTemplatesGridID, grid); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cells {
+		if _, err := db.Exec(`INSERT INTO tiles (grid_id, kind, x, y, w, h, alt_text, created_at, updated_at)
+			VALUES (?, 'text', ?, ?, 1, 1, 'a template', 100, 100)`, grid, c[0], c[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// templateCells is each template's cell, in id order.
+func templateCells(t *testing.T, db *sql.DB) [][2]int64 {
+	t.Helper()
+	rows, err := db.Query(`SELECT x, y FROM tiles WHERE grid_id = (SELECT value FROM system WHERE key = ?) ORDER BY id`, systemKeyTemplatesGridID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out [][2]int64
+	for rows.Next() {
+		var c [2]int64
+		if err := rows.Scan(&c[0], &c[1]); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // homeRows is every home tile and grid row as the columns both v22 and v23

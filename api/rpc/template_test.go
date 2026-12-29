@@ -6,21 +6,25 @@ import (
 	gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 )
 
-// TestTemplateSlotsFillBottomRowRightToLeft pins the fill order: slot 0 the
-// bottom row's rightmost, the row filled leftwards, then the row above.
-func TestTemplateSlotsFillBottomRowRightToLeft(t *testing.T) {
-	want := [][2]int64{{4, 0}, {3, 0}, {2, 0}, {1, 0}, {0, 0}, {4, -1}, {3, -1}}
+// TestTemplateSlotsFillTopRowRightToLeft pins the fill order: slot 0 the top
+// row's rightmost, the row filled leftwards up to the copy swatch's cell,
+// which is no slot, then each row below, five slots each.
+func TestTemplateSlotsFillTopRowRightToLeft(t *testing.T) {
+	want := [][2]int64{{4, 0}, {3, 0}, {2, 0}, {1, 0}, {4, 1}, {3, 1}, {2, 1}, {1, 1}, {0, 1}, {4, 2}}
 	for s, c := range want {
 		if x, y := TemplateCell(s); x != c[0] || y != c[1] {
 			t.Errorf("TemplateCell(%d) = (%d,%d), want (%d,%d)", s, x, y, c[0], c[1])
 		}
-		if got, ok := TemplateSlot(c[0], c[1]); !ok || got != s {
-			t.Errorf("TemplateSlot(%d,%d) = %d,%v, want %d", c[0], c[1], got, ok, s)
+	}
+	for s := range 21 {
+		x, y := TemplateCell(s)
+		if got, ok := TemplateSlot(x, y); !ok || got != s {
+			t.Errorf("TemplateSlot(%d,%d) = %d,%v, want %d", x, y, got, ok, s)
 		}
 	}
-	for _, c := range [][2]int64{{-1, 0}, {5, 0}, {0, 1}} {
+	for _, c := range [][2]int64{{0, 0}, {-1, 0}, {5, 0}, {4, -1}, {0, -1}} {
 		if _, ok := TemplateSlot(c[0], c[1]); ok {
-			t.Errorf("(%d,%d) is a slot; it is off the strip", c[0], c[1])
+			t.Errorf("(%d,%d) is a slot; it is not one of the strip's", c[0], c[1])
 		}
 	}
 }
@@ -39,8 +43,8 @@ func TestTemplateFreeSlotIsTheLowestEmpty(t *testing.T) {
 	if s := TemplateFreeSlot([]*gridwellv1.Tile{at(0), at(1), at(3)}); s != 2 {
 		t.Errorf("lands at %d, want the hole at 2", s)
 	}
-	if s := TemplateFreeSlot([]*gridwellv1.Tile{at(0), at(1), at(2), at(3), at(4)}); s != 5 {
-		t.Errorf("a full bottom row lands at %d, want 5, the row above", s)
+	if s := TemplateFreeSlot([]*gridwellv1.Tile{at(0), at(1), at(2), at(3)}); s != 4 {
+		t.Errorf("a full top row lands at %d, want 4, the row below", s)
 	}
 }
 
@@ -54,10 +58,10 @@ func TestTemplatePlacementIsOneCellInTheStrip(t *testing.T) {
 	if _, _, why := TemplatePlacement(false, 4, 0, 2, 1); why != TemplateNoResize {
 		t.Errorf("a resize = %q, want %q", why, TemplateNoResize)
 	}
-	if _, _, why := TemplatePlacement(false, 3, -2, 1, 1); why != "" {
+	if _, _, why := TemplatePlacement(false, 3, 2, 1, 1); why != "" {
 		t.Errorf("a move within the strip = %q, want it to land", why)
 	}
-	for _, c := range [][2]int64{{5, 0}, {0, 1}, {-1, -1}} {
+	for _, c := range [][2]int64{{5, 0}, {0, 0}, {4, -1}, {-1, 1}} {
 		if _, _, why := TemplatePlacement(true, c[0], c[1], 1, 1); why != TemplateOffStrip {
 			t.Errorf("(%d,%d) = %q, want %q", c[0], c[1], why, TemplateOffStrip)
 		}

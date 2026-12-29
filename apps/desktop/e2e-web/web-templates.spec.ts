@@ -96,7 +96,7 @@ test('touch: a finger makes, visits, moves, copies and deletes a template', asyn
   await expect.poll(async () => tileAt(await gw.getGrid(home.gridID), 'text', cx + 2, cy)?.id, { message: 'the drag moved it' }).toBe(tpl.id);
 
   // A template dragged to the trashcan is deleted.
-  const doomed = await createText(origin, tg, 0, 0, 'doomed');
+  const doomed = await createText(origin, tg, ...templateCell(0), 'doomed');
   await openStrip(gw, window);
   item = await stripItem(gw, (i) => i.template === doomed.id, 'the template to delete');
   const menu = await gw.menu();

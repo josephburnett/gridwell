@@ -25,7 +25,7 @@ const applicationID = 0x4757654C // "GWeL"
 // migrations plus one test fixture. TestSchemaEquivalence proves a fresh Open
 // equals tablesV1 plus the full chain, which is what makes the fresh-DB stamp
 // shortcut sound. The contract is CLAUDE.md in this directory.
-const schemaVersion = 24
+const schemaVersion = 25
 
 // SchemaVersion is the schema generation this binary reads and writes.
 func SchemaVersion() int { return schemaVersion }
@@ -149,41 +149,57 @@ var migrations = []migration{
 	// is a file's" in both tables. Every home row stays byte for byte.
 	{to: 23, run: migrateV23},
 	// v24: the templates grid is the + menu's strip, one-cell tiles in five
-	// columns (rpc.TemplateCell; Joe, 2026-12-02). A conversion, not a drop:
-	// every template stays, oldest first into slot 0 by id, made 1x1.
+	// columns (Joe, 2026-12-02). A conversion, not a drop: every template
+	// stays, made 1x1, oldest first by id from (4, 0) leftwards and up.
 	{to: 24, run: migrateV24},
+	// v25: the strip's rows run down from the copy swatch's, which has cell
+	// (0, 0) (rpc.TemplateCell; Joe, 2026-12-28). A conversion, not a drop:
+	// each template keeps its column and its row's order flips; one in the
+	// copy swatch's cell takes the lowest empty slot.
+	{to: 25, run: migrateV25},
 }
 
-// migrateV24 lays the templates out in their slots; see the chain entry. A
-// file whose templates grid Open has not minted yet holds no template.
+// migrateV24 lays the templates out in the slots of its day, by arithmetic
+// of its own, so v25 reads one layout whichever build ran v24; see the chain
+// entry. A file whose templates grid Open has not minted yet holds none.
 func migrateV24(ctx context.Context, tx *sql.Tx) error {
 	grid, ok, err := systemValue(ctx, tx, systemKeyTemplatesGridID)
 	if err != nil || !ok {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM tiles WHERE grid_id = ? ORDER BY id`, grid)
+	ids, err := tileIDs(ctx, tx, `grid_id = ?`, grid)
 	if err != nil {
 		return err
 	}
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return err
-		}
-		ids = append(ids, id)
-	}
-	if err := rows.Close(); err != nil {
-		return err
-	}
 	for slot, id := range ids {
-		x, y := rpc.TemplateCell(slot)
+		x, y := 4-slot%5, -(slot / 5)
 		if _, err := tx.ExecContext(ctx, `UPDATE tiles SET x = ?, y = ?, w = 1, h = 1 WHERE id = ?`, x, y, id); err != nil {
 			return fmt.Errorf("v24 template %d into slot %d: %w", id, slot, err)
 		}
 	}
 	return nil
+}
+
+// migrateV25 turns the templates' rows top down; see the chain entry.
+func migrateV25(ctx context.Context, tx *sql.Tx) error {
+	grid, ok, err := systemValue(ctx, tx, systemKeyTemplatesGridID)
+	if err != nil || !ok {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE tiles SET y = -y WHERE grid_id = ? AND y < 0`, grid); err != nil {
+		return err
+	}
+	for slot := 0; ; slot++ {
+		x, y := rpc.TemplateCell(slot)
+		held, err := tileIDs(ctx, tx, `grid_id = ? AND x = ? AND y = ?`, grid, x, y)
+		if err != nil {
+			return err
+		}
+		if len(held) == 0 {
+			_, err := tx.ExecContext(ctx, `UPDATE tiles SET x = ?, y = ? WHERE grid_id = ? AND x = 0 AND y = 0`, x, y, grid)
+			return err
+		}
+	}
 }
 
 // respelledKinds maps a kind as a released binary stored it to the kind this

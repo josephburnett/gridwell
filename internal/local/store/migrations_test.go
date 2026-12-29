@@ -134,6 +134,30 @@ func TestPerMigration(t *testing.T) {
 	}
 }
 
+// The templates of a file from before v24 land where a file v24 already laid
+// out does: v24 lays them by its own arithmetic, never the current rule's,
+// and v25 flips that. One row with nothing in the copy swatch's cell is
+// where v25 leaves it.
+func TestMigrateV25AfterV24(t *testing.T) {
+	for n, want := range map[int][][2]int64{
+		3: {{4, 0}, {3, 0}, {2, 0}},
+		7: {{4, 0}, {3, 0}, {2, 0}, {1, 0}, {2, 1}, {4, 1}, {3, 1}},
+	} {
+		db, _ := buildDBAtV1(t, filepath.Join(t.TempDir(), "templates.db"))
+		applyMigrationsUpTo(t, db, 23)
+		seedTemplates(t, db, make([][2]int64, n))
+		applyMigrationsUpTo(t, db, 24)
+		before := homeRows(t, db)
+		applyMigrationsUpTo(t, db, 25)
+		if got := templateCells(t, db); !reflect.DeepEqual(got, want) {
+			t.Errorf("%d templates = %v, want %v", n, got, want)
+		}
+		if n == 3 && !reflect.DeepEqual(homeRows(t, db), before) {
+			t.Error("v25 changed a file with one row and nothing in the copy swatch's cell")
+		}
+	}
+}
+
 // The production engine end-to-end with a synthetic two-step chain against a
 // frozen-v1 file: columns added, user_version stamped, data preserved, and the
 // re-run idempotent.

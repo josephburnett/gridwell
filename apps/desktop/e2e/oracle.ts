@@ -419,14 +419,16 @@ export async function trashed(origin: string, tileId: string): Promise<Tile | un
   return months.includes(String(row.gridId)) ? row : undefined;
 }
 
-// A text tile with body, made as an agent makes one: the create, then the
-// write that claims the version it answered.
-// The cell of slot s on the templates grid, rpc.TemplateCell: slot 0 the
-// bottom row's rightmost, the row filling leftwards, then the row above.
+// The cell of slot s on the templates grid, rpc.TemplateCell: slot 0 the top
+// row's rightmost, the row filling leftwards to the copy swatch's cell, then
+// the row below, five slots.
 export function templateCell(s: number): [number, number] {
-  return [4 - (s % 5), -Math.floor(s / 5)];
+  const n = s < 4 ? s : s + 1;
+  return [4 - (n % 5), Math.floor(n / 5)];
 }
 
+// A text tile with body, made as an agent makes one: the create, then the
+// write that claims the version it answered.
 export async function createText(origin: string, gridId: string, x: number, y: number, body: string): Promise<Tile> {
   const res = await fetch(`${origin}/${SERVICE}/CreateTile`, {
     method: 'POST',

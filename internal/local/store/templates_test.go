@@ -65,7 +65,9 @@ func TestTemplatesGridHoldsOneCellTilesInTheStrip(t *testing.T) {
 	_, err = s.MoveTile(ctx, &gridwellv1.MoveTileRequest{TileId: moved.Id, GridId: templates, X: 5, Y: 0, W: 1, H: 1,
 		Claim: rpc.PlacementOf(moved)})
 	refused(t, err, rpc.TemplateOffStrip)
-	_, err = s.CopyTile(ctx, &gridwellv1.CopyTileRequest{TileId: created.Id, DestGridId: templates, X: 0, Y: 1})
+	_, err = s.CopyTile(ctx, &gridwellv1.CopyTileRequest{TileId: created.Id, DestGridId: templates, X: 4, Y: -1})
+	refused(t, err, rpc.TemplateOffStrip)
+	_, err = s.CreateText(ctx, templates, 0, 0, 1, 1, []byte("under the copy swatch"))
 	refused(t, err, rpc.TemplateOffStrip)
 
 	out, err := s.MoveTile(ctx, &gridwellv1.MoveTileRequest{TileId: moved.Id, GridId: root, X: 0, Y: 0, W: 1, H: 1,

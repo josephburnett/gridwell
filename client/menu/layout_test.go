@@ -2,6 +2,8 @@ package menu
 
 import (
 	"testing"
+
+	"github.com/josephburnett/gridwell/api/rpc"
 )
 
 func makeLayout() Layout {
@@ -348,41 +350,34 @@ func templatedLayout(slots ...int) Layout {
 }
 
 // TestTemplatesAreAGridRightAligned pins the templates' geometry: slot 0 the
-// bottom row's rightmost cell, the row filling leftwards, the next slot row
-// above it, cells pitch-square and touching, the copy swatch left of the
-// bottom row, and the swatches' and primitives' rows as before.
+// top row's rightmost cell, the row filling leftwards to the copy swatch in
+// the upper left cell, the next slot row below it, cells pitch-square and
+// touching, and the swatches' and primitives' rows as before.
 func TestTemplatesAreAGridRightAligned(t *testing.T) {
-	l := templatedLayout(0, 1, 5)
+	l := templatedLayout(0, 1, 4)
 	pitch := l.TilePx() + l.Cfg.GapPx
-	s0, s1, s5 := l.TileRect(1), l.TileRect(2), l.TileRect(3)
+	s0, s1, s4 := l.TileRect(1), l.TileRect(2), l.TileRect(3)
 	if s0.W != pitch || s0.H != pitch {
 		t.Errorf("a slot is %vx%v, want the pitch %v square", s0.W, s0.H, pitch)
 	}
 	if s1.X != s0.X-pitch || s1.Y != s0.Y {
 		t.Errorf("slot 1 = %+v, want just left of slot 0 %+v", s1, s0)
 	}
-	if s5.X != s0.X || s5.Y != s0.Y-pitch {
-		t.Errorf("slot 5 = %+v, want just above slot 0 %+v", s5, s0)
+	if s4.X != s0.X || s4.Y != s0.Y+pitch {
+		t.Errorf("slot 4 = %+v, want just below slot 0 %+v", s4, s0)
 	}
 	g := l.TemplatesRect()
-	if g.X+g.W != s0.X+s0.W || g.Y != s5.Y || g.H != 2*pitch {
-		t.Errorf("the grid %+v does not end at slot 0 %+v and start at slot 5's row %+v", g, s0, s5)
+	if g.X+g.W != s0.X+s0.W || g.Y != s0.Y || g.H != 2*pitch {
+		t.Errorf("the grid %+v does not start at slot 0's row %+v and end at slot 4's %+v", g, s0, s4)
 	}
 	cp := l.TileRect(0)
-	if cp.X+cp.W > g.X || cp.Y < s0.Y || cp.Y+cp.H > s0.Y+s0.H {
-		t.Errorf("the copy swatch %+v is not left of the bottom slot row %+v", cp, s0)
-	}
-	pop := l.PopoverRect()
-	if got, want := pop.W, l.rowWidthPx(6); got != want {
-		t.Errorf("popover width = %v, want six columns %v: the copy swatch costs a column, no row", got, want)
-	}
 	for i := range l.NumTiles {
 		r := l.TileRect(i)
 		if got := l.TileIndexAt(r.X+r.W/2, r.Y+r.H/2); got != i {
 			t.Errorf("TileIndexAt center of item %d = %d", i, got)
 		}
 	}
-	for _, s := range []int{0, 1, 2, 5, 9} {
+	for _, s := range []int{0, 1, 2, 4, 8} {
 		r := l.SlotRect(s)
 		if got, ok := l.SlotAt(r.X+r.W/2, r.Y+r.H/2); !ok || got != s {
 			t.Errorf("SlotAt the center of slot %d = %d, %v", s, got, ok)
@@ -390,6 +385,48 @@ func TestTemplatesAreAGridRightAligned(t *testing.T) {
 	}
 	if _, ok := l.SlotAt(cp.X+cp.W/2, cp.Y+cp.H/2); ok {
 		t.Error("the copy swatch is a slot")
+	}
+	if n := len(l.SlotRects()); n != 9 {
+		t.Errorf("two rows draw %d slots, want every cell but the copy swatch's, 9", n)
+	}
+}
+
+// TestCopySwatchIsUpperLeftAndNoTemplateMoves pins, for any number of
+// templates, that opening the strip leaves the menu as wide as the
+// primitives, that the copy swatch is the upper left cell of the templates'
+// grid and the strip opens showing it, and that each template is at its own
+// cell, so making another moves none (Joe, 2026-12-28).
+func TestCopySwatchIsUpperLeftAndNoTemplateMoves(t *testing.T) {
+	folded := makeLayout()
+	folded.NumTiles = 5
+	var slots []int
+	for n, rows := range []int{1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3} {
+		l := templatedLayout(slots...)
+		if got, want := l.PopoverRect().W, folded.PopoverRect().W; got != want {
+			t.Errorf("%d templates: the open menu is %v wide, folded %v", n, got, want)
+		}
+		if got := l.TemplateRows(); got != rows {
+			t.Errorf("%d templates take %d rows, want %d", n, got, rows)
+		}
+		g, plus := l.TemplatesRect(), l.TileRect(0)
+		gap, pitch := l.Cfg.GapPx, l.TilePx()+l.Cfg.GapPx
+		if want := (Rect{X: l.PopoverRect().X + gap, Y: l.PopoverRect().Y + gap, W: l.TilePx(), H: l.TilePx()}); plus != want {
+			t.Errorf("%d templates: the copy swatch is %+v, want the upper left, %+v", n, plus, want)
+		}
+		if i := l.TileIndexAt(plus.X+plus.W/2, plus.Y+plus.H/2); i != 0 {
+			t.Errorf("%d templates: a press on the copy swatch hits item %d", n, i)
+		}
+		for i, s := range slots {
+			x, y := rpc.TemplateCell(s)
+			r := l.TileRect(i + 1)
+			if r.X != g.X+float64(x)*pitch || r.Y != g.Y+float64(y)*pitch {
+				t.Errorf("%d templates: slot %d at %+v is not at its cell (%d,%d)", n, s, r, x, y)
+			}
+			if r.X < plus.X+plus.W && r.Y < plus.Y+plus.H {
+				t.Errorf("%d templates: slot %d at %+v is over the copy swatch %+v", n, s, r, plus)
+			}
+		}
+		slots = append(slots, n)
 	}
 }
 

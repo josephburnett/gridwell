@@ -958,11 +958,8 @@ func (a *App) thMenu(js.Value, []js.Value) any {
 	// The templates' grid and each of its slots, by slot, the cells
 	// menu.Layout.SlotAt hit-tests.
 	gr, slots := l.TemplatesRect(), []any{}
-	if gr.W > 0 {
-		for s := range l.TemplateRows() * rpc.TemplateCols {
-			r := l.SlotRect(s)
-			slots = append(slots, map[string]any{"slot": s, "x": r.X, "y": r.Y, "w": r.W, "h": r.H})
-		}
+	for s, r := range l.SlotRects() {
+		slots = append(slots, map[string]any{"slot": s, "x": r.X, "y": r.Y, "w": r.W, "h": r.H})
 	}
 	return map[string]any{
 		"open": a.menu.OpenOn(p.ID),

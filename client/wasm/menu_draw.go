@@ -146,9 +146,14 @@ func (a *App) drawMenu(p *pane.Pane) {
 	l := a.menuLayoutFor(p)
 	strip := l.StripRect()
 	if g := l.TemplatesRect(); g.W > 0 {
-		// The templates are a grid's cells, drawn as a grid pane draws its
-		// own, the strip's clip on them.
+		// The slots are a grid's cells, drawn as a grid pane draws its own,
+		// the strip's clip on them; the copy swatch's cell is the menu's.
 		withClip(a.cctx, strip.X, strip.Y, strip.W, strip.H, func() {
+			a.cctx.Call("beginPath")
+			for _, r := range l.SlotRects() {
+				a.cctx.Call("rect", math.Floor(r.X), math.Floor(r.Y), r.W+1, r.H+1)
+			}
+			a.cctx.Call("clip")
 			fillRectC(a.cctx, g.X, g.Y, g.W, g.H, a.pal.Bg)
 			drawGridLinesIn(a.cctx, a.pal.GridLineInterior, g.X, g.Y, g.W+1, g.H+1, g.W/rpc.TemplateCols, g.X, g.Y)
 		})

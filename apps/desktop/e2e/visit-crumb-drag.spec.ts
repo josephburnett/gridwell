@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import type { GridwellDriver, PaneInfo } from './driver';
-import { createLeafLink, createText, getTile, handshake, trashed } from './oracle';
+import { createLeafLink, createText, getTile, handshake, templateCell, trashed } from './oracle';
 
 // An ephemeral visit's crumb right-dragged onto a grid moves the visit's row
 // there (Joe, 2026-11-19: "what was ephemeral is now persistent. And the pane
@@ -163,7 +163,7 @@ test('a url visit right-dragged off its crumb is kept: its id, its address, its 
 test('a text visit right-dragged off its crumb is kept with what was typed before and after', async ({ window, gw }) => {
   const origin = new URL(window.url()).origin;
   const tg = await templatesGrid(window);
-  const tpl = await createText(origin, tg, 0, 0, 'a text to visit');
+  const tpl = await createText(origin, tg, ...templateCell(0), 'a text to visit');
   const { home, dest } = await twoPanes(gw);
   const scratch = await gw.scratchGridID('home');
   const cx = Math.round(dest.cx);
@@ -202,7 +202,7 @@ test('a text visit right-dragged off its crumb is kept with what was typed befor
 test('a visit ctrl + right-dragged off its crumb is linked, and the link follows it to the trash', async ({ window, gw }) => {
   const origin = new URL(window.url()).origin;
   const tg = await templatesGrid(window);
-  const tpl = await createText(origin, tg, 0, 0, 'a text to link');
+  const tpl = await createText(origin, tg, ...templateCell(0), 'a text to link');
   const { home, dest } = await twoPanes(gw);
   const scratch = await gw.scratchGridID('home');
   const cx = Math.round(dest.cx);
@@ -267,7 +267,7 @@ test('a door visit right-dragged onto a grid is kept with its grid and what is o
   const res = await fetch(`${origin}/gridwell.v1.Gridwell/CreateTile`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', Cookie: (await window.context().cookies()).map((c) => `${c.name}=${c.value}`).join('; ') },
-    body: JSON.stringify({ gridId: tg, tile: { kind: 'door', x: 0, y: 0, w: 1, h: 1, altText: 'a door' } }),
+    body: JSON.stringify({ gridId: tg, tile: { kind: 'door', x: 4, y: 0, w: 1, h: 1, altText: 'a door' } }),
   });
   expect(res.ok, 'the door template was made').toBe(true);
   const door = ((await res.json()) as { tile: { id: string } }).tile;
@@ -312,7 +312,7 @@ test('a link visit right-dragged off its crumb is kept: the same link, not refus
   const cx = Math.round(dest.cx);
   const cy = Math.round(dest.cy);
   const target = await createText(origin, home.gridID, cx - 3, cy, 'what the link shows');
-  const tpl = await createLeafLink(origin, tg, target.id, 'a link to visit', 0, 0);
+  const tpl = await createLeafLink(origin, tg, target.id, 'a link to visit', ...templateCell(0));
   const scratch = await gw.scratchGridID('home');
 
   await visitTemplate(window, gw, tpl.id);
@@ -335,7 +335,7 @@ test('a link visit right-dragged off its crumb is kept: the same link, not refus
 test('a visit dragged onto the trashcan stays, and says why', async ({ window, gw }) => {
   const origin = new URL(window.url()).origin;
   const tg = await templatesGrid(window);
-  const tpl = await createText(origin, tg, 0, 0, 'a text to keep');
+  const tpl = await createText(origin, tg, ...templateCell(0), 'a text to keep');
   await gw.enterSource('home');
   const scratch = await gw.scratchGridID('home');
   await visitTemplate(window, gw, tpl.id);
@@ -361,7 +361,7 @@ test('a workspace visit right-dragged off its boundary crumb is kept with its la
   const res = await fetch(`${origin}/gridwell.v1.Gridwell/CreateTile`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', Cookie: (await window.context().cookies()).map((c) => `${c.name}=${c.value}`).join('; ') },
-    body: JSON.stringify({ gridId: tg, tile: { kind: 'workspace', x: 0, y: 0, w: 1, h: 1, altText: 'a workspace' } }),
+    body: JSON.stringify({ gridId: tg, tile: { kind: 'workspace', x: 4, y: 0, w: 1, h: 1, altText: 'a workspace' } }),
   });
   expect(res.ok, 'the workspace template was made').toBe(true);
   await gw.enterSource('home');
@@ -423,7 +423,7 @@ test.describe('across a connection', () => {
   test('a right-drag of a visit onto a far grid is refused as the move it is', async ({ window, gw }) => {
     const origin = new URL(window.url()).origin;
     const tg = await templatesGrid(window);
-    const tpl = await createText(origin, tg, 0, 0, 'a text that stays home');
+    const tpl = await createText(origin, tg, ...templateCell(0), 'a text that stays home');
     const { home, dest } = await twoPanes(gw);
     const visitor = await gw.focused();
     await gw.clickScreen(dest.x + 20, dest.y + 20);

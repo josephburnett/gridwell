@@ -769,18 +769,26 @@ These were decided deliberately. Do not reverse one without a new decision.
   Joe, 2026-12-02, chose "Templates become 1x1": "The templates grid is
   literally the strip: five columns of 1x1 tiles. Simplest, but a template
   loses its shape, so a copy out of the menu lands 1x1 and you resize
-  it."): five slots a row, slot s the cell (4 − s%5, −(s/5)), slot 0 the
-  bottom row's rightmost, so a template's slot is its own placement and
-  nothing moves it but its own move (`rpc.TemplateCell`). The node holds
-  the rule (`rpc.TemplatePlacement`): a tile entering the grid lands one
-  cell, and a resize there or a cell off the five columns or below row 0
-  is refused with the reason; v24 laid the templates made before into
-  slots, oldest first. A new template takes the lowest empty slot
-  (`rpc.TemplateFreeSlot`), and one deleted or dragged out leaves its slot
+  it."): the rows fill from the top down, reversing the bottom row
+  first (Joe, 2026-12-28: "Can you please make the top row 4 so it's 5 with
+  the +. And then resume 5 columns per row after that."; "I think that the +
+  should always be in the upper left corner of the template grid. So that no
+  tile changes columns without my explicit action."; "I start with + and 4
+  empty slots. I make a template and it fills the first slot. After 4 I
+  still have one row, but full. The 5th template creates a new row. So the
+  top row remains stable."): cell (0, 0) is the copy swatch's and no slot,
+  slots 0 to 3 fill the rest of row 0 from its rightmost, each row below
+  holds five, and the open strip is as wide as the primitives. A template's
+  slot is its own placement and nothing moves it but its own move
+  (`rpc.TemplateCell`). The node holds the rule (`rpc.TemplatePlacement`):
+  a tile entering the grid lands one cell, and a resize there or a cell that
+  is no slot is refused with the reason; v24 laid the templates made before
+  into slots, oldest first, and v25 flipped their rows, each keeping its
+  column but one in the copy swatch's cell. A new template takes the lowest
+  empty slot (`rpc.TemplateFreeSlot`), and one deleted or dragged out leaves its slot
   empty. The slots are drawn as a grid pane's cells, its ground and lines,
-  an empty slot an empty cell; the copy swatch sits left of the bottom
-  row, outside them, and the swatches and the primitives look as they
-  did. A left-drag of a template over the slots, a finger's included,
+  an empty slot an empty cell; the copy swatch, the swatches and the
+  primitives look as they did. A left-drag of a template over the slots, a finger's included,
   shows the templates from the slot under it towards its old slot, up to
   the first empty one, sliding one slot over, and the release writes each
   move as its own MoveTile with its own claim, ordered so each lands on a

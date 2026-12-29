@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import type { GridwellDriver, PaneInfo } from './driver';
-import { createText, createTile, handshake, tileAt, trashed } from './oracle';
+import { createText, createTile, handshake, templateCell, tileAt, trashed } from './oracle';
 
 // A new workspace tile's capture is the whole view, ephemeral visits included
 // (Joe, 2026-11-18: "They should be captured too. Everything should look
@@ -57,7 +57,7 @@ test('a new workspace tile captures every pane on a visit as it is, and the visi
   // A door template, whose click visits an ephemeral copy of it.
   const templates = (await handshake(origin)).templatesGridId ?? '';
   expect(templates, 'the handshake names the templates grid').not.toBe('');
-  const doorTemplate = await createTile(origin, templates, 'door', 0, 0);
+  const doorTemplate = await createTile(origin, templates, 'door', ...templateCell(0));
 
   // Pane 1: an ephemeral url visit.
   await gw.splitFocusedPaneVertical();

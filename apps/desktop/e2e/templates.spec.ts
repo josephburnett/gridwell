@@ -9,8 +9,8 @@ import { createText, getTile, getTileContent, handshake, templateCell, tileAt, t
 
 // The templates (Joe, 2026-11-09, 2026-12-02): the + menu's strip holds the
 // tiles of home's templates grid above the swatches, drawn as a grid of five
-// slots a row, slot 0 the bottom row's rightmost, the copy swatch left of the
-// bottom row; the two sections never share a row, three rows show and the
+// columns, the copy swatch in its upper left cell, slot 0 the top row's
+// rightmost, each row filling leftwards and then the row below; the two sections never share a row, three rows show and the
 // rest scroll. A template stays in its slot until it is moved, and a
 // left-drag over the slots reorders them. The copy swatch dropped on a tile copies it in; a click on a
 // template visits an ephemeral copy and leaves the template as it was; a
@@ -71,7 +71,7 @@ async function dragItem(window: Page, item: MenuItem, x: number, y: number, butt
   await m.up({ button });
 }
 
-test('the strip: templates in slots from the bottom right, then swatches, three rows shown, the rest scrolled', async ({ gw, window }) => {
+test('the strip: templates in slots from the top right, then swatches, three rows shown, the rest scrolled', async ({ gw, window }) => {
   const origin = new URL(window.url()).origin;
   const tg = await templatesGrid(window);
   const made: string[] = [];
@@ -91,12 +91,13 @@ test('the strip: templates in slots from the bottom right, then swatches, three 
   const s0 = bySlot(0);
   expect(bySlot(1).x, 'slot 1 is left of slot 0').toBeLessThan(s0.x);
   expect(bySlot(1).y).toBe(s0.y);
-  expect(bySlot(5).x, 'slot 5 is above slot 0').toBe(s0.x);
-  expect(bySlot(5).y).toBeLessThan(s0.y);
+  expect(bySlot(4).x, 'slot 4 is below slot 0').toBe(s0.x);
+  expect(bySlot(4).y).toBeGreaterThan(s0.y);
   expect(Math.max(...templates.map((i) => i.x)), 'slot 0 is the rightmost').toBe(s0.x);
-  expect(plus.x + plus.w, 'the copy swatch is left of the grid').toBeLessThanOrEqual(menu.templates.x);
-  expect(plus.y + plus.h / 2, 'on its bottom row').toBeCloseTo(s0.y + s0.h / 2, 0);
-  expect(menu.templates.slots, 'two rows of five slots').toHaveLength(10);
+  expect(plus.x + plus.w, 'the copy swatch is left of the top row').toBeLessThanOrEqual(bySlot(3).x);
+  expect(plus.x, 'in the first column').toBeGreaterThanOrEqual(menu.templates.x);
+  expect(plus.y + plus.h / 2, 'on that row').toBeCloseTo(s0.y + s0.h / 2, 0);
+  expect(menu.templates.slots, 'a row of four slots and one of five').toHaveLength(9);
   expect(menu.templates.x + menu.templates.w, 'the grid ends at slot 0').toBeCloseTo(s0.x + s0.w, 0);
 
   // A row is told by its centre: a slot's cell and the copy swatch share one.
@@ -126,6 +127,50 @@ test('the strip: templates in slots from the bottom right, then swatches, three 
   const lastNow = scrolled.items.find((i) => i.isSwatch && i.label === last.label)!;
   expect(inBand(lastNow, scrolled.strip), 'the last swatch row is shown').toBe(true);
   expect((await gw.focused()).gridID, 'the wheel over the menu zoomed nothing behind it').toBeTruthy();
+});
+
+// Joe, 2026-12-28: "When I open the menu and click ^ it gets wider", "the +
+// should always be in the upper left corner", and "The 5th template creates a
+// new row. So the top row remains stable."
+test('the open strip is as wide as the folded menu; the fifth template starts a row below and moves nothing', async ({ gw, window }) => {
+  const origin = new URL(window.url()).origin;
+  const tg = await templatesGrid(window);
+  for (let i = 0; i < 4; i++) await createText(origin, tg, ...templateCell(i), `template ${i}`);
+  await gw.enterSource('home');
+  const home = await gw.focused();
+  const cx = Math.round(home.cx);
+  const cy = Math.round(home.cy);
+  const note = await createText(origin, home.gridID, cx, cy, 'a fifth');
+  await gw.waitClientTileAt(home.id, cx, cy, note.id);
+
+  // The band spans the popover, folded or open.
+  await gw.openMenu();
+  const folded = (await gw.menu()).toggle.w;
+  await gw.expandSources();
+  const templates = async () => (await gw.menu()).items.filter((i) => i.template);
+  await expect.poll(async () => (await templates()).length).toBe(4);
+  const before = await gw.menu();
+  const four = await templates();
+  expect(before.toggle.w, 'the open menu is as wide as the folded one').toBe(folded);
+  expect(before.templates.slots, 'one row of four slots').toHaveLength(4);
+
+  const plus = before.items.find((i) => i.copySwatch)!;
+  const to = await gw.cellCenter(home.id, cx, cy);
+  await dragItem(window, plus, to.x, to.y);
+  await gw.waitIdle();
+  await openStrip(gw);
+  await expect.poll(async () => (await templates()).length, { message: 'the note was copied in' }).toBe(5);
+  const after = await gw.menu();
+  const five = await templates();
+  const s0 = five.find((i) => i.slot === 0)!;
+  const fifth = five.find((i) => !four.some((f) => f.template === i.template))!;
+  expect([fifth.slot, fifth.x], 'the fifth is rightmost').toEqual([4, s0.x]);
+  expect(fifth.y, 'on a row below').toBeGreaterThan(s0.y);
+  const places = (items: MenuItem[]) => Object.fromEntries(items.map((i) => [i.template, [i.slot, i.x]]));
+  expect(places(five.filter((i) => i !== fifth)), 'the first four kept their columns').toEqual(places(four));
+  const plusNow = after.items.find((i) => i.copySwatch)!;
+  expect([plusNow.x, plusNow.y - after.templates.y], 'the copy swatch is still upper left').toEqual([plus.x, plus.y - before.templates.y]);
+  expect(after.toggle.w, 'and the menu no wider').toBe(folded);
 });
 
 // Joe, 2026-12-02: "once a tile is created it never moves", and a left-drag
@@ -196,12 +241,12 @@ test('a template stays in its slot; a new one fills the lowest empty slot; a lef
 
   // A drop on an empty slot takes it and moves nothing else.
   item = await stripItem(gw, (i) => i.template === a.id, 'a');
-  const s4 = await slot(4);
-  await dragItem(window, item, s4.x + s4.w / 2, s4.y + s4.h / 2);
+  const s3 = await slot(3);
+  await dragItem(window, item, s3.x + s3.w / 2, s3.y + s3.h / 2);
   await gw.waitIdle();
-  await expect.poll(cells, { message: 'a took the empty slot 4 alone' }).toEqual({
+  await expect.poll(cells, { message: 'a took the empty slot 3 alone' }).toEqual({
     [c.id]: [4, 0, 1, 1],
-    [a.id]: [0, 0, 1, 1],
+    [a.id]: [1, 0, 1, 1],
     [n]: [2, 0, 1, 1],
   });
   expect((await gw.menu()).open, 'the menu stayed open').toBe(true);
@@ -350,7 +395,7 @@ test('a click on a door template enters an ephemeral copy of it; leaving retires
   const res = await fetch(`${origin}/gridwell.v1.Gridwell/CreateTile`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1', Cookie: (await window.context().cookies()).map((c) => `${c.name}=${c.value}`).join('; ') },
-    body: JSON.stringify({ gridId: tg, tile: { kind: 'door', x: 0, y: 0, w: 1, h: 1, altText: 'a door' } }),
+    body: JSON.stringify({ gridId: tg, tile: { kind: 'door', x: 4, y: 0, w: 1, h: 1, altText: 'a door' } }),
   });
   expect(res.ok, 'the door template was made').toBe(true);
   const door = ((await res.json()) as { tile: { id: string; childGridId: string } }).tile;

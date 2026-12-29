@@ -1,8 +1,9 @@
 package menu
 
 // The templates: the tiles on home's templates grid, drawn in the strip's
-// slots before the swatches, the copy swatch beside them. A template's slot
-// is its own cell (rpc.TemplateSlot), so nothing but its own move moves it.
+// slots before the swatches, the copy swatch in the upper left cell. A
+// template's slot is its own cell (rpc.TemplateSlot), so nothing but its own
+// move moves it.
 
 import (
 	"cmp"

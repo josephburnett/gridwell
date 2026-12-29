@@ -1,36 +1,42 @@
 package rpc
 
 // The templates grid's slots. Home's templates grid is the + menu's strip:
-// five columns of one-cell tiles, filled from the bottom row's rightmost
-// cell leftwards and then up a row (Joe, 2026-12-02). A template's slot is
-// its own cell, so creating, moving or deleting another never moves it. The
-// store refuses a placement that breaks the rule, and the menu draws and
-// lands by it.
+// five columns of one-cell tiles under the copy swatch, which has cell (0, 0),
+// filled from the top row's rightmost cell leftwards and then down a row
+// (Joe, 2026-12-28). A template's slot is its own cell, so creating, moving
+// or deleting another never moves it. The store refuses a placement that
+// breaks the rule, and the menu draws and lands by it.
 
 import gridwellv1 "github.com/josephburnett/gridwell/api/gen/gridwell/v1"
 
-// TemplateCols is the strip's width in slots.
+// TemplateCols is the strip's width in cells.
 const TemplateCols = 5
 
 // Why a placement on the templates grid is refused.
 const (
-	TemplateOffStrip = "a template sits in one of the strip's five columns, at or above its bottom row"
+	TemplateOffStrip = "a template sits in one of the strip's five columns, at or below its top row, and never in that row's leftmost cell, the copy swatch's"
 	TemplateNoResize = "a template is one cell; it does not resize"
 )
 
-// TemplateCell is slot s's cell: slot 0 the bottom row's rightmost, at the
-// origin's row.
+// TemplateCell is slot s's cell: slot 0 the top row's rightmost.
 func TemplateCell(s int) (x, y int64) {
-	return int64(TemplateCols - 1 - s%TemplateCols), -int64(s / TemplateCols)
+	if s >= TemplateCols-1 {
+		s++ // past the copy swatch's cell
+	}
+	return int64(TemplateCols - 1 - s%TemplateCols), int64(s / TemplateCols)
 }
 
-// TemplateSlot is the slot at cell (x, y), false off the five columns or
-// below row 0.
+// TemplateSlot is the slot at cell (x, y), false off the five columns, above
+// row 0 and at the copy swatch's cell.
 func TemplateSlot(x, y int64) (int, bool) {
-	if x < 0 || x >= TemplateCols || y > 0 {
+	if x < 0 || x >= TemplateCols || y < 0 || x == 0 && y == 0 {
 		return 0, false
 	}
-	return int(-y)*TemplateCols + TemplateCols - 1 - int(x), true
+	s := int(y)*TemplateCols + TemplateCols - 1 - int(x)
+	if y > 0 {
+		s--
+	}
+	return s, true
 }
 
 // TemplateFreeSlot is where a new template lands: the lowest slot no tile
