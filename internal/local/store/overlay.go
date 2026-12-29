@@ -84,20 +84,16 @@ func (n *FileRows) rekey(ctx context.Context, tx *sql.Tx, events *[]*gridwellv1.
 		return err
 	}
 	cond, args = atOrUnder("key", from)
-	rows, err := tx.QueryContext(ctx, `SELECT id, key FROM grids WHERE key != '' AND `+cond, args...)
-	if err != nil {
-		return err
-	}
 	type moved struct {
 		id       int64
 		old, new string
 	}
-	grids, err := collect(rows, func(rows *sql.Rows) (moved, error) {
+	grids, err := collect(ctx, tx, func(rows *sql.Rows) (moved, error) {
 		var m moved
 		err := rows.Scan(&m.id, &m.old)
 		m.new = to + m.old[len(from):]
 		return m, err
-	})
+	}, `SELECT id, key FROM grids WHERE key != '' AND `+cond, args...)
 	if err != nil {
 		return err
 	}
@@ -132,11 +128,7 @@ func (n *FileRows) rekey(ctx context.Context, tx *sql.Tx, events *[]*gridwellv1.
 
 // tileIDs is the ids of the tiles rows where holds, in id order.
 func tileIDs(ctx context.Context, q gridReader, where string, args ...any) ([]int64, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id FROM tiles WHERE `+where+` ORDER BY id`, args...)
-	if err != nil {
-		return nil, err
-	}
-	return collect(rows, scanID)
+	return collect(ctx, q, scanID, `SELECT id FROM tiles WHERE `+where+` ORDER BY id`, args...)
 }
 
 // TrashOver sends every Gridwell tile over the directory at path, its
@@ -168,15 +160,10 @@ func (n *FileRows) TrashOver(path string) error {
 // keep in dir whether or not the disk still lists them.
 func (n *FileRows) HeldUnder(dir string) ([]string, error) {
 	p := below(dir)
-	rows, err := n.s.db.Query(`SELECT DISTINCT g.key FROM grids g
-		WHERE g.key != '' AND substr(g.key, 1, length(?)) = ? AND `+heldSQL, p, p)
-	if err != nil {
-		return nil, err
-	}
-	keys, err := collect(rows, func(rows *sql.Rows) (string, error) {
+	keys, err := collect(context.Background(), n.s.db, func(rows *sql.Rows) (string, error) {
 		var k string
 		return k, rows.Scan(&k)
-	})
+	}, `SELECT DISTINCT g.key FROM grids g WHERE g.key != '' AND substr(g.key, 1, length(?)) = ? AND `+heldSQL, p, p)
 	out := make([]string, 0, len(keys))
 	for _, k := range keys {
 		name, _, _ := strings.Cut(k[len(p):], "/")

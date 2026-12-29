@@ -305,14 +305,10 @@ type refRow struct {
 
 // refRows reads the tile rows where (a WHERE clause, or "" for all) keeps.
 func refRows(ctx context.Context, q gridReader, where string, args ...any) ([]refRow, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, grid_id, kind, key, child_grid_id, blob_id, preview_blob_id, tombstoned FROM tiles`+where, args...)
-	if err != nil {
-		return nil, err
-	}
-	return collect(rows, func(r *sql.Rows) (refRow, error) {
+	return collect(ctx, q, func(r *sql.Rows) (refRow, error) {
 		var t refRow
 		return t, r.Scan(&t.id, &t.grid, &t.kind, &t.key, &t.child, &t.blob, &t.preview, &t.tombstoned)
-	})
+	}, `SELECT id, grid_id, kind, key, child_grid_id, blob_id, preview_blob_id, tombstoned FROM tiles`+where, args...)
 }
 
 func (s *Store) decBlobRefcount(ctx context.Context, tx *sql.Tx, blobID int64) error {

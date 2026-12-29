@@ -46,15 +46,11 @@ func (s *Store) Find(ctx context.Context, req *gridwellv1.FindRequest) ([]*gridw
 	var out []*gridwellv1.FindResult
 	seen := map[int64]bool{}
 	appendHits := func(snippet func(text string) string, score float64, q string, qargs ...any) error {
-		rows, err := s.db.QueryContext(ctx, q, append(qargs, limit)...)
-		if err != nil {
-			return err
-		}
-		hits, err := collect(rows, func(rows *sql.Rows) (findHit, error) {
+		hits, err := collect(ctx, s.db, func(rows *sql.Rows) (findHit, error) {
 			var h findHit
 			err := rows.Scan(&h.id, &h.text)
 			return h, err
-		})
+		}, q, append(qargs, limit)...)
 		if err != nil {
 			return err
 		}
@@ -296,16 +292,11 @@ func (n *FileRows) FindPassing(ids []int64, req *gridwellv1.FindRequest) (map[in
 	for _, id := range ids {
 		qargs = append(qargs, id)
 	}
-	rows, err := n.s.db.Query(`SELECT t.id, `+f.newest()+` FROM tiles t WHERE t.id IN (`+in+`) AND `+where,
-		append(qargs, args...)...)
-	if err != nil {
-		return nil, err
-	}
-	pairs, err := collect(rows, func(rows *sql.Rows) ([2]int64, error) {
+	pairs, err := collect(context.Background(), n.s.db, func(rows *sql.Rows) ([2]int64, error) {
 		var p [2]int64
 		err := rows.Scan(&p[0], &p[1])
 		return p, err
-	})
+	}, `SELECT t.id, `+f.newest()+` FROM tiles t WHERE t.id IN (`+in+`) AND `+where, append(qargs, args...)...)
 	for _, p := range pairs {
 		out[p[0]] = p[1]
 	}
@@ -318,14 +309,10 @@ func (n *FileRows) FindPassing(ids []int64, req *gridwellv1.FindRequest) (map[in
 func (n *FileRows) FindRows(req *gridwellv1.FindRequest, limit int) ([]FindRow, error) {
 	f := tileFilter{on: files, req: req}
 	where, args := f.sql()
-	rows, err := n.s.db.Query(`SELECT t.id, t.grid_id, t.key FROM tiles t WHERE `+where+
-		` ORDER BY `+f.newest()+` DESC, t.id DESC LIMIT ?`, append(args, limit)...)
-	if err != nil {
-		return nil, err
-	}
-	return collect(rows, func(rows *sql.Rows) (FindRow, error) {
+	return collect(context.Background(), n.s.db, func(rows *sql.Rows) (FindRow, error) {
 		var r FindRow
 		err := rows.Scan(&r.ID, &r.GridID, &r.Key)
 		return r, err
-	})
+	}, `SELECT t.id, t.grid_id, t.key FROM tiles t WHERE `+where+
+		` ORDER BY `+f.newest()+` DESC, t.id DESC LIMIT ?`, append(args, limit)...)
 }

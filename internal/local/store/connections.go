@@ -37,11 +37,8 @@ func (s *Store) Connection(ctx context.Context, name string) (ConnectionRow, err
 
 // Connections returns every row, retired ones included, by name.
 func (s *Store) Connections(ctx context.Context) ([]ConnectionRow, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT name, remote_root, deleted FROM connections ORDER BY name`)
-	if err != nil {
-		return nil, err
-	}
-	return collect(rows, func(rows *sql.Rows) (ConnectionRow, error) { return scanConnection(rows) })
+	return collect(ctx, s.db, func(rows *sql.Rows) (ConnectionRow, error) { return scanConnection(rows) },
+		`SELECT name, remote_root, deleted FROM connections ORDER BY name`)
 }
 
 func (s *Store) writeConnection(ctx context.Context, verb, name string, fn func(tx *sql.Tx) error) error {

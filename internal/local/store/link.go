@@ -89,9 +89,5 @@ func (s *Store) relabelTx(ctx context.Context, tx *sql.Tx, target, name string, 
 }
 
 func (s *Store) unlabelled(ctx context.Context, q gridReader, target, name string) ([]int64, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id FROM tiles WHERE link_target_id = ? AND key = '' AND alt_text != ?`, target, name)
-	if err != nil {
-		return nil, err
-	}
-	return collect(rows, func(rows *sql.Rows) (id int64, err error) { return id, rows.Scan(&id) })
+	return tileIDs(ctx, q, `link_target_id = ? AND key = '' AND alt_text != ?`, target, name)
 }

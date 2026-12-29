@@ -81,18 +81,15 @@ func tableColumnFPs(ctx context.Context, q gridReader, table string) (map[string
 
 // userTableNames lists a database's tables, skipping sqlite_* bookkeeping.
 func userTableNames(ctx context.Context, q gridReader) ([]string, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+	names, err := collect(ctx, q, func(rows *sql.Rows) (string, error) {
+		var n string
+		err := rows.Scan(&n)
+		return n, err
+	}, `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
 	if err != nil {
 		return nil, fmt.Errorf("list tables: %w", err)
 	}
-	return collect(rows, func(rows *sql.Rows) (string, error) {
-		var n string
-		if err := rows.Scan(&n); err != nil {
-			return "", fmt.Errorf("scan table name: %w", err)
-		}
-		return n, nil
-	})
+	return names, nil
 }
 
 // canonicalSchema is the current DDL applied to a throwaway in-memory DB, read

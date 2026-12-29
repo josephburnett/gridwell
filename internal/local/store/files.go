@@ -363,12 +363,7 @@ func (n *FileRows) lookupID(query string, args ...any) (id int64, ok bool, err e
 // tiles lists the live rows of a grid, by id, the stored columns through the
 // one descriptor and the key beside them.
 func (n *FileRows) tiles(gridID int64) ([]FileTile, error) {
-	rows, err := n.s.db.Query(`SELECT `+tileColumns+`, key FROM tiles
-		WHERE key != '' AND grid_id = ? AND tombstoned = 0 ORDER BY id`, gridID)
-	if err != nil {
-		return nil, err
-	}
-	return collect(rows, func(rows *sql.Rows) (FileTile, error) {
+	return collect(context.Background(), n.s.db, func(rows *sql.Rows) (FileTile, error) {
 		var key string
 		t, err := scanTile(rows, &key)
 		if err != nil {
@@ -386,7 +381,7 @@ func (n *FileRows) tiles(gridID int64) ([]FileTile, error) {
 			}
 		}
 		return FileTile{ID: id, Key: key, ChildGridID: child, Tile: t}, nil
-	})
+	}, `SELECT `+tileColumns+`, key FROM tiles WHERE key != '' AND grid_id = ? AND tombstoned = 0 ORDER BY id`, gridID)
 }
 
 // write runs one write to this namespace's rows through the store's funnel

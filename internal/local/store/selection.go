@@ -157,12 +157,8 @@ func clearUnderTx(ctx context.Context, tx *sql.Tx, _ side, gridID int64) ([]int6
 	if !strings.HasSuffix(under, string(filepath.Separator)) {
 		under += string(filepath.Separator)
 	}
-	rows, err := tx.QueryContext(ctx, `UPDATE grids SET selection = '' WHERE key != '' AND selection != ''
+	changed, err := collect(ctx, tx, scanID, `UPDATE grids SET selection = '' WHERE key != '' AND selection != ''
 		AND substr(key, 1, length(?1)) = ?1 RETURNING id`, under)
-	if err != nil {
-		return nil, err
-	}
-	changed, err := collect(rows, scanID)
 	slices.Sort(changed)
 	return changed, err
 }
@@ -177,13 +173,9 @@ func clearNestedTx(ctx context.Context, tx *sql.Tx, on side, gridID int64) ([]in
 	for len(queue) > 0 {
 		g := queue[0]
 		queue = queue[1:]
-		rows, err := tx.QueryContext(ctx, `SELECT child_grid_id FROM tiles
+		kids, err := collect(ctx, tx, scanID, `SELECT child_grid_id FROM tiles
 			WHERE grid_id = ? AND `+on.of("key")+` AND kind = 'door' AND tombstoned = 0
 			AND typeof(child_grid_id) = 'integer'`, g)
-		if err != nil {
-			return nil, err
-		}
-		kids, err := collect(rows, scanID)
 		if err != nil {
 			return nil, err
 		}
@@ -363,11 +355,7 @@ func (n *FileRows) ClearAllSelections() (changed []int64, err error) {
 
 // clearAllTx empties every grid's set in namespace ns.
 func clearAllTx(ctx context.Context, tx *sql.Tx, on side) ([]int64, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM grids WHERE `+on.of("key")+` AND selection != '' ORDER BY id`)
-	if err != nil {
-		return nil, err
-	}
-	changed, err := collect(rows, scanID)
+	changed, err := collect(ctx, tx, scanID, `SELECT id FROM grids WHERE `+on.of("key")+` AND selection != '' ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}

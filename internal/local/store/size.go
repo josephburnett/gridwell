@@ -188,16 +188,13 @@ func analyze(ctx context.Context, q gridReader, node string) (Analysis, cleanPla
 			return a, p, err
 		}
 	}
-	rows, err := q.QueryContext(ctx, `SELECT coalesce(s.tbl_name, d.name), sum(d.pgsize) FROM dbstat d
-		LEFT JOIN sqlite_schema s ON s.name = d.name GROUP BY 1 ORDER BY 2 DESC, 1`)
-	if err != nil {
-		return a, p, fmt.Errorf("dbstat: %w", err)
-	}
-	if a.Tables, err = collect(rows, func(r *sql.Rows) (TableBytes, error) {
+	var err error
+	if a.Tables, err = collect(ctx, q, func(r *sql.Rows) (TableBytes, error) {
 		var t TableBytes
 		return t, r.Scan(&t.Name, &t.Bytes)
-	}); err != nil {
-		return a, p, err
+	}, `SELECT coalesce(s.tbl_name, d.name), sum(d.pgsize) FROM dbstat d
+		LEFT JOIN sqlite_schema s ON s.name = d.name GROUP BY 1 ORDER BY 2 DESC, 1`); err != nil {
+		return a, p, fmt.Errorf("dbstat: %w", err)
 	}
 
 	place := map[int64]string{} // reached grid → its place
@@ -222,18 +219,14 @@ func analyze(ctx context.Context, q gridReader, node string) (Analysis, cleanPla
 		return a, p, err
 	}
 	place[scratch] = PlaceScratch
-	rows, err = q.QueryContext(ctx, `SELECT id, key FROM grids`)
-	if err != nil {
-		return a, p, err
-	}
 	type gridRow struct {
 		id  int64
 		key string
 	}
-	grids, err := collect(rows, func(r *sql.Rows) (gridRow, error) {
+	grids, err := collect(ctx, q, func(r *sql.Rows) (gridRow, error) {
 		var g gridRow
 		return g, r.Scan(&g.id, &g.key)
-	})
+	}, `SELECT id, key FROM grids`)
 	if err != nil {
 		return a, p, err
 	}
@@ -299,15 +292,11 @@ func analyze(ctx context.Context, q gridReader, node string) (Analysis, cleanPla
 		}
 	}
 
-	rows, err = q.QueryContext(ctx, `SELECT id, length(data), refcount FROM blobs`)
-	if err != nil {
-		return a, p, err
-	}
 	type blobRow struct{ id, bytes, refcount int64 }
-	blobs, err := collect(rows, func(r *sql.Rows) (blobRow, error) {
+	blobs, err := collect(ctx, q, func(r *sql.Rows) (blobRow, error) {
 		var b blobRow
 		return b, r.Scan(&b.id, &b.bytes, &b.refcount)
-	})
+	}, `SELECT id, length(data), refcount FROM blobs`)
 	if err != nil {
 		return a, p, err
 	}

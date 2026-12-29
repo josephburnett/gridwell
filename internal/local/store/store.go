@@ -346,10 +346,14 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-// collect drains rows into a slice and closes them before returning. Every
-// caller needs that: the store runs on one connection, so a cursor still open
-// blocks the queries and writes the collected rows drive.
-func collect[T any](rows *sql.Rows, scan func(*sql.Rows) (T, error)) ([]T, error) {
+// collect runs a query, drains its rows into a slice and closes them before
+// returning. Every caller needs that: the store runs on one connection, so a
+// cursor still open blocks the queries and writes the collected rows drive.
+func collect[T any](ctx context.Context, q gridReader, scan func(*sql.Rows) (T, error), query string, args ...any) ([]T, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 	var out []T
 	for rows.Next() {

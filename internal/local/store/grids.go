@@ -90,11 +90,8 @@ func (s *Store) loadTile(ctx context.Context, q gridReader, tileID int64) (*grid
 }
 
 func (s *Store) loadTilesInGrid(ctx context.Context, q gridReader, gridID int64) ([]*gridwellv1.Tile, error) {
-	rows, err := q.QueryContext(ctx, homeTileSelect+` WHERE grid_id = ? AND key = '' ORDER BY id`, gridID)
-	if err != nil {
-		return nil, err
-	}
-	return collect(rows, func(rows *sql.Rows) (*gridwellv1.Tile, error) { return scanHomeTile(rows) })
+	return collect(ctx, q, func(rows *sql.Rows) (*gridwellv1.Tile, error) { return scanHomeTile(rows) },
+		homeTileSelect+` WHERE grid_id = ? AND key = '' ORDER BY id`, gridID)
 }
 
 // gridRow reads a wire grid id as its row: a home grid's digits, or a

@@ -587,21 +587,14 @@ func adoptStalePluginDoors(ctx context.Context, tx *sql.Tx) error {
 	if err != nil || !has {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id, created_at FROM tiles
-		WHERE child_grid_id IS NULL AND configure_plugin_id != ''`)
+	type stale struct{ id, createdAt int64 }
+	doors, err := collect(ctx, tx, func(rows *sql.Rows) (stale, error) {
+		var w stale
+		err := rows.Scan(&w.id, &w.createdAt)
+		return w, err
+	}, `SELECT id, created_at FROM tiles WHERE child_grid_id IS NULL AND configure_plugin_id != ''`)
 	if err != nil {
 		return fmt.Errorf("find stale plugin doors: %w", err)
-	}
-	type stale struct{ id, createdAt int64 }
-	doors, err := collect(rows, func(rows *sql.Rows) (stale, error) {
-		var w stale
-		if err := rows.Scan(&w.id, &w.createdAt); err != nil {
-			return w, fmt.Errorf("scan stale plugin door: %w", err)
-		}
-		return w, nil
-	})
-	if err != nil {
-		return err
 	}
 	for _, w := range doors {
 		res, err := tx.ExecContext(ctx,
