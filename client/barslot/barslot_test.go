@@ -162,3 +162,23 @@ func TestDecideTrashcan(t *testing.T) {
 		}
 	}
 }
+
+func TestDecideBeside(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		in   BesideInput
+		want Beside
+	}{
+		{"a live shell on a phone has the key pad's", BesideInput{Content: rpc.DescentShell, ShellLive: true, Coarse: true}, BesideKeys},
+		{"a live shell with a mouse has none", BesideInput{Content: rpc.DescentShell, ShellLive: true}, BesideNothing},
+		{"a frozen shell on a phone has none", BesideInput{Content: rpc.DescentShell, Coarse: true}, BesideNothing},
+		{"a file has its information's, whatever the pointer", BesideInput{Info: true}, BesideInfo},
+		{"a file on a phone", BesideInput{Info: true, Coarse: true}, BesideInfo},
+		{"a grid has none, whatever shell is left below", BesideInput{ShellLive: true, Coarse: true}, BesideNothing},
+		{"a url has none", BesideInput{Content: rpc.DescentURL, ShellLive: true, Coarse: true}, BesideNothing},
+	} {
+		if got := DecideBeside(c.in); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}

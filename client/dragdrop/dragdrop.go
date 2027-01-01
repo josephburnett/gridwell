@@ -333,6 +333,15 @@ const (
 // shells. for both sets.").
 const AgentNoShell = "an agent does not paste into a shell: shells are not reachable by an agent"
 
+// PadRefusal is why a press on a live shell's key pad, or on the button that
+// opens it, does nothing, "" for the user's: shells are out as in AgentNoShell.
+func PadRefusal(d Device) string {
+	if d == Agent {
+		return "an agent sends no keys to a shell: shells are not reachable by an agent"
+	}
+	return ""
+}
+
 // FingerNoFile is why a finger's drag of a file or a directory onto another
 // directory's grid or the trashcan is refused: those are the disk's
 // destructive gestures, a mouse's alone. Placing a file within its grid,

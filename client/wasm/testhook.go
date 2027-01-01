@@ -14,6 +14,7 @@ import (
 
 	"github.com/josephburnett/gridwell/api/rpc"
 	"github.com/josephburnett/gridwell/client/anim"
+	"github.com/josephburnett/gridwell/client/barslot"
 	"github.com/josephburnett/gridwell/client/cadence"
 	"github.com/josephburnett/gridwell/client/door"
 	"github.com/josephburnett/gridwell/client/dragdrop"
@@ -1150,9 +1151,9 @@ func (a *App) thBar(js.Value, []js.Value) any {
 			"x": x, "w": w, "label": label, "editable": editable, "muted": muted,
 		}
 	}
-	// The file information button's circle, which wsbar.RouteClick presses.
-	if cx, cy, ok := a.infoButton(); ok {
-		res["info"] = map[string]any{"x": cx, "y": cy, "r": plusButtonRadius}
+	// The button beside the circle, which wsbar.RouteClick presses.
+	if b, cx, cy := a.besideButton(); b != barslot.BesideNothing {
+		res["beside"] = map[string]any{"kind": b.String(), "x": cx, "y": cy, "r": plusButtonRadius}
 	}
 	return res
 }

@@ -204,6 +204,7 @@ what each one is called.
 | copy swatch | The dashed grey + first in the strip's templates, no row of its own: released over a tile or a pane, it copies that tile in as a template. | A template; a swatch. |
 | swatch | One item of the + menu's strip, per door seen from outside: a home, a far home, a root. | A directory inside a root; a template. |
 | strip | The chevron strip of the folded + menu, above the primitives: rows of templates, then rows of swatches; folded or open, the menu's own state. | A notice. |
+| key pad | The keys a phone's keyboard has not, over the live shell it was opened for, opened and closed by the button beside the circle (`shellconn.Pad`). | The + menu; the circle's menu. |
 | palette | The colour set (`theme.Palette`). | The + menu. |
 | glyph | A namespace's icon, on its swatch, its ghost and the crumb of the grid it roots. | |
 
@@ -1174,6 +1175,21 @@ These were decided deliberately. Do not reverse one without a new decision.
   origin. Every host with the web client has shells — a phone reaches them
   through the browser, like everything else. The only thing that turns
   shells off is the node (`disable_shells`).
+- A live shell on a phone has a key pad (Joe, 2027-01-01: "add a new menu to
+  shell panes to the left of the * button to send commands difficult with
+  phone keyboard. such as escape and ctrl-c. like how the info button is to
+  the left of the A on file panes"; "just on phones. open until i close it.
+  arrows and tab is a good addition. give me zoom in and out too"). Its
+  button is the info button's place, one verdict for both
+  (`barslot.DecideBeside`), shown only where the page's pointer is coarse
+  (`caps.Caps.Coarse`) and the focused descent's shell is live. The pad stays
+  open over a usable terminal, a tap on it included, until the button's next
+  press or until the button goes: another pane focused, an ascent, a freeze,
+  the shell's end. A key goes in as a typed one, through xterm's own input,
+  to the shell the pad was opened for or to none, and the terminal keeps the
+  keyboard; A− and A+ are the content-zoom chord's steps. The keys and their
+  places are one table (`shellconn.Pad`). An agent's press on the button or a
+  key is refused, as shells are (`dragdrop.PadRefusal`).
 - A shell tile names a tmux: its own id, or for a copy the tmux its
   source named (`rpc.ShellTmux`). Any number of tiles may name one
   tmux; at most one is live, and going live on another takes over

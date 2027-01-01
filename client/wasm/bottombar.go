@@ -74,7 +74,16 @@ func (a *App) bottomBarSegments(chain []navCrumb) []wsbar.Segment {
 			widths[i] = wsbar.RowH
 		}
 	}
-	return wsbar.Layout(widths, w)
+	return wsbar.Layout(widths, a.barFree(w))
+}
+
+// barFree is w, the bar's width, less what the button beside the slot covers,
+// so no crumb, title or chip is drawn under it.
+func (a *App) barFree(w float64) float64 {
+	if b, _, _ := a.besideButton(); b != barslot.BesideNothing {
+		return w - (besideOffset + plusButtonRadius - wsbar.SlotW/2)
+	}
+	return w
 }
 
 // drawBottomBar paints the band. The top edge carries no rule, so the pane's
@@ -133,7 +142,7 @@ func (a *App) drawCachedChip(bx, top, bw float64) {
 		return
 	}
 	const chipW, chipH = 52.0, 16.0
-	x := bx + bw - wsbar.SlotW - chipW - 8
+	x := bx + a.barFree(bw) - wsbar.SlotW - chipW - 8
 	y := top + (wsbar.RowH-chipH)/2
 	c := a.cctx
 	fillRectC(c, x, y, chipW, chipH, a.pal.CachedChipBg)
@@ -188,7 +197,7 @@ func (a *App) barTitleGeom() (x, w, textX float64, label string, editable, muted
 	a.cctx.Set("font", barFont)
 	textW := a.cctx.Call("measureText", label).Get("width").Float()
 	crumbsEnd := wsbar.CrumbsEnd(a.bottomBarSegments(a.navChain()))
-	tx, tw, ttx, spanOK := wsbar.TitleSpan(crumbsEnd, bw, textW)
+	tx, tw, ttx, spanOK := wsbar.TitleSpan(crumbsEnd, a.barFree(bw), textW)
 	if !spanOK {
 		return
 	}
@@ -249,15 +258,21 @@ func (a *App) barSlotMode(p *pane.Pane) barslot.Mode {
 	return barslot.Decide(in)
 }
 
-// infoButton is the file information button's center, left of the slot's,
-// ok=false when the focused descent offers none (textedit.Descent.Info).
-func (a *App) infoButton() (cx, cy float64, ok bool) {
-	_, _, r, d := a.focusedTextDescent()
-	if !d.Info || r.W <= 0 || r.H <= 0 {
-		return 0, 0, false
+// besideOffset is how far left of the slot's center the button beside it is.
+var besideOffset = 2.5 * plusButtonRadius
+
+// besideButton is barslot.DecideBeside for the focused pane, and the button's
+// center.
+func (a *App) besideButton() (b barslot.Beside, cx, cy float64) {
+	p := a.tree.FocusedPane()
+	if p == nil {
+		return
 	}
+	_, _, r, d := a.focusedTextDescent()
+	b = barslot.DecideBeside(barslot.BesideInput{Content: a.descentKind(p), Info: d.Info && r.W > 0 && r.H > 0,
+		ShellLive: a.hasShellStream(p.ID), Coarse: a.caps.Coarse})
 	cx, cy = a.plusButtonCenter()
-	return cx - 2.5*plusButtonRadius, cy, true
+	return b, cx - besideOffset, cy
 }
 
 // slotGlyphs is what each mode but the + and the trashcan draws inside the
@@ -269,9 +284,9 @@ var slotGlyphs = map[barslot.Mode]func(c js.Value, cx, cy float64, band string){
 	barslot.ModeFreeze:     drawFreezeGlyph,
 }
 
-// drawBarSlot paints the bar's right-end circle, and the file information
-// button beside it. barslot.Decide says which mode, so the glyph drawn is the
-// same verdict barSlotClick acts on.
+// drawBarSlot paints the bar's right-end circle, and the button beside it.
+// barslot says what each is, so the glyph drawn is the same verdict a click
+// acts on.
 func (a *App) drawBarSlot() {
 	p := a.tree.FocusedPane()
 	if p == nil {
@@ -281,11 +296,15 @@ func (a *App) drawBarSlot() {
 	circle := func(cx, cy float64) sight.Rect {
 		return sight.Rect{X: cx - plusButtonRadius, Y: cy - plusButtonRadius, W: 2 * plusButtonRadius, H: 2 * plusButtonRadius}
 	}
-	if cx, cy, ok := a.infoButton(); ok {
-		a.sight.Info(circle(cx, cy))
+	if b, cx, cy := a.besideButton(); b != barslot.BesideNothing {
+		a.sight.Beside(sight.Beside{Kind: b.String(), Rect: circle(cx, cy)})
 		a.drawCircleButtonChrome(cx, cy)
-		drawLabel(a.cctx, "i", cx, cy, labelOpts{font: fontSpec(16, bannerFontFamily, false), fill: band,
-			align: "center", baseline: "middle"})
+		if b == barslot.BesideKeys {
+			drawKeyboardGlyph(a.cctx, cx, cy, band)
+		} else {
+			drawLabel(a.cctx, "i", cx, cy, labelOpts{font: fontSpec(16, bannerFontFamily, false), fill: band,
+				align: "center", baseline: "middle"})
+		}
 	}
 	m := a.barSlotMode(p)
 	if m != barslot.ModeNothing {
@@ -458,8 +477,8 @@ func (a *App) bottomBarClick(sx, sy float64, button int, mods traceevent.Mods, s
 		if p != nil {
 			in.SlotMenu = a.slotHasMenu(p)
 		}
-		if cx, _, ok := a.infoButton(); ok {
-			in.InfoX, in.InfoW, in.InfoOK = cx-plusButtonRadius-bx, 2*plusButtonRadius, true
+		if b, cx, _ := a.besideButton(); b != barslot.BesideNothing {
+			in.BesideX, in.BesideW, in.BesideOK = cx-plusButtonRadius-bx, 2*plusButtonRadius, true
 		}
 	}
 	hit := wsbar.RouteClick(in)
@@ -488,8 +507,12 @@ func (a *App) bottomBarClick(sx, sy float64, button int, mods traceevent.Mods, s
 		if t := a.cachedTileByID(id); t != nil {
 			a.startCrumbDrag(p, t, in.Chain[hit.Segment.Index], hit.Bare, hit.Segment, bx, top, sx, sy, mods.Ctrl)
 		}
-	case wsbar.ActionInfo:
-		a.onInfoToggle()
+	case wsbar.ActionBeside:
+		if b, _, _ := a.besideButton(); b == barslot.BesideKeys {
+			a.toggleKeyPad(p)
+		} else {
+			a.onInfoToggle()
+		}
 	case wsbar.ActionSelect:
 		// A tile crumb is drawn only under a focused pane (NavChain).
 		a.toggleCrumb(p.ID, in.Chain[hit.Segment.Index])
@@ -608,7 +631,7 @@ func (a *App) openRenameInput() {
 		// slot.
 		grown := 160.0
 		x = x + w/2 - grown/2
-		if max := bx + bw - wsbar.SlotW - 8; x+grown > max {
+		if max := bx + a.barFree(bw) - wsbar.SlotW - 8; x+grown > max {
 			x = max - grown
 		}
 		w = grown

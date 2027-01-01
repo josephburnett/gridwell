@@ -50,7 +50,7 @@ type Target struct {
 	Crumb   *int     `json:"crumb,omitempty" jsonschema:"a crumb of the bar or a level's band, by its index"`
 	Title   bool     `json:"title,omitempty" jsonschema:"the bar's title, whose right press renames"`
 	Circle  bool     `json:"circle,omitempty" jsonschema:"the bar's circle: the + while it is one, which opens the + menu"`
-	Info    bool     `json:"info,omitempty" jsonschema:"the bar's i, a file's information"`
+	Beside  bool     `json:"beside,omitempty" jsonschema:"the button beside the circle: a file's information"`
 	Menu    *int     `json:"menu,omitempty" jsonschema:"an item of the open + menu, by its index"`
 	Notice  *int     `json:"notice,omitempty" jsonschema:"a notice, by its index"`
 	Button  bool     `json:"button,omitempty" jsonschema:"with notice, its button"`
@@ -168,7 +168,7 @@ func (w WheelArgs) Check() error {
 func (t Target) check() error {
 	forms := 0
 	for _, set := range []bool{t.Tile != "", t.Cell != nil, t.Edge != "", t.Divider != nil, t.Crumb != nil,
-		t.Title, t.Circle, t.Info, t.Menu != nil, t.Notice != nil, t.Choice != "", t.Input, t.Point != nil} {
+		t.Title, t.Circle, t.Beside, t.Menu != nil, t.Notice != nil, t.Choice != "", t.Input, t.Point != nil} {
 		if set {
 			forms++
 		}
@@ -223,11 +223,11 @@ func Aim(s Sight, t Target) (Point, error) {
 			return Point{}, errors.New("refused: the bar draws no circle")
 		}
 		return middle(*s.Bar.Circle), nil
-	case t.Info:
-		if s.Bar == nil || s.Bar.Info == nil {
-			return Point{}, errors.New("refused: the bar draws no i: it is a file's alone")
+	case t.Beside:
+		if s.Bar == nil || s.Bar.Beside == nil {
+			return Point{}, errors.New("refused: the bar draws no button beside the circle")
 		}
-		return middle(*s.Bar.Info), nil
+		return middle(s.Bar.Beside.Rect), nil
 	case t.Menu != nil:
 		if s.Menu == nil {
 			return Point{}, errors.New("refused: the + menu is not open")

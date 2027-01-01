@@ -439,6 +439,7 @@ func (a *App) paintFrame() {
 	a.refreshRenderedOverlay()
 	a.refreshFileView()
 	a.syncShellOverlayPosition()
+	a.syncKeyPad()
 	a.syncURLViews()
 	a.applyKeyboard(false)
 	a.recordState()
@@ -703,6 +704,18 @@ func drawFreezeGlyph(c js.Value, cx, cy float64, band string) {
 		c.Call("lineTo", cx+d[0], cy+d[1])
 	}
 	c.Call("stroke")
+	endGlyph(c)
+}
+
+// drawKeyboardGlyph is the key pad's button: a keyboard, two keys and the
+// space bar.
+func drawKeyboardGlyph(c js.Value, cx, cy float64, band string) {
+	beginSlotGlyph(c, band)
+	c.Set("lineWidth", 1.5)
+	c.Call("strokeRect", cx-8.5, cy-5.5, 17.0, 11.0)
+	for _, r := range [][3]float64{{-5, -2.5, 2}, {-1, -2.5, 2}, {3, -2.5, 2}, {-4, 1.5, 8}} {
+		fillRectC(c, cx+r[0], cy+r[1], r[2], 2, band)
+	}
 	endGlyph(c)
 }
 

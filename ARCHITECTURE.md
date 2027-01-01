@@ -527,7 +527,8 @@ stands in (`rasterprev.Cache`).
 
 **The bar.** One bar at the bottom of the window (`client/wsbar`,
 `bottombar.go`), always there, riding the focused pane: one crumb per frame,
-the title, and the circle slot (+ menu / back / refresh). The title is the
+the title, the circle slot (+ menu / back / refresh), and the button beside
+it, a file's information or a phone's key pad on a live shell. The title is the
 grid's name, then, on a directory, its path (`rpc.FilePath` of the grid's
 id); `bartitle.Decide` owns it. `wsbar.Rect` owns
 where it is — the chrome spans the focused pane and slides under it as focus
@@ -852,6 +853,8 @@ copy:
 | which preview a file's tile wears | `files.previewKey` |
 | which colour a tile, its swatch, its crumb, the pane on it and the bar wear | `pane.TileFamily`, `pane.FamilyOf`, over the one table `theme.Palette.Family` |
 | what the bar's circle slot is | `barslot.Decide` (drawn and clicked) |
+| what the button beside it is | `barslot.DecideBeside` |
+| what a key of the key pad types, and where it sits | `shellconn.Pad` |
 | what that slot's right-click offers | `circlemenu.For` |
 | what color anything is | `theme.Of` (canvas, DOM, terminal, documents) |
 | what a copy of each kind becomes | `rpc.CopyOf`, read by the store's copy, the router's walk and the drop verdict |

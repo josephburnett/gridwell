@@ -110,7 +110,8 @@ const noFingerForm = `"a finger has no form for the band, the split below or the
 // they name there to the browser, which no pure verdict routes. Each is held
 // true where it can be seen: the surface's claim (surface.claim) takes none
 // of them into the machine, and web-touch.spec.ts's "a finger is the
-// browser's" presses each with a finger and sees no pane gesture start.
+// browser's" presses each with a finger and sees no pane gesture start, the key
+// pad's keys in web-key-pad.spec.ts.
 var browsers = map[string][]struct {
 	decision string
 	gestures []string
@@ -120,6 +121,7 @@ var browsers = map[string][]struct {
 	"circle menu":      {{tapsBrowsers, tapAndRight}, {asIs, theRest}},
 	"url prompt":       {{tapsBrowsers, tapAndRight}, {asIs, theRest}},
 	"rendered view":    {{tapsBrowsers, tapAndRight}, {asIs, theRest}},
+	"key pad":          {{padIsPhones, tapAndRight}, {padIsPhones, theRest}},
 }
 
 // nothing is the CLAUDE.md line, per surface, deciding that a finger gesture
@@ -134,11 +136,13 @@ var nothing = map[string]struct {
 	"circle menu":   {pinchNothing, pinches},
 	"url prompt":    {pinchNothing, pinches},
 	"rendered view": {pinchNothing, pinches},
+	"key pad":       {pinchNothing, pinches},
 }
 
 const (
 	oneFingerBrowsers = `"in a text shown raw and a live shell one finger is the browser's, with no right-button form" (Joe, 2026-12-06, "Browser's")`
 	tapsBrowsers      = `"on the circle menu, the entry modal and a rendered text a finger taps, and has no right-button form" (Joe, 2026-12-06, "Browser's")`
+	padIsPhones       = `"just on phones. open until i close it" (Joe, 2027-01-01): a key hears the browser's pointerdown, and no mouse has the pad`
 	asIs              = `"on these five surfaces every finger gesture is as it is today: the browser's for one finger, and two fingers do what they do now" (Joe, 2026-12-06, "Leave as is")`
 	pinchNothing      = `"on the circle menu, the entry modal and a rendered text a pinch does nothing, since on a phone the browser's pinch zooms the page" (Joe, 2026-12-17)`
 )
@@ -293,11 +297,13 @@ var differs = map[string]string{
 // agent's events are the mouse's, into the same listener, so a surface only
 // the shim routes routes the agent's as the mouse's.
 var agentDiffers = map[string]string{
-	"shell tile":     shellsOut,
-	"shell terminal": shellsOut,
+	"shell tile":          shellsOut,
+	"shell terminal":      shellsOut,
+	"bar: key pad button": shellsOut,
+	"key pad":             shellsOut,
 }
 
-const shellsOut = `"let's lift all but shells. for both sets." (Joe, 2026-12-19): an agent's right-drop onto a shell is refused, and its press on a live terminal reaches the pane, never the terminal`
+const shellsOut = `"let's lift all but shells. for both sets." (Joe, 2026-12-19): an agent's right-drop onto a shell is refused, its press on a live terminal reaches the pane, never the terminal, and the key pad is refused it`
 
 func shimOnly(record) (string, bool) { return "", false }
 
@@ -307,7 +313,7 @@ func every(int) bool { return true }
 
 // barRegion routes through wsbar.RouteClick at x on a 400-wide bar holding a
 // workspace tile crumb, two chain crumbs, each standing for a tile, a title
-// at 200..280 and the file information button at 300..328; a wheel in the band is gesture.ClassifyWheel's. Every
+// at 200..280 and the button beside the slot at 300..328; a wheel in the band is gesture.ClassifyWheel's. Every
 // bar surface's Select is routed (bottomBarSelect).
 func barRegion(zone wsbar.Zone, x float64) verdict {
 	return func(r record) (string, bool) {
@@ -327,12 +333,28 @@ func barRegion(zone wsbar.Zone, x float64) verdict {
 				{Crumb: pane.Crumb{TileID: "w2", ParentAnchor: "g/1", ParentPath: []string{"w1"}}},
 			},
 			TitleX: 200, TitleW: 80, TitleOK: true, SlotMenu: true,
-			InfoX: 300, InfoW: 28, InfoOK: true,
+			BesideX: 300, BesideW: 28, BesideOK: true,
 		})
 		// A crumb drag's bare release is the click it would be.
 		barActions[h.Action], barActions[h.Bare] = true, true
 		return fmt.Sprint("bar ", h.Action), true
 	}
+}
+
+// keyPadButton is the file information button's place on a live shell's
+// descent, whose press an agent is refused. That it is drawn for a coarse
+// pointer alone is barslot.DecideBeside's.
+func keyPadButton(r record) (string, bool) {
+	out, ok := barRegion(wsbar.ZoneBar, 310)(r)
+	if out == fmt.Sprint("bar ", wsbar.ActionBeside) {
+		out += " " + dragdrop.PadRefusal(r.device())
+	}
+	return out, ok
+}
+
+// padKey is a press on a key of the pad.
+func padKey(r record) (string, bool) {
+	return "key " + dragdrop.PadRefusal(r.device()), r.button == 0
 }
 
 var barActions = map[wsbar.Action]bool{}
@@ -431,6 +453,7 @@ func deviceSurfaces() []surface {
 		{"notice row", "input.go", onCanvas(gesture.PressInput{OverNotices: true}, grid, nil, gesture.WheelInput{OffPane: true}), "", true, every},
 		{"bar: + circle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true, every},
 		{"bar: file information button", "input.go", barRegion(wsbar.ZoneBar, 310), "", true, every},
+		{"bar: key pad button", "input.go", keyPadButton, "", true, every},
 		{"bar: title", "input.go", barRegion(wsbar.ZoneBar, 210), "", true, every},
 		{"bar: name beside the title", "input.go", barRegion(wsbar.ZoneBar, 190), "", true, every},
 		{"bar: workspace tile crumb", "input.go", barRegion(wsbar.ZoneBar, 10), "", true, every},
@@ -460,6 +483,7 @@ func deviceSurfaces() []surface {
 				return fmt.Sprint("press ", route, " land ", gesture.Land(gesture.SurfaceRawText, true))
 			}, gesture.WheelInput{TextFocused: true, InContentBox: true}), "", true, every},
 		{"circle menu", "circle_menu.go", shimOnly, "", false, nil},
+		{"key pad", "key_pad.go", padKey, "", false, nil},
 		{"editing textarea", "overlay_mouse.go", textEditor, "", false, tg.OverlayClaims},
 		{"bar: text mode toggle", "input.go", barRegion(wsbar.ZoneBar, 380), "", true, every},
 		{"rendered view", "rendered_overlay.go", shimOnly, "", false, nil},
@@ -627,7 +651,8 @@ func installsTouch(t *testing.T, file string) bool {
 		case *ast.SelectorExpr:
 			found = found || n.Sel.Name == "installOverlayTouch" || n.Sel.Name == "installTextareaTouch"
 		case *ast.BasicLit:
-			found = found || strings.HasPrefix(n.Value, `"touch`)
+			// touchAction is a style, which hears nothing.
+			found = found || strings.HasPrefix(n.Value, `"touch`) && n.Value != `"touchAction"`
 		}
 		return !found
 	})
@@ -670,7 +695,7 @@ func TestDeviceAxis(t *testing.T) {
 			holes = append(holes, "client/wasm/"+file+": a press listener no surface names")
 		}
 	}
-	for a := wsbar.ActionNone; a <= wsbar.ActionInfo; a++ {
+	for a := wsbar.ActionNone; a <= wsbar.ActionBeside; a++ {
 		// Pass hands the press to the surfaces under the bar, which are rows.
 		if a != wsbar.ActionPass && !barActions[a] {
 			holes = append(holes, fmt.Sprintf("wsbar action %d: no cell reaches it", a))

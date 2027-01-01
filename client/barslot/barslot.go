@@ -1,5 +1,5 @@
 // Package barslot owns what the bottom bar's circle slot is for the focused
-// pane. One verdict names both the affordance drawn and the action a click
+// pane, and the button beside it (Beside). One verdict names both the affordance drawn and the action a click
 // runs, so the button cannot promise one thing and do another. It is js-free;
 // the shim keeps the input gathering, the pixels and the effect dispatch.
 package barslot
@@ -105,4 +105,40 @@ func Decide(in Input) Mode {
 		return ModeTextToggle
 	}
 	return ModeNothing
+}
+
+// Beside is the button left of the circle slot. A file's descent and a
+// shell's never coincide, so one place serves both.
+type Beside int
+
+const (
+	BesideNothing Beside = iota
+	// BesideInfo opens or closes the file information.
+	BesideInfo
+	// BesideKeys opens or closes the key pad (shellconn.Pad).
+	BesideKeys
+)
+
+// String is the button's name, the one spelling of it outside this package.
+func (b Beside) String() string {
+	return [...]string{BesideNothing: "", BesideInfo: "info", BesideKeys: "keys"}[b]
+}
+
+// BesideInput is what the button reads: Info is textedit.Descent.Info for the
+// descent, laid out; Coarse is caps.Caps.Coarse.
+type BesideInput struct {
+	Content                 rpc.Descent
+	Info, ShellLive, Coarse bool
+}
+
+// DecideBeside is the button's one verdict. The key pad is a phone's (Joe,
+// 2027-01-01: "just on phones"), and a frozen shell takes no keys.
+func DecideBeside(in BesideInput) Beside {
+	switch {
+	case in.Info:
+		return BesideInfo
+	case in.Content == rpc.DescentShell && in.ShellLive && in.Coarse:
+		return BesideKeys
+	}
+	return BesideNothing
 }

@@ -262,7 +262,7 @@ export class GridwellDriver {
       selected?: boolean;
     }>;
     // The file information button's circle, on a descent that offers it.
-    info?: { x: number; y: number; r: number };
+    beside?: { kind: string; x: number; y: number; r: number };
   }> {
     return this.win.evaluate(() => (window as any).__gridwellTest.bar());
   }

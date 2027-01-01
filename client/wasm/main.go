@@ -254,6 +254,9 @@ type overlayState struct {
 	choiceMenu    js.Value
 	choiceMenuCbs []func()
 
+	// keyPad is the open key pad, nil when none is.
+	keyPad *keyPad
+
 	wsExpand *wsExpandState
 
 	// fileView is the file information view and its "i" button.

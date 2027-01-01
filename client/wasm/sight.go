@@ -61,13 +61,12 @@ func (a *App) recordState() {
 		}
 		a.sight.Drag(d)
 	}
-	if pop := a.doc.Call("getElementById", domChoiceMenuID); pop.Truthy() {
-		rows := pop.Call("querySelectorAll", "[data-gw-choice]")
-		for i := 0; i < rows.Length(); i++ {
-			row := rows.Index(i)
-			a.sight.Choice(sight.Choice{ID: row.Get("dataset").Get("gwChoice").String(),
-				Label: row.Get("textContent").String(), Rect: elementRect(row)})
-		}
+	// The circle menu's rows, or the key pad's keys.
+	rows := a.doc.Call("querySelectorAll", "[data-gw-choice]")
+	for i := 0; i < rows.Length(); i++ {
+		row := rows.Index(i)
+		a.sight.Choice(sight.Choice{ID: row.Get("dataset").Get("gwChoice").String(),
+			Label: row.Get("textContent").String(), Rect: elementRect(row)})
 	}
 	if r := a.overlays.rename; r != nil {
 		a.sight.Input(sight.Input{Kind: "rename", Value: r.el.Get("value").String(), Rect: elementRect(r.el)})

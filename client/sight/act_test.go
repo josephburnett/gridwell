@@ -87,7 +87,7 @@ func TestAimRefusesWhatIsNotOnScreen(t *testing.T) {
 		{Target{Pane: "p9"}, "no pane"},
 		{Target{Pane: "p1", Cell: &Cell{X: 50}}, "not in view"},
 		{Target{Crumb: ip(7)}, "no crumb 7"},
-		{Target{Info: true}, "no i"},
+		{Target{Beside: true}, "no button beside"},
 		{Target{Input: true}, "no input"},
 		{Target{Choice: "light"}, "no row"},
 		{Target{Notice: ip(3)}, "no notice 3"},

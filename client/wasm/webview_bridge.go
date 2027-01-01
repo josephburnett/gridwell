@@ -356,7 +356,7 @@ func (a *App) installWebviewListeners() {
 		// keyboard focus, so main relays the chord keyed by pane.
 		{"onZoomKey", func(ev js.Value) {
 			a.see(func(e *e2e) { e.zoomKeyRelays++ })
-			a.contentZoomKeyFromView(jsString(ev.Get("paneId")), jsString(ev.Get("key")))
+			a.contentZoomKeyIn(jsString(ev.Get("paneId")), jsString(ev.Get("key")))
 		}},
 		// Esc while a parked view holds OS keyboard focus; see cancelGesture.
 		{"onEscapeKey", func(ev js.Value) {

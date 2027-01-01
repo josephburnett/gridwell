@@ -1125,3 +1125,9 @@ func TestAnAgentDoesNotPasteIntoAShell(t *testing.T) {
 		}
 	}
 }
+
+func TestPadRefusal(t *testing.T) {
+	if PadRefusal(Mouse) != "" || PadRefusal(Touch) != "" || PadRefusal(Agent) == "" {
+		t.Error("the key pad is refused to an agent alone")
+	}
+}

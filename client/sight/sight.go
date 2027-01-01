@@ -51,7 +51,7 @@ type Sight struct {
 	Menu     *Menu    `json:"menu,omitempty" jsonschema:"the + menu, while open"`
 	Drag     *Drag    `json:"drag,omitempty" jsonschema:"the drag in flight"`
 	Input    *Input   `json:"input,omitempty" jsonschema:"the open input, the rename or the entry modal"`
-	Choices  []Choice `json:"choices,omitempty" jsonschema:"the rows of the open circle menu"`
+	Choices  []Choice `json:"choices,omitempty" jsonschema:"the rows of the open circle menu, or the keys of the open key pad"`
 	Keyboard Keyboard `json:"keyboard" jsonschema:"where typing goes"`
 	Control  Control  `json:"control" jsonschema:"whether an agent may act on this screen"`
 	// Unsettled is what was still in flight when an agent's command was
@@ -120,7 +120,13 @@ type Bar struct {
 	Crumbs []Crumb `json:"crumbs"`
 	Title  *Title  `json:"title,omitempty"`
 	Circle *Rect   `json:"circle,omitempty" jsonschema:"the circle at the bar's right end: the +, the trashcan or the text toggle"`
-	Info   *Rect   `json:"info,omitempty" jsonschema:"the i beside the circle on a file's descent"`
+	Beside *Beside `json:"beside,omitempty" jsonschema:"the button beside the circle: a file's information, or a live shell's key pad on a phone"`
+}
+
+// Beside is the button beside the bar's circle.
+type Beside struct {
+	Kind string `json:"kind" jsonschema:"info or keys"`
+	Rect Rect   `json:"rect"`
 }
 
 // Crumb is one crumb in the bar.
@@ -178,7 +184,7 @@ type Drag struct {
 	Why     string   `json:"why,omitempty" jsonschema:"a refused drop's reason, written under the no-entry badge"`
 }
 
-// Choice is one row of the open circle menu.
+// Choice is one row of the open circle menu, or one key of the open key pad.
 type Choice struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
@@ -301,14 +307,14 @@ func (r *Recorder) Circle(c Rect) {
 	}
 }
 
-// Info records the bar's i.
-func (r *Recorder) Info(c Rect) {
+// Beside records the button beside the bar's circle.
+func (r *Recorder) Beside(b Beside) {
 	if r.cur.Bar != nil {
-		r.cur.Bar.Info = &c
+		r.cur.Bar.Beside = &b
 	}
 }
 
-// Choice records a row of the open circle menu.
+// Choice records a Choice.
 func (r *Recorder) Choice(c Choice) { r.cur.Choices = append(r.cur.Choices, c) }
 
 // Menu records the open + menu.

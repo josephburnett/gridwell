@@ -26,9 +26,9 @@ func barClick(button int, x float64) Click {
 	}
 }
 
-// info shows the file information button at 328..356, left of the slot.
-func info(c Click) Click {
-	c.InfoX, c.InfoW, c.InfoOK = 328, 28, true
+// beside shows the button beside the slot at 328..356.
+func beside(c Click) Click {
+	c.BesideX, c.BesideW, c.BesideOK = 328, 28, true
 	return c
 }
 
@@ -83,16 +83,16 @@ func TestRouteClick(t *testing.T) {
 			barClick(2, 400-SlotW-0.5), ActionNone, -1},
 		{"a middle press beside the title does nothing",
 			barClick(1, 190), ActionNone, -1},
-		{"a left press on the file information button opens it",
-			info(barClick(0, 340)), ActionInfo, -1},
+		{"a left press on the button beside the slot runs it",
+			beside(barClick(0, 340)), ActionBeside, -1},
 		{"a left press on the button's left edge is the button's",
-			info(barClick(0, 328)), ActionInfo, -1},
-		{"a right press on the file information button does nothing, never a rename",
-			info(barClick(2, 340)), ActionNone, -1},
-		{"a middle press on the file information button does nothing",
-			info(barClick(1, 340)), ActionNone, -1},
-		{"a left press beside the button is the slot's",
-			info(barClick(0, 380)), ActionSlot, -1},
+			beside(barClick(0, 328)), ActionBeside, -1},
+		{"a right press on the button beside the slot does nothing, never a rename",
+			beside(barClick(2, 340)), ActionNone, -1},
+		{"a middle press on the button beside the slot does nothing",
+			beside(barClick(1, 340)), ActionNone, -1},
+		{"a left press past the button is the slot's",
+			beside(barClick(0, 380)), ActionSlot, -1},
 		{"a left press on the last crumb's right edge still ascends",
 			barClick(0, BoundaryW+2*RowH-0.5), ActionAscend, 2},
 	}

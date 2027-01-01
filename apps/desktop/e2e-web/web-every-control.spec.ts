@@ -68,8 +68,10 @@ interface Ctx {
 interface Case {
   use?: { filesRoots?: { root: string; label: string }[]; extraYaml?: string };
   run(c: Ctx): Promise<void>;
-  // agent is the case for an agent's press where the row says it differs.
+  // agent is the case for an agent's press where the row says it differs, and
+  // mouse a mouse's, on a page whose pointer is not coarse.
   agent?(c: Ctx): Promise<void>;
+  mouse?(c: Ctx): Promise<void>;
 }
 
 const FILES = makeRunDir();
@@ -172,6 +174,38 @@ async function doorDescent(c: Ctx): Promise<{ gridID: string; cx: number; cy: nu
   await gw.descendCell(cx, cy);
   await expect.poll(async () => (await gw.barName()).editable).toBe(true);
   return { gridID: f.gridID, cx, cy };
+}
+
+// A shell on home's root, descended into and attached.
+async function liveShell(c: Ctx): Promise<() => Promise<void>> {
+  const { gw } = c;
+  await gw.enterSource('home');
+  const f = await gw.focused();
+  const cx = Math.round(f.cx);
+  const cy = Math.round(f.cy);
+  await gw.openMenu();
+  await gw.dragCreate('shell', cx, cy);
+  await gw.descendCell(cx, cy);
+  await gw.shellAttached();
+  // The tile goes, so its tmux dies before teardown.
+  return async () => {
+    await gw.ascendViaCrumb();
+    await expect.poll(async () => (await gw.focused()).textFocus).toBe('');
+    await gw.deleteTileCell(cx, cy);
+  };
+}
+
+const keyPad = (c: Ctx) => c.window.locator('#gw-key-pad');
+async function keysButton(c: Ctx): Promise<Pt> {
+  await expect.poll(async () => (await c.gw.bar()).beside?.kind).toBe('keys');
+  const b = (await c.gw.bar()).beside!;
+  return { x: b.x, y: b.y };
+}
+async function noKeysButton(c: Ctx): Promise<void> {
+  const done = await liveShell(c);
+  expect(await c.gw.barSlot()).toBe('freeze');
+  expect((await c.gw.bar()).beside, 'just on phones').toBeUndefined();
+  await done();
 }
 
 async function openRename(c: Ctx): Promise<Locator> {
@@ -305,9 +339,9 @@ const cases: Record<string, Case> = {
     async run(c) {
       await openFile(c, 'main.go');
       await expect.poll(() => c.gw.textareaValue(), { timeout: 10_000 }).toBe('package main\n');
-      await expect.poll(async () => (await c.gw.bar()).info).toBeTruthy();
+      await expect.poll(async () => (await c.gw.bar()).beside).toBeTruthy();
       const b = await c.gw.bar();
-      const info = b.info!;
+      const info = b.beside!;
       // Where the DOM button stood: 35 left of the circle's center, 28 wide.
       expect([info.x, info.y, info.r], 'the i sits where it stood').toEqual([b.left + b.width - 59, b.top + b.height / 2, 14]);
       const btn = { x: info.x, y: info.y };
@@ -317,6 +351,51 @@ const cases: Record<string, Case> = {
       await c.press(btn);
       await expect.poll(async () => (await c.gw.focused()).textMode).not.toBe('info');
       await expect.poll(() => shown(c.window, 'gw-file-info')).toBe(false);
+    },
+  },
+
+  'key pad button': {
+    async run(c) {
+      const done = await liveShell(c);
+      const btn = await keysButton(c);
+      await c.press(btn);
+      await expect(keyPad(c)).toBeVisible();
+      await c.press(btn);
+      await expect(keyPad(c)).toHaveCount(0);
+      await done();
+    },
+    mouse: noKeysButton,
+    async agent(c) {
+      const done = await liveShell(c);
+      await expect(c.press(await keysButton(c))).rejects.toThrow(/not reachable by an agent/);
+      await expect(keyPad(c)).toHaveCount(0);
+      expect((await c.hand!.look()).bar.beside.kind, 'look shows the button').toBe('keys');
+      await done();
+    },
+  },
+
+  'key pad key': {
+    async run(c) {
+      const done = await liveShell(c);
+      await c.window.keyboard.type('sleep 1000');
+      await c.window.keyboard.press('Enter');
+      await c.press(await keysButton(c));
+      await c.pressOn(keyPad(c).locator('[data-gw-choice="ctrl-c"]'));
+      // A prompt again, so the sleep was interrupted.
+      await c.gw.shellAttached();
+      await expect(keyPad(c)).toBeVisible();
+      expect(await keyboard(c.window)).toMatchObject({ owner: 'terminal', active: 'terminal' });
+      await done();
+    },
+    mouse: noKeysButton,
+    async agent(c) {
+      const done = await liveShell(c);
+      const btn = await keysButton(c);
+      await c.window.touchscreen.tap(btn.x, btn.y);
+      await expect(keyPad(c)).toBeVisible();
+      await expect(c.pressOn(keyPad(c).locator('[data-gw-choice="zoom-in"]'))).rejects.toThrow(/not reachable by an agent/);
+      await expect(c.hand!.press({ choice: 'esc' })).rejects.toThrow(/not reachable by an agent/);
+      await done();
     },
   },
 
@@ -580,6 +659,7 @@ for (const row of controls()) {
     for (const device of ['finger', 'mouse', 'agent'] as Device[]) {
       test.describe(device, () => {
         test.use({ viewport: VIEWPORT[device] });
+        if (device === 'mouse' && k.mouse) test.use({ hasTouch: false });
         test(`a ${device} press ${row.press}`, async ({ gw, window, serve }) => {
           const c: Ctx = {
             gw,
@@ -619,7 +699,7 @@ for (const row of controls()) {
               : device === 'agent'
                 ? agentPress(at)
                 : window.mouse.click(at.x, at.y);
-          await (device === 'agent' && k.agent ? k.agent : k.run)(c);
+          await ((device !== 'finger' && k[device]) || k.run)(c);
           await expect(window.locator('#gw-boot.failed'), 'the client is still running').toHaveCount(0);
           expect((await gw.panes()).length, 'and answers').toBeGreaterThan(0);
         });

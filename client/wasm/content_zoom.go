@@ -52,10 +52,10 @@ func (a *App) handleContentZoomKey(ev js.Value) bool {
 	return true
 }
 
-// contentZoomKeyFromView applies a zoom chord forwarded from a live URL view.
-// The view owns OS keyboard focus, so the window-level keydown never fires
-// and main relays the chord keyed by pane.
-func (a *App) contentZoomKeyFromView(paneID, key string) {
+// contentZoomKeyIn applies a zoom chord's key in a pane: one main forwards
+// from a live url view, which owns OS keyboard focus, so the window-level
+// keydown never fires, and the key pad's.
+func (a *App) contentZoomKeyIn(paneID, key string) {
 	p := a.tree.FindPane(paneID)
 	if p == nil || p.ContentID() == "" {
 		return
